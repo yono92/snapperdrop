@@ -19,7 +19,7 @@ pub enum Signal {
 }
 
 #[cfg(windows)]
-pub(crate) use tray::show_tray_menu;
+pub(crate) use tray::position_tray_menu;
 #[cfg(windows)]
 pub(crate) use windows::primary_work_size;
 

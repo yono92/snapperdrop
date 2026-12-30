@@ -5,7 +5,9 @@ mod render;
 
 fn open_tray(app: &mut Trial) -> window::Id {
     let _ = app.update(Message::Signal(Signal::Tray { x: -120, y: 900 }));
-    app.popup.as_ref().unwrap().id
+    let id = app.popup.as_ref().unwrap().id;
+    let _ = app.update(Message::Ready(id));
+    id
 }
 
 fn menu_key(id: window::Id, key: keyboard::key::Named) -> Message {
@@ -35,7 +37,8 @@ fn tray_escape_blur_and_toggle_only_dismiss_the_current_menu() {
     assert!(app.popup.is_none() && app.book.idle().is_ok());
     let _ = app.edit(editor::Command::Open);
     let third = open_tray(&mut app);
-    assert_eq!(open_tray(&mut app), third);
+    let _ = app.update(Message::Signal(Signal::Tray { x: -120, y: 900 }));
+    assert_eq!(app.popup.as_ref().unwrap().id, third);
     let _ = app.update(Message::Closed(third));
     assert!(app.popup.is_none() && app.page == Page::Editor && app.editor.is_some());
     assert_eq!(app.card.key, key);
@@ -96,6 +99,22 @@ fn tray_capture_and_hotkey_wait_for_the_menu_and_then_the_card() {
         let _ = app.update(Message::Signal(Signal::Tray { x: 100, y: 100 }));
         assert!(app.popup.is_none() && app.capture_after_close == Some(ticket));
     }
+}
+
+#[test]
+fn tray_hotkey_while_opening_never_shows_or_reuses_the_new_window() {
+    let (_root, mut app) = desktop();
+    let _ = app.show(Page::Settings);
+    let _ = app.update(Message::Signal(Signal::Tray { x: 50, y: 50 }));
+    let id = app.popup.as_ref().unwrap().id;
+    let _ = app.update(Message::Signal(Signal::Invoke(Action::Recent)));
+    let _ = app.update(Message::Ready(id));
+    let _ = app.update(menu_key(id, keyboard::key::Named::ArrowDown));
+    assert!(app.popup.as_ref().unwrap().selected().is_none());
+    assert_eq!(app.page, Page::Settings);
+    let _ = app.update(Message::Closed(id));
+    assert_eq!(app.page, Page::Main);
+    assert!(app.popup.is_none() && app.work.is_none());
 }
 
 #[test]

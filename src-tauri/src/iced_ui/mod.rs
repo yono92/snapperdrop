@@ -529,6 +529,7 @@ impl Trial {
         let now = Instant::now();
         if let Some(menu) = &mut self.popup {
             match message {
+                Message::Ready(id) if id == menu.id => return menu.ready(),
                 Message::TrayAction(id, item) if id == menu.id => return menu.dismiss(Some(item)),
                 Message::Blur(id) | Message::Close(id) if id == menu.id => return menu.dismiss(None),
                 Message::Closed(id) if id == menu.id => return self.tray_closed(),

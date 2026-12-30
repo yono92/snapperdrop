@@ -130,6 +130,7 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked
 | 007 | [사진 편집과 합치기](specs/007-photo-tools/spec.md) | [계획](specs/007-photo-tools/plan.md) · [작업](specs/007-photo-tools/tasks.md) | [절차](specs/007-photo-tools/quickstart.md) · [결과](specs/007-photo-tools/results.md) |
 | 008 | [영역·창·전체 화면](specs/008-capture-modes/spec.md) | [계획](specs/008-capture-modes/plan.md) · [작업](specs/008-capture-modes/tasks.md) | [절차](specs/008-capture-modes/quickstart.md) · [결과](specs/008-capture-modes/results.md) |
 | 009 | [사진 중심의 캡처 카드](specs/009-capture-card/spec.md) | [계획](specs/009-capture-card/plan.md) · [작업](specs/009-capture-card/tasks.md) | [입력](specs/009-capture-card/contracts/card.md) · [결과](specs/009-capture-card/results.md) |
+| 010 | [Windows 트레이 메뉴](specs/010-tray-menu/spec.md) | [계획](specs/010-tray-menu/plan.md) · [작업](specs/010-tray-menu/tasks.md) | [입력](specs/010-tray-menu/contracts/menu.md) · [결과](specs/010-tray-menu/results.md) |
 
 005의 화면은 미리보기에서 **업데이트 체험**을 선택하면 확인할 수 있습니다. 실제 설치는 하지 않습니다. 승인된 채널을 포함한 Windows x64 NSIS 설치본에서는 트레이 또는 실행 설정에서 버전을 확인합니다. 자동 확인은 선택 사항이며 24시간마다 확인합니다. 다운로드와 재시작을 각각 승인해야 합니다. 최근 목록이 비워지므로 필요한 사진을 먼저 저장하세요. [오류 복구 안내](docs/RECOVERY.md)와 [담당자용 검증 절차](docs/RELEASE.md)를 구분해 두었습니다.
 
@@ -144,6 +145,8 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked
 취소하려면 Esc나 ×를 누르거나 마우스 오른쪽 버튼을 클릭하세요. ‘한 장 더’를 누르면 다시 영역을 선택할 수 있습니다. 다른 방식으로 캡처한 이미지도 최대 5장까지 모아 [편집하거나 한 장으로 합칠 수 있습니다](specs/006-iced-migration/quickstart.md#windows에서-직접-캡처하고-편집하기).
 
 [009 카드](specs/009-capture-card/spec.md)는 Windows의 밝은 테마와 어두운 테마를 따릅니다. 사진을 바로 끌거나 아래의 ‘복사’, ‘편집’, ‘한 장 더’를 누르세요. 오른쪽 위 시계는 최근 캡처를 열고, ‘⋯’에는 새 캡처와 설정, 기록 삭제가 있습니다. 두 장부터는 사진 한 장과 ‘모두 끌기’ 손잡이를 구분해 사용하세요.
+
+[010 트레이 메뉴](specs/010-tray-menu/spec.md)는 작업 표시줄의 SnapperDrop 아이콘을 우클릭하거나 좌클릭하면 열립니다. 새 캡처와 최근 캡처 옆에는 실제 등록된 단축키가 표시됩니다. 방향키와 Enter로도 항목을 선택할 수 있고, Esc를 누르거나 메뉴 바깥을 클릭하면 메뉴만 닫힙니다.
 
 현재 기본판은 Tauri + Svelte입니다. Iced 시험판의 [실기기 결과](specs/006-iced-migration/results.md)와 [이전 범위](specs/006-iced-migration/plan.md#기능별-이전-범위)를 구분합니다. Windows 외부 파일 수신과 macOS·Linux 대응, [성능 비교](specs/006-iced-migration/contracts/benchmark.md), Windows 설치·갱신 검증을 마친 뒤 전환 여부를 결정합니다.
 

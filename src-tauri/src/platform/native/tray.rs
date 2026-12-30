@@ -5,7 +5,7 @@ use windows_sys::Win32::{
     Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST},
     UI::{
         HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI},
-        WindowsAndMessaging::{SetForegroundWindow, SetWindowPos, HWND_TOPMOST, SWP_SHOWWINDOW},
+        WindowsAndMessaging::{SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE},
     },
 };
 
@@ -25,9 +25,9 @@ fn bounds(point: POINT, work: RECT, size: Size, dpi: u32) -> RECT {
 }
 
 // window::run 콜백의 수명 안에서만 핸들을 사용한다.
-pub(crate) fn show_tray_menu(window: &dyn window::Window, x: i32, y: i32, size: Size) -> bool {
-    let Ok(raw) = window.window_handle() else { return false };
-    let window::raw_window_handle::RawWindowHandle::Win32(raw) = raw.as_raw() else { return false };
+pub(crate) fn position_tray_menu(window: &dyn window::Window, x: i32, y: i32, size: Size) {
+    let Ok(raw) = window.window_handle() else { return };
+    let window::raw_window_handle::RawWindowHandle::Win32(raw) = raw.as_raw() else { return };
     let hwnd = raw.hwnd.get() as HWND;
     let point = POINT { x, y };
     let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
@@ -35,22 +35,16 @@ pub(crate) fn show_tray_menu(window: &dyn window::Window, x: i32, y: i32, size: 
     unsafe {
         let monitor = MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST);
         if monitor.is_null() || GetMonitorInfoW(monitor, &mut info) == 0 {
-            return false;
+            return;
         }
         let (mut dx, mut dy) = (96, 96);
         if GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dx, &mut dy) < 0 || dx == 0 {
             dx = 96;
         }
         let r = bounds(point, info.rcWork, size, dx);
-        if SetWindowPos(hwnd, HWND_TOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_SHOWWINDOW)
-            == 0
-        {
-            return false;
-        }
-        // 메뉴가 포커스를 받아야 바깥 클릭을 Unfocused로 처리할 수 있다.
-        SetForegroundWindow(hwnd);
+        // 표시는 Iced가 맡는다. 위치 지정이 실패해도 기본 위치에서 열 수 있다.
+        SetWindowPos(hwnd, HWND_TOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE);
     }
-    true
 }
 
 #[cfg(test)]

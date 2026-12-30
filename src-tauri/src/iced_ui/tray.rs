@@ -15,6 +15,7 @@ pub(super) enum Item {
 const ITEMS: [Item; 4] = [Item::Capture, Item::Recent, Item::Settings, Item::Quit];
 
 enum State {
+    Opening,
     Open(Option<Item>),
     Closing(Option<Item>),
 }
@@ -28,16 +29,31 @@ impl Popup {
     pub fn selected(&self) -> Option<Item> {
         match self.state {
             State::Open(selected) => selected,
-            State::Closing(_) => None,
+            State::Opening | State::Closing(_) => None,
+        }
+    }
+
+    pub fn ready(&mut self) -> Task<Message> {
+        match self.state {
+            State::Opening => {
+                self.state = State::Open(None);
+                // winit의 표시 상태와 실제 창을 일치시켜 포커스 상실과 Esc를 받는다.
+                window::set_mode(self.id, window::Mode::Windowed).chain(window::gain_focus(self.id))
+            }
+            // 생성 중에 단축키를 눌렀다면 숨겨진 창을 표시하지 않고 바로 닫는다.
+            State::Closing(_) => window::close(self.id),
+            State::Open(_) => Task::none(),
         }
     }
 
     pub fn dismiss(&mut self, intent: Option<Item>) -> Task<Message> {
-        if matches!(self.state, State::Closing(_)) {
-            return Task::none();
-        }
+        let task = match self.state {
+            State::Closing(_) => return Task::none(),
+            State::Opening => Task::none(),
+            State::Open(_) => window::close(self.id),
+        };
         self.state = State::Closing(intent);
-        window::close(self.id)
+        task
     }
 
     pub fn mouse_moved(&mut self) {
@@ -93,32 +109,30 @@ impl Trial {
         self.card.gesture = None;
         self.menu_open = false;
         let (id, open) = window::open(settings());
-        self.popup = Some(Popup { id, state: State::Open(None) });
+        self.popup = Some(Popup { id, state: State::Opening });
         open.then(move |id| {
             #[cfg(windows)]
-            let placed = window::run(id, move |window| super::native::show_tray_menu(window, x, y, SIZE));
+            let placed = window::run(id, move |window| super::native::position_tray_menu(window, x, y, SIZE));
             #[cfg(not(windows))]
             let placed = {
                 let _ = (x, y);
-                Task::done(false)
+                Task::done(())
             };
-            placed.then(move |ok| {
-                if ok {
-                    Task::none()
-                } else {
-                    window::set_mode(id, window::Mode::Windowed).chain(window::gain_focus(id))
-                }
-            })
+            placed.map(move |()| Message::Ready(id))
         })
     }
 
     pub(super) fn tray_closed(&mut self) -> Task<Message> {
         let Some(menu) = self.popup.take() else { return Task::none() };
         self.last_input = std::time::Instant::now();
-        let State::Closing(Some(intent)) = menu.state else { return Task::none() };
         if self.work.is_some() || self.card.active.is_some() || self.book.idle().is_err() {
             return Task::none();
         }
+        let intent = match menu.state {
+            State::Closing(Some(intent)) => intent,
+            _ if !self.reachable() => Item::Settings,
+            _ => return Task::none(),
+        };
         match intent {
             Item::Capture => self.invoke(Action::Capture),
             Item::Recent => self.invoke(Action::Recent),

@@ -1,6 +1,9 @@
 # SnapperDrop 0.1.0 검증 기록
 
-**2026-12-30 · 공개 보류**  
+**2026-12-30 · Tauri 정식 설치본 공개 보류**
+
+[Windows Iced 미리보기](https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.1)는 설치 없이 실행하는 시험판이다. 최적화 빌드에서 Rust 검사 85개가 통과했다. Windows Graphics Capture 실기기 시험 1개는 미실행이다. ZIP을 풀어서 실행 파일, 안내문과 고지 파일 두 개의 해시를 원본과 대조했다. [트레이 시험 범위](../specs/010-tray-menu/results.md)와 아래의 Tauri 설치본 검증 기록을 구분한다.
+
 Windows 11 x64에서 001~005와 007의 소스, 화면과 모의 시험을 검사했다. Spec Kit 작업 94개 중 74개를 완료했다. 이 수는 작업표에서 표시한 건수다. 설치 가능한 Windows 실행 파일은 아직 없으며 원본 전송·영역 촬영·설치·갱신 실측이 남아 있다. [006 Iced 전환 제안](../specs/006-iced-migration/spec.md)은 별도 검토 대상으로 두고 Rust, Tauri 2, Svelte 5와 TypeScript를 유지했다.
 
 ## 확인한 항목

@@ -1,0 +1,57 @@
+# SnapperDrop 0.1.0 검증 기록
+
+**2026-12-30 · 공개 보류**  
+Windows 11 x64에서 001~005와 007의 소스, 화면과 모의 시험을 검사했다. Spec Kit 작업 94개 중 74개를 완료했다. 이 수는 작업표에서 표시한 건수다. 설치 가능한 Windows 실행 파일은 아직 없으며 원본 전송·영역 촬영·설치·갱신 실측이 남아 있다. [006 Iced 전환 제안](../specs/006-iced-migration/spec.md)은 별도 검토 대상으로 두고 Rust, Tauri 2, Svelte 5와 TypeScript를 유지했다.
+
+## 확인한 항목
+
+| 항목 | 실행 결과 | 판정 범위 |
+| --- | --- | --- |
+| Spec Kit | 001~007의 `check_prerequisites.py` 통과, 명세 체크리스트 102개 확인 | 명세·계획·작업·계약 연결. 006은 문서만 확인 |
+| Vite | 8.3.5 프로덕션 빌드 통과 | 실제 `src/main.ts`, Svelte 5.46.4와 TypeScript UI를 빌드. 시료와 시험 진입점 분리 |
+| 타입 | TypeScript 6.0.3의 strict 검사 통과 | `svelte2tsx` 0.7.68로 변환한 Svelte 템플릿과 앱·시험 TS. 정식 `svelte-check` 명령은 미실행 |
+| Vitest | 5.0.5, 20개 파일 104개 통과 | 드래그·재시도·접기·배율·수신, 업데이트 상태·배포 승인, 잠금 파일, 편집 좌표와 합성 PNG를 검사했다. 배포 도구 28개를 포함한다. |
+| Svelte 화면 | 메모리 DOM 31개 시나리오 통과 | 기존 15개, 업데이트 7개, 편집 9개. 모의 IPC로 촬영·드래그·취소·갱신·복구·편집·원본 복귀를 확인했다. |
+| 편집 수신기 | 가림 5가지와 양방향 합치기 6가지 통과 | Canvas로 만든 합성 PNG를 독립 기준에 대조했다. 가림 안팎과 흰 여백의 1픽셀 오류를 구분했다. 899초 대기는 모의 시계를 사용했다. [007 결과](../specs/007-photo-tools/results.md) |
+| 계약·시료 | `scripts/verify-project.mjs`와 `--dist` 통과 | 공통 카드 15개·선택 창 2개·Windows 카드 6개 명령의 선언·권한·호출, 버전, 5개 PNG의 SHA-256, 배포 UI 내용 |
+| 업데이트·패키징 | 27개 JS 파일 구문과 수동 워크플로 YAML, 공개 서명 시험값 대조 통과 | 한글과 공백을 포함한 경로에서 검증용 실행 파일 사본 생성과 잘못된 입력·중복 거부를 모의 시험했다. 두 잠금 파일 해시, 생성 시각, 승인 기록과 선별된 네 파일을 대조했다. [005 결과](../specs/005-auto-update/results.md) |
+| 패키지 설정 | Windows NSIS, macOS app·DMG, Linux deb·rpm 구성의 스키마 검사 통과 | 공통 설정과 OS별 설정, 기본·서명용 NSIS 훅 병합 결과를 Tauri 2.13.1 공식 스키마에 대조했다. 실제 설치 빌드는 미실행이다. |
+| Rust 소스 | 34개 파일의 독립 구문 분석 통과 | `jinx-rust`를 이용한 문법 점검. 타입·수명·링크·플랫폼 API는 컴파일해야 판정 가능 |
+| 소스 이관 | ZIP 항목과 원본 대조, 로컬 문서 링크 확인 | 한글·공백 경로에 빌드 입력을 풀어 동일한 격리 의존성으로 다시 빌드했다. Vitest 104개와 메모리 DOM 31개가 재통과했고 배포 UI 파일 4개와 단일 HTML이 원본 빌드와 일치했다. |
+
+로컬 `artifacts/`의 `SnapperDrop-0.1.0-source.zip`과 `SnapperDrop-0.1.0-UI.html`은 각각 소스와 모의 체험 화면이다. 두 파일의 해시는 같은 폴더의 `SHA256SUMS.txt`에 저장했다. 압축본에는 설치 파일, 빌드 캐시, 개인 설정, 서명 자료를 포함하지 않았다. 두 실제 잠금 파일이 준비되면 해당 소스로 별도 후보를 만들어야 한다.
+
+이 환경에서는 일반 npm 설치를 할 수 없었다. 도구에 포함된 Node.js 24.24.0, 로컬 npm 캐시의 무결성을 확인한 패키지, 공식 저장소의 고정 버전 소스(Svelte, Tauri API 2.13.0, Svelte Vite 플러그인 7.4.0 등)를 별도 작업 폴더에서 조합했다. Vite는 native 설정 로더, Vitest는 threads 풀을 사용했다. 해당 임시 의존성은 배포 대상이나 루트 프로젝트의 잠금 파일로 취급하지 않는다.
+
+## 이번 변경 파일
+
+| 범위 | 주요 경로와 역할 |
+| --- | --- |
+| 앱과 권한 | `src-tauri/Cargo.toml`, `build.rs`, `capabilities/{card,updates}.json`, `update-channels.json`, `src-tauri/src/{lib,commands}.rs`, `src-tauri/src/app/desktop.rs`에서 카드와 Windows 전용 명령을 등록했다. |
+| 005 | `src-tauri/src/{domain,app,platform,storage}/update.rs`와 각 시험, `storage/cleanup.rs`, `src/lib/ipc/update.ts`, `src/lib/update/`, `src/lib/desktop/Controls.svelte`에서 조회·선택형 자동 확인·서명 검증·설치 승인·복구를 구현했다. |
+| 배포 | `scripts/`의 환경 진단, 패키징, 실행 파일 보관, 채널·후보·실측·승인 검사, `src-tauri/windows/record-app.nsh`, `.github/workflows/update-candidate.yml`, `tests/release/`를 보완했다. |
+| 007 | `src-tauri/src/{domain,storage}/composition.rs`와 각 시험, `domain/mod.rs`, `domain/tests.rs`, `storage/mod.rs`, `src/lib/editor/`, `src/lib/{ipc/index,state/session}.ts`에서 도형·편집·보관과 원본 복귀를 구현했다. |
+| 화면과 시험 | `src/App.svelte`, `src/lib/{Icon,card/CaptureCard,recent/Recent}.svelte`, `package.json`, `tests/ui/`, `tests/receiver/`, `tests/region/`에 사용자 조작과 모의 검증을 연결했다. |
+| 문서 | `README.md`, `docs/`, `specs/005-auto-update/`, `specs/007-photo-tools/`에 계약, 복구 방법, 작업표와 검증 범위를 기록했다. |
+
+## 미완료 근거
+
+- Windows 11 x64 빌드 26300, WebView2 159.0.4402.78과 Git을 확인했다. 시스템 Node 실행기는 nvm 경로에 있지만 npm이 준비되지 않았다. Rust·Cargo·Clippy와 MSVC C++ 빌드 도구, Windows SDK도 확인되지 않았다. `doctor`와 `--checks-only`는 필수 항목 7개에서 중단됐다. Rust 호스트 검사도 이 수에 포함된다.
+- 패키지 다운로드가 차단되어 `package-lock.json`과 `src-tauri/Cargo.lock`이 없다. 실제 npm과 Cargo로 해석하기 전까지 예상 값으로 작성하지 않는다.
+- 브라우저 프로세스 시작이 접근 제한으로 중단됐다. Playwright의 24가지 크기·테마·장수 조합, 마우스 조작과 실제 HTML 파일 입력은 미실행이다. 메모리 DOM에서는 렌더링 위치와 실제 운영체제 전달을 판정할 수 없다.
+- Rust의 시험 함수 71개는 작성되어 있다. 조건부 컴파일되는 시험이 있어 대상별 실행 수는 다르다. `cargo test`, Clippy, 실제 Tauri 실행·설치, 서명과 실기기 시험은 미실행이다.
+- 시험·운영 채널은 모두 비어 있다. 승인된 주소와 서명 자료가 없으므로 업데이트는 기본 비활성이다. 외부 업로드, 원격 빌드, 설치 파일 공개를 하지 않았다. 미시험 운영체제를 지원 대상으로 확정하지 않는다.
+
+## 남은 작업
+
+| 기능 | 미완료 ID | 다음 확인 |
+| --- | --- | --- |
+| [001](../specs/001-native-file-drag/results.md) | T001, T004, T008, T009, T011, T013, T014, T015 | 두 잠금 파일, 저장·보존·묶음 관련 Rust 시험, 실제 수신과 시간차 읽기 |
+| [002](../specs/002-region-capture/results.md) | T009 | 영역 경계와 자체 창 혼입, 권한·모니터 변경, 취소·재시도 |
+| [003](../specs/003-card-history/results.md) | T008 | 복사, 닫기·호출, 기록 만료와 전달 사본의 정리 |
+| [004](../specs/004-desktop-release/results.md) | T011 | 잠금 빌드와 서명, 설치·실행·제거 및 지원 판정 |
+| [005](../specs/005-auto-update/tasks.md) | T001, T003, T017, T021, T028, T030, T031 | 도구와 잠금 파일, Rust 시험, 수동 워크플로, 서명한 0.1.0 → 0.1.1 갱신과 899초 첫 읽기 3회 |
+| [006](../specs/006-iced-migration/tasks.md) | T001~T030 보류 | 기준판 재현과 성능 비교가 필요한 설계안. 위 작업 집계에서 제외 |
+| [007](../specs/007-photo-tools/tasks.md) | T017, T018 | Rust와 브라우저 검사, 설치본으로 결과·원본 수신과 899초 첫 읽기 |
+
+첫 빌드는 [배포 절차](RELEASE.md)에 따라 `npm.cmd run package:windows -- --prepare-locks`로 실행한다. 자동 검사를 통과한 후보에서 실제 수신과 권한 시험을 마친 다음 환경별 결과표를 갱신한다. 설치 후보의 SHA-256이 달라지면 해당 후보 단위로 다시 시험한다.

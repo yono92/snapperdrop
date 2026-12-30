@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>SnapperDrop · 화면 미리보기</title>
+  <style>
+    body { margin:0; color:#153e39; background:#edf2e9; font:15px/1.65 "Segoe UI","Malgun Gothic",sans-serif; word-break:keep-all }
+    .preview { display:grid; grid-template-columns:minmax(0,340px) minmax(0,416px); align-items:center; justify-content:center; gap:clamp(28px,7vw,108px);
+      min-height:100svh; padding:48px 28px; box-sizing:border-box; background:radial-gradient(circle at 74% 41%,#e1f2c9,transparent 46%) }
+    .preview-copy header { display:flex; gap:8px; align-items:center; font-size:20px; font-weight:750; letter-spacing:-.8px }
+    .preview-copy header img { width:43px; height:43px }
+    .preview-copy header small { margin-left:auto; font-size:12px; letter-spacing:0; color:#42665f }
+    .preview-copy h1 { margin:28px 0 16px; font-size:clamp(28px,4vw,46px); font-weight:750; line-height:1.23; letter-spacing:-2px }
+    .preview-copy p { margin:0; color:#47655f }
+    .preview-copy nav { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin:26px 0 16px }
+    .preview-copy button, .preview-back button {
+      color:#16483e; font:inherit; font-size:14px; font-weight:620; padding:10px 6px; border:1px solid #c3d5c7;
+      border-radius:12px; background:#f7faf4; cursor:pointer }
+    .preview-copy button:hover, .preview-back button:hover { background:#e1f7c2 }
+    .preview-copy button[aria-pressed=true], .preview-back button { color:#fff; background:#105749; border-color:#105749 }
+    #preview-updates { width:100%; margin-top:9px; border:1px solid #48806b }
+    .preview-copy .explain { font-size:13px; border-top:1px solid #bdd1c5; padding-top:14px }
+    .preview-stage { min-width:0; width:100%; align-self:center }
+    .preview-frame { overflow:hidden; position:relative; border-radius:20px; background:#f7faf4; height:490px;
+      outline:1px solid #16433918; box-shadow:0 22px 50px -18px #153e3940, 0 5px 18px -10px #153e3930 }
+    #app .shell { height:490px }
+    .preview-back { text-align:center; padding:30px; height:100%; box-sizing:border-box; align-content:center }
+    .preview-back button { padding:10px 24px }
+    .preview-back button:hover { background:#0a453a }
+    .preview-stage output { display:block; margin:18px 0 0; text-align:center; font-size:13px; font-weight:600; color:#29554b; min-height:42px }
+    @media(prefers-color-scheme:dark) {
+      body { background:#142723; color:#f5faef }
+      .preview { background:radial-gradient(circle at 74% 41%,#254339,transparent 46%) }
+      .preview-copy p,.preview-stage output,.preview-copy header small { color:#c5d9d1 }
+      .preview-copy button { color:#e0eee4; background:#203e36; border-color:#355849 }
+      .preview-copy button:hover { background:#254c43 }
+      .preview-copy button[aria-pressed=true] { color:#103c35; background:#c1f57c }
+      .preview-frame { background:#122522; outline-color:#b5e89c25 }
+      .preview-copy .explain { border-color:#36554c }
+    }
+    @media(max-width:800px) {
+      .preview { grid-template-columns:minmax(0,416px); gap:24px; padding:22px 14px }
+      .preview-copy h1 { margin:10px 0 6px; font-size:25px }
+      .preview-copy h1 br { display:none }
+      .preview-copy nav { display:flex; flex-wrap:wrap; margin:12px 0; gap:5px }
+      .preview-copy button { flex:1; white-space:nowrap; font-size:12px; padding:8px }
+      .preview-copy p { font-size:13px }
+    }
+  </style>
+  <!--APP_STYLES-->
+</head>
+<body>
+  <div class="preview" id="snapper-demo">
+    <div class="preview-copy">
+      <header><!--LOGO-->SnapperDrop <small>v<!--VERSION--> · UI 미리보기</small></header>
+      <h1>사진 한 장도,<br> 묶음도 한 번에.</h1>
+      <p>사진을 끌어 한 장을, 등껍질을 끌어 묶음을 옮겨 보세요. ‘편집’에서 내용을 가리거나 여러 장을 합칠 수 있어요.</p>
+      <nav aria-label="미리보기 장면">
+        <button data-scene="0">첫 화면</button>
+        <button data-scene="1">사진 한 장</button>
+        <button data-scene="3">세 장 묶음</button>
+        <button data-scene="5">다섯 장과 설정</button>
+      </nav>
+      <button id="preview-updates">업데이트 체험 · 0.1.0 → 0.1.1</button>
+      <p class="explain">합성 사진을 쓰는 체험 화면입니다. 드래그는 장수만 표시합니다. 실제 촬영·복사·네트워크 연결·설치·재시작은 하지 않습니다.</p>
+    </div>
+    <div class="preview-stage">
+      <div class="preview-frame">
+        <div id="app"></div>
+        <div class="preview-back" id="hidden-card" hidden>
+          <p id="preview-hidden"></p>
+          <button id="preview-reopen">카드 다시 열기</button>
+        </div>
+      </div>
+      <output id="preview-status" aria-live="polite">‘최근’에서 이전 작업도 열어 볼 수 있습니다.</output>
+    </div>
+  </div>
+  <!--APP_CODE-->
+</body>
+</html>

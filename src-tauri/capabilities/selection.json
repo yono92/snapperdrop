@@ -1,0 +1,7 @@
+{
+  "identifier": "selection",
+  "description": "로컬 선택 창은 할당된 영역을 확인하거나 선택을 취소할 수 있다.",
+  "local": true,
+  "windows": ["selection-*"],
+  "permissions": ["allow-submit-region", "allow-cancel-region"]
+}

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64">
+  <title>SnapperDrop</title>
+  <circle cx="32" cy="32" r="31.5" fill="#73EFB0"/>
+  <g fill="#042F33" transform="translate(7.04 6.26) scale(.78)">
+    <path fill-rule="evenodd" d="M24.5 24C28.4 17.5 34.6 13 41.4 13 54 13 62 26 62 39.9 62 45.4 59.4 47.7 55 48a5 5 0 0 1-10 0H31a5 5 0 0 1-10 0c-3.4-1-6.1-3-7.4-5.1C6.7 42.9 2 37.9 2 31S7.4 19 14 19c4.5 0 8 2 10.5 5Z"/>
+    <circle cx="12" cy="31" r="3" fill="#73EFB0"/>
+    <circle cx="41" cy="31" r="12" fill="#73EFB0"/>
+    <circle cx="41" cy="31" r="5"/>
+  </g>
+</svg>

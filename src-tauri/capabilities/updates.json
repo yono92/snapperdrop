@@ -1,0 +1,15 @@
+{
+  "identifier": "updates",
+  "description": "지원하는 Windows 설치본의 로컬 카드에만 허용하는 업데이트 명령",
+  "local": true,
+  "platforms": ["windows"],
+  "windows": ["card"],
+  "permissions": [
+    "allow-get-update-status",
+    "allow-check-update",
+    "allow-set-update-checks",
+    "allow-download-update",
+    "allow-cancel-update",
+    "allow-install-update"
+  ]
+}

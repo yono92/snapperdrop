@@ -1,0 +1,25 @@
+{
+  "identifier": "card",
+  "description": "로컬 사진 카드의 조회, 드래그, 접기 및 상태 이벤트 수신",
+  "local": true,
+  "windows": ["card"],
+  "permissions": [
+    "allow-get-snapshot",
+    "allow-read-thumbnail",
+    "allow-start-drag",
+    "allow-hide-card",
+    "allow-begin-capture",
+    "allow-copy-photo",
+    "allow-show-recent",
+    "allow-remove-photo",
+    "allow-forget-job",
+    "allow-compose-photo",
+    "allow-restore-photos",
+    "allow-card-ready",
+    "allow-desktop-status",
+    "allow-try-shortcut",
+    "allow-quit-app",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
+}

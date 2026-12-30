@@ -1,0 +1,39 @@
+{
+  "name": "snapperdrop",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": "^22.12.0 || ^24.0.0 || >=26.0.0" },
+  "scripts": {
+    "dev": "vite",
+    "doctor": "node scripts/doctor.mjs",
+    "icons": "node scripts/render-icons.mjs",
+    "verify": "node scripts/verify-project.mjs",
+    "package:windows": "node scripts/release-windows.mjs",
+    "verify:windows": "node scripts/verify-candidate.mjs",
+    "update:release": "node scripts/update-release.mjs",
+    "update:feed": "node tests/release/update-feed.mjs",
+    "build": "npm run check && vite build",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
+    "test:dom": "node tests/ui/dom.mjs",
+    "test:ui": "node tests/ui/browser.mjs",
+    "preview:ui": "node tests/ui/build.mjs --preview",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.13.0",
+    "svelte": "5.46.4"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "0.1.100",
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
+    "@tauri-apps/cli": "2.13.1",
+    "linkedom": "0.18.15",
+    "playwright": "1.66.1",
+    "svelte-check": "4.8.2",
+    "typescript": "6.0.3",
+    "vite": "8.3.5",
+    "vitest": "5.0.5"
+  }
+}

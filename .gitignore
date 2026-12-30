@@ -21,9 +21,13 @@ __pycache__/
 *.pyc
 .DS_Store
 Thumbs.db
-.agents/*
-!.agents/skills/
+# 로컬 작업 지침과 Spec Kit 도구
+/.agents/
+/.specify/
+/AGENTS.md
+/SPEC-KIT-LICENSE.txt
 .codex/
+
 *.log
 .archive/
 .tools/

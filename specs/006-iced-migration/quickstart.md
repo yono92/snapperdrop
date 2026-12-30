@@ -4,15 +4,7 @@
 
 ## 1. 설계 파일 확인
 
-프로젝트 루트의 새 PowerShell에서 Python 3.11 이상으로 실행한다. `py -3`가 없으면 동일한 버전의 `python`을 쓴다.
-
-```powershell
-$env:SPECIFY_FEATURE_DIRECTORY = 'specs/006-iced-migration'
-$env:SPECIFY_FEATURE_NO_PERSIST = '1'
-py -3 .specify/scripts/python/check_prerequisites.py --json --require-spec --require-tasks --include-tasks
-```
-
-출력의 기능 경로가 006이고 계획, 조사, 상태 모델, 계약, 시험 절차와 작업 목록이 있어야 한다. 이는 앱이 빌드됐다는 증거가 아니다.
+먼저 [명세](spec.md), [계획](plan.md), [조사](research.md), [상태 모델](data-model.md), [계약](contracts/)과 [작업 목록](tasks.md)을 확인한다. 아래 명령은 프로젝트 루트의 PowerShell에서 실행한다.
 
 ## 2. 기준판과 실험 빌드
 

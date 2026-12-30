@@ -4,7 +4,7 @@
 
 ## 1. 준비
 
-- [X] T001 `.specify/memory/constitution.md`, `specs/008-capture-modes/spec.md`와 `plan.md`에 명시적 선택과 출시 전제, 기존판 복귀 방법을 기록한다.
+- [X] T001 [공통 원칙](../../docs/PRINCIPLES.md), `specs/008-capture-modes/spec.md`와 `plan.md`에 명시적 선택과 출시 전제, 기존판 복귀 방법을 기록한다.
 
 ## 2. 공통 기반
 

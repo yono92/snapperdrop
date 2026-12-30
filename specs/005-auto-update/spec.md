@@ -4,7 +4,7 @@
 
 **사용자 요청** 새 버전을 쉽게 발견하고, 하던 작업을 마친 뒤 앱에서 직접 업데이트하고 싶다. 배포 담당자는 검증한 버전만 사용자에게 제공할 수 있어야 한다.
 
-[제품 기획](../../docs/PRD.md) · [공통 원칙](../../.specify/memory/constitution.md) · [파일 전달](../001-native-file-drag/spec.md) · [카드와 최근 작업](../003-card-history/spec.md) · [데스크톱 실행과 배포](../004-desktop-release/spec.md)
+[제품 기획](../../docs/PRD.md) · [공통 원칙](../../docs/PRINCIPLES.md) · [파일 전달](../001-native-file-drag/spec.md) · [카드와 최근 작업](../003-card-history/spec.md) · [데스크톱 실행과 배포](../004-desktop-release/spec.md)
 
 [설계](plan.md) · [작업 목록](tasks.md) · [시험 절차](quickstart.md) · [검증 기록](results.md)
 

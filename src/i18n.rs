@@ -78,7 +78,7 @@ messages! {
     restore, "원본으로 되돌리기", "Restore original";
     edit, "편집", "Edit";
     combine, "편집 및 합치기", "Edit & join";
-    add, "한 장 더", "Add shot";
+    add_capture, "캡처 추가", "Add capture";
     full, "5장 가득 참", "5 of 5";
     capture, "새 캡처", "New capture";
     select_screen, "캡처할 화면을 선택하세요.", "Choose what to capture.";

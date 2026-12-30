@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="332" height="46" viewBox="0 0 332 46" role="img" aria-label="Windows 11 x64 다운로드 (ZIP)">
+  <title>Windows 11 x64 다운로드 (ZIP)</title>
+  <rect width="332" height="46" rx="11" fill="#0d5449"/>
+  <path d="M11 0H274V46H11Q0 46 0 35V11Q0 0 11 0Z" fill="#73efb0"/>
+  <path d="M24 12V26M18 21L24 27L30 21M15 28V32H33V28" fill="none" stroke="#042f33" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <g text-anchor="middle" font-family="'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" font-size="15" font-weight="bold">
+    <text x="153" y="28" fill="#042f33">Windows 11 x64 다운로드</text>
+    <text x="303" y="28" fill="#f4fff8" letter-spacing="1">ZIP</text>
+  </g>
+</svg>

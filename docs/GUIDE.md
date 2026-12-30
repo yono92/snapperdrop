@@ -6,7 +6,7 @@
 
 Use the tray’s **New capture** command or your capture shortcut. Press 1 and drag within one display, press 2 and click a window, or press 3 and click the monitor to capture. **Tab** toggles the toolbar. **Esc** cancels. A window capture can include content hidden behind another window. A monitor capture can include notifications.
 
-**Add shot** appends to the current group. Drag one thumbnail for one PNG or drag the group handle for all images in order. File acceptance depends on the destination. If a site rejects the drop, try a folder first, then select the saved file from the site's file chooser.
+Choose **+ Add capture** to take another screenshot in the same group. **New capture** starts a separate group. Drag one thumbnail for one PNG or drag the group handle for all images in order. File acceptance depends on the destination. If a site rejects the drop, try a folder first, then select the saved file from the site's file chooser.
 
 ## Editing
 

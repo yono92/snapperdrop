@@ -8,6 +8,32 @@
 4. Verify that both READMEs, the start guide, Cargo version, release notes and tag agree. Publish the ZIP and checksum as a new GitHub prerelease only after approval. Download anonymously and verify the checksum and source commit. Keep older release files intact.
 5. If a release must be withdrawn, redirect downloads to the previous known-good version and document why. Save captures and quit from the tray before switching versions.
 
+## Windows distribution channels
+
+Use the Windows SDK tools on PATH and the [reviewed notices](#windows-preview-checklist). All commands below run locally. They do not publish, reserve a name or buy a certificate.
+
+### Microsoft Store MSIX
+
+Run `./scripts/package-windows.ps1 -Notices $notices -StoreTest` for an unsigned packaging check. The local test identity is a placeholder. Do not install or submit this test artifact.
+
+After registering and reserving **SnapperDrop**, copy the exact product identity from [Partner Center](https://partner.microsoft.com/dashboard) into an untracked file outside the repository. Supply `Name`, `Publisher`, `PublisherDisplayName` and `Version` as JSON strings. Use a monotonically increasing Store version such as `1.0.3.0` with a nonzero first component and a final zero. It is independent of the Cargo preview version.
+
+```powershell
+./scripts/package-windows.ps1 -Notices $notices -StoreIdentity $identityFile
+```
+
+The script runs MakeAppx, unpacks the result and checks the identity and files. Test packaged activation, shortcuts, the tray, capture, clipboard and dragging on Windows before submission. Explain the restricted `runFullTrust` capability during review. SnapperDrop runs as a desktop Win32 application to register global shortcuts, maintain a tray icon, select a window and transfer PNG files to other applications. See the [Store readiness checklist](https://learn.microsoft.com/en-us/windows/apps/publish/store-readiness-checklist) and [Store signing rules](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements). Store signing does not cover the GitHub download.
+
+### Signed portable ZIP
+
+Use a publicly trusted code-signing certificate available through the current user's Windows certificate store and key provider. Confirm that the publisher identity is suitable for public display. Keep PINs, tokens and private keys out of the repository. The certificate thumbprint selects the certificate. SHA-256 is used for the executable and RFC 3161 timestamp.
+
+```powershell
+./scripts/package-windows.ps1 -Notices $notices -SigningThumbprint $thumbprint -TimestampUrl $timestampUrl
+```
+
+Use the timestamp URL supplied by the certificate authority. With either signing argument present the script requires both and aborts on failure. [SignTool](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool) signs the staged EXE before compression. Both the staged and extracted binaries must pass verification with a matching signer and a timestamp. A remote service that does not expose a Windows key provider needs its own integration. Without signing arguments, ZIP packaging is allowed only for preview versions.
+
 ## Windows Iced 시험판
 
 프로젝트 루트에서 `cargo test --locked`와 `cargo build --release --locked`를 실행한다. 실행 파일은 `target/release/snapperdrop.exe`다. 코드 서명이나 자동 업데이트 기능은 포함하지 않는다.

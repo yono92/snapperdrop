@@ -1,5 +1,13 @@
 # SnapperDrop 0.1.0 검증 기록
 
+## 2026-12-31 · Windows 11 x64 · 0.1.0-preview.3 후보
+
+- Windows GNU 전체 검사 79개 통과, 릴리스 기본 검사 75개 통과. 두 언어에서 한 장과 2~4장 카드의 ‘+ 캡처 추가’ 버튼이 기존 묶음에 추가하는 요청을 보내는지 검사했다.
+- [앱 아이콘](../icons/SnapperDrop.ico)은 16~256픽셀 10가지 크기를 포함한다. ZIP을 풀어 Windows에서 실행 파일의 제품명, 버전과 추출한 아이콘 색상을 검사했다. [패키징 스크립트](../scripts/package-windows.ps1)가 이 검사를 반복한다.
+- Linux x64와 macOS Apple Silicon 대상의 `cargo check --locked --tests`를 다시 통과했다. 이 검사는 해당 운영체제에서 앱을 실행하지 않는다. Windows MSVC는 미시험이다.
+- Microsoft SDK MakeAppx로 로컬 시험용 MSIX를 만들고 압축 해제 후 식별 정보와 파일을 대조했다. 실제 Partner Center 식별자 적용, 설치, 스토어 인증과 배포는 미실행이다.
+- GitHub ZIP용 서명 옵션에서 필수 입력 누락과 일치하는 인증서 부재 시 중단되는지 확인했다. 실제 인증서가 없어 서명 및 타임스탬프 성공 경로는 미시험이다. SignTool로 확인한 시험용 EXE는 미서명 상태다. 이전 버전의 수동 검증 항목은 그대로 남아 있다.
+
 ## 2026-12-31 · Windows 11 x64 · 0.1.0-preview.2
 
 [English verification summary and release criteria](ROADMAP.md)

@@ -223,6 +223,12 @@ fn preview_card_states() {
             let h = card::layout(&app).size.height;
             assert!(matches!(click(&app, &renderer, 40., 85.), Message::Press(_, _, Target::Photo(0))));
             assert!(matches!(click(&app, &renderer, 180., h - 68.), Message::Press(_, _, Target::Bundle)));
+            if n < LIMIT {
+                assert!(matches!(
+                    click(&app, &renderer, 306., h - 26.),
+                    Message::Control(_, _, Control::Capture(true))
+                ));
+            }
         }
         for (page, name) in [
             (Page::Settings, "settings"),

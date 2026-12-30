@@ -1,6 +1,6 @@
 # Building SnapperDrop
 
-The supported desktop is Windows 11 x64. Install Rust 1.94 or later and a matching Windows linker. The preview uses the GNU toolchain. Run these commands at the repository root.
+The supported desktop is Windows 11 x64. Install Rust 1.94 or later and a matching Windows linker. The preview uses the GNU toolchain with `windres` on PATH. MSVC builds need `rc.exe` from the Windows SDK on PATH. [build.rs](../build.rs) embeds the multi-size [icon](../icons/SnapperDrop.ico) and Cargo version in the executable. Run these commands at the repository root.
 
 ```powershell
 cargo run --locked
@@ -25,7 +25,7 @@ The renderer writes images under `artifacts/009-windows/{en,ko}` and `artifacts/
 
 ## 빌드와 실행
 
-Rust 1.94 이상과 Windows용 링커를 준비하세요. GNU 도구 모음으로 검증한 환경은 [검증 기록](../specs/011-iced-only/results.md)에 적었습니다. 첫 빌드에는 의존성을 받기 위한 인터넷 연결이 필요합니다. 프로젝트 루트에서 PowerShell을 열고 실행하세요.
+Rust 1.94 이상과 Windows용 링커를 준비하세요. EXE 아이콘과 버전 정보를 넣기 위해 GNU는 `windres`, MSVC는 Windows SDK의 `rc.exe`가 PATH에 있어야 합니다. GNU 도구 모음으로 검증한 환경은 [검증 기록](../specs/011-iced-only/results.md)에 적었습니다. 첫 빌드에는 의존성을 받기 위한 인터넷 연결이 필요합니다. 프로젝트 루트에서 PowerShell을 열고 실행하세요.
 
 ```powershell
 cargo run --locked

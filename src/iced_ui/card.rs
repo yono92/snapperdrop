@@ -289,7 +289,7 @@ fn toolbar(state: &Trial) -> Element<'_, Message> {
             .push(item(EDIT, label, Control::Edit(super::editor::Command::Open), Kind::Plain))
             .push(Space::new().width(Fill));
         if count < LIMIT {
-            actions = actions.push(item(ADD, state.lang.add(), Control::Capture(true), Kind::Accent));
+            actions = actions.push(item(ADD, state.lang.add_capture(), Control::Capture(true), Kind::Accent));
         } else {
             actions = actions.push(text(state.lang.full()).size(12).style(subtle));
         }

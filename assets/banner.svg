@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="264" viewBox="0 0 1200 264" role="img" aria-labelledby="title desc">
+  <title id="title">SnapperDrop</title>
+  <desc id="desc">Snapper the turtle next to a stack of sunset screenshots being dragged from a capture frame.</desc>
+  <defs>
+    <linearGradient id="paper" x2="1" y2=".3">
+      <stop stop-color="#062f32"/><stop offset=".59" stop-color="#093f40"/><stop offset="1" stop-color="#125751"/>
+    </linearGradient>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#556fc5"/><stop offset=".44" stop-color="#eaa59f"/><stop offset=".65" stop-color="#ffd998"/>
+    </linearGradient>
+    <pattern id="dots" width="19" height="19" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="#a0ffd9" opacity=".22"/>
+    </pattern>
+    <linearGradient id="fade">
+      <stop stop-color="white" stop-opacity="0"/><stop offset=".48" stop-color="white"/>
+    </linearGradient>
+    <mask id="mesh"><rect x="600" width="600" height="264" fill="url(#fade)"/></mask>
+    <clipPath id="edge"><rect width="1200" height="264" rx="24"/></clipPath>
+    <clipPath id="photo"><rect width="213" height="141" rx="11"/></clipPath>
+    <path id="star" d="M0-13 Q1-1 12 0 Q1 1 0 13 Q-1 1-12 0 Q-1-1 0-13Z"/>
+  </defs>
+  <g clip-path="url(#edge)">
+    <rect width="1200" height="264" fill="url(#paper)"/>
+    <rect x="600" width="600" height="264" fill="url(#dots)" mask="url(#mesh)"/>
+    <g transform="translate(66 75) scale(1.78)">
+      <circle cx="32" cy="32" r="31.5" fill="#73EFB0"/>
+      <g fill="#042F33" transform="translate(7.04 6.26) scale(.78)">
+        <path fill-rule="evenodd" d="M24.5 24C28.4 17.5 34.6 13 41.4 13 54 13 62 26 62 39.9 62 45.4 59.4 47.7 55 48a5 5 0 0 1-10 0H31a5 5 0 0 1-10 0c-3.4-1-6.1-3-7.4-5.1C6.7 42.9 2 37.9 2 31S7.4 19 14 19c4.5 0 8 2 10.5 5Z"/>
+        <circle cx="12" cy="31" r="3" fill="#73EFB0"/>
+        <circle cx="41" cy="31" r="12" fill="#73EFB0"/>
+        <circle cx="41" cy="31" r="5"/>
+      </g>
+    </g>
+    <text x="204" y="157" font-family="Segoe UI, Arial, sans-serif" font-size="81" letter-spacing="-3.2" font-weight="700" fill="#f4fff8">Snapper<tspan fill="#73efb0">Drop</tspan></text>
+    <g fill="none" stroke="#8deac6">
+      <rect x="740" y="54" width="212" height="138" rx="9" stroke-width="2" stroke-dasharray="6 7" opacity=".7"/>
+      <path d="M762 54h-15q-7 0-7 7v15m0 94v15q0 7 7 7h15" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(828 61)">
+      <rect width="226" height="154" x="-8" y="-8" rx="17" fill="#5fbc99" stroke="#a5f3cc" stroke-width="2" transform="rotate(-13 105 70)"/>
+      <rect width="227" height="155" x="-7" y="-7" rx="17" fill="#b8f7cf" transform="rotate(-6 105 70)"/>
+      <g transform="translate(18 3) rotate(5 106 70)">
+        <rect width="227" height="155" x="-7" y="-7" rx="17" fill="#f4fff8"/>
+        <g clip-path="url(#photo)">
+          <rect width="213" height="141" fill="url(#sky)"/>
+          <circle cx="146" cy="57" r="24" fill="#fff3c9"/>
+          <path d="M0 77Q40 72 84 57T174 68L213 68V141H0" fill="#736c99"/>
+          <path d="M0 57Q24 50 69 78T155 83T213 75V141H0" fill="#445789"/>
+          <path d="M0 91Q37 119 103 99T213 88V141H0" fill="#293e68"/>
+          <path d="M0 119Q28 128 89 117T164 105L213 119V141H0" fill="#142945"/>
+        </g>
+      </g>
+    </g>
+    <g transform="translate(1018 142) rotate(-8)">
+      <path d="M0 0V73L18 56L32 86L50 78L36 49H63Z" fill="#082c30" stroke="#f4fff8" stroke-width="5" stroke-linejoin="round"/>
+      <circle cx="68" cy="67" r="18" fill="#73efb0" stroke="#082c30" stroke-width="3"/>
+      <path d="M60 67H76M68 59V75" stroke="#082c30" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <g fill="#a1f6cb">
+      <use href="#star" x="1100" y="69"/>
+      <use href="#star" transform="translate(1124 48) scale(.5)"/>
+      <use href="#star" transform="translate(788 221) scale(.66)"/>
+    </g>
+  </g>
+</svg>

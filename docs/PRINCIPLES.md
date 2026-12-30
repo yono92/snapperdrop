@@ -16,7 +16,7 @@
 Windows 11, macOS, Linux X11, Wayland GNOME과 KDE Plasma를 구분한다. 자동 시험과 수신 앱에서 확인한 결과를 분리한다. 미시험 환경은 그대로 표시한다.
 
 ## 기술 범위
-Rust·Tauri 2·Svelte 5·TypeScript를 기준으로 한다. 의존성은 docs/PRD.md, 모듈과 계약은 docs/ARCHITECTURE.md를 따른다. 운영체제 차이는 어댑터에 둔다.
+Rust와 Iced를 사용한다. 의존성은 루트의 Cargo.toml과 Cargo.lock에 고정한다. 제품 동작은 docs/PRD.md, 모듈과 계약은 docs/ARCHITECTURE.md를 따른다. 운영체제 차이는 어댑터에 둔다.
 
 ## 작업 절차
 기능별 spec.md에서 사용 장면과 통과 기준을 정하고 plan.md에서 다섯 원칙을 검토한다. tasks.md는 요구사항과 시험에 연결한다. 구현 뒤에는 결과와 미해결 항목을 기록한다.
@@ -24,6 +24,8 @@ Rust·Tauri 2·Svelte 5·TypeScript를 기준으로 한다. 의존성은 docs/PR
 ## 변경 관리
 원칙을 변경할 때 근거, 영향받는 기능과 시험, 이전 방법을 기록하고 관련 문서를 함께 갱신한다. 의미가 바뀌는 삭제·재정의는 주 버전, 새 원칙은 부 버전, 문구 수정은 패치 버전을 올린다. 계획 검토와 완료 검토에서 원칙별 근거를 확인한다.
 
+**3.0.0 변경** [011](../specs/011-iced-only/plan.md)에서 기본 개발 대상을 Windows Iced 앱으로 통합했다. 이전 기술 구성은 `legacy/tauri`에 보관하며, 운영체제별 실측과 배포 승인은 계속 구분한다.
+
 **2.0.0 변경** [008](../specs/008-capture-modes/spec.md)에서 사용자가 창과 모니터를 직접 고르는 범위를 추가했다. 영역 기본값과 대체 촬영 금지는 유지한다. 적용 대상, 수동 시험과 이전 방법은 [계획](../specs/008-capture-modes/plan.md)에 둔다.
 
-**버전** 2.0.0 · **제정 및 개정일** 2026-12-30
+**버전** 3.0.0 · **제정 및 개정일** 2026-12-30

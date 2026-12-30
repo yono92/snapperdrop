@@ -1,5 +1,21 @@
 # SnapperDrop 0.1.0 배포 절차
 
+## Windows Iced 시험판
+
+프로젝트 루트에서 `cargo test --locked`와 `cargo build --release --locked`를 실행한다. 실행 파일은 `target/release/snapperdrop.exe`다. 코드 서명이나 자동 업데이트 기능은 포함하지 않는다.
+
+1. 실행 파일의 대상과 의존성, 개인 경로 노출 여부를 확인한다. 캡처, 편집, 트레이, 드래그를 검증하고 미시험 항목을 기록한다.
+2. 실행 파일, 사용 안내와 해당 빌드의 라이선스 고지를 ZIP에 담는다. 압축을 풀어 원본과 대조한 뒤 ZIP의 SHA-256을 계산한다.
+3. 배포 승인을 받은 새 버전만 [GitHub Releases](https://github.com/yono92/snapperdrop/releases)에 게시한다. 이전 버전의 파일을 덮어쓰지 않는다. README 링크와 로그인 없는 다운로드를 확인한다.
+
+[기존 미리보기](https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.1)는 전환 전에 빌드한 파일이다. [011 결과](../specs/011-iced-only/results.md)는 소스 전환 검증을 다룬다.
+
+<details>
+<summary>이전 버전의 설계와 검증 기록</summary>
+
+아래 내용은 [전환 전 소스](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/docs/RELEASE.md) 기준입니다. 현재 빌드와 실행 방법은 [개발 안내](DEVELOPMENT.md)를 참고하세요.
+
+
 **정식 설치본과 자동 업데이트는 공개 보류 상태다.** 첫 후보는 Windows 11 x64의 현재 사용자용 NSIS 설치 파일이다. 기본 절차는 로컬에 설치 후보와 시험 기록을 만든다. 업데이트 채널은 6절의 서명 빌드에서만 지정한다. 아래 설치 후보 빌드 명령은 외부 게시를 수행하지 않는다. [마지막 검증 범위](VERIFICATION.md)와 [임시 파일 정책](PRIVACY.md)을 함께 확인한다.
 
 ### Windows 미리보기
@@ -68,7 +84,7 @@ npm.cmd run package:windows
 | `candidate.json` | 앱·설치 파일 및 잠금 파일 해시, 바이트 크기, 버전, 빌드 시각, 서명 판정 |
 | `acceptance.json` | 동일한 버전과 해시에 대한 001~004 및 007의 미작성 실기기 시험표 |
 
-[Tauri 번들러](https://github.com/tauri-apps/tauri/blob/tauri-cli-v2.13.1/crates/tauri-bundler/src/bundle.rs#L158-L224)는 패키징 뒤 작업 폴더의 실행 파일을 복원할 수 있다. [NSIS에 포함되기 직전](https://github.com/tauri-apps/tauri/blob/tauri-cli-v2.13.1/crates/tauri-bundler/src/bundle/windows/nsis/installer.nsi#L407-L414)에 [빌드 훅](../src-tauri/windows/record-app.nsh)으로 실제 입력 파일을 한 번만 보관한다. [`!execute`](https://nsis.sourceforge.io/Docs/Chapter5.html)는 컴파일할 때 실행된다. 설치할 PC에는 Node.js가 필요하지 않다. 앱 해시·서명·시료 검사는 이 사본을 대상으로 한다. 사본과 승인 자료는 공개 목록에서 제외한다.
+[Tauri 번들러](https://github.com/tauri-apps/tauri/blob/tauri-cli-v2.13.1/crates/tauri-bundler/src/bundle.rs#L158-L224)는 패키징 뒤 작업 폴더의 실행 파일을 복원할 수 있다. [NSIS에 포함되기 직전](https://github.com/tauri-apps/tauri/blob/tauri-cli-v2.13.1/crates/tauri-bundler/src/bundle/windows/nsis/installer.nsi#L407-L414)에 [빌드 훅](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/src-tauri/windows/record-app.nsh)으로 실제 입력 파일을 한 번만 보관한다. [`!execute`](https://nsis.sourceforge.io/Docs/Chapter5.html)는 컴파일할 때 실행된다. 설치할 PC에는 Node.js가 필요하지 않다. 앱 해시·서명·시료 검사는 이 사본을 대상으로 한다. 사본과 승인 자료는 공개 목록에서 제외한다.
 
 빌드가 출력한 실제 폴더를 지정한다. 해시 검사는 동일한 바이트를 받았는지 확인하는 데 쓴다. 게시자 신원은 다음 단계에서 별도로 검증한다.
 
@@ -110,7 +126,7 @@ npm.cmd run package:windows -- --require-signature
 | --- | --- |
 | 설치 | 현재 사용자로 설치하고 한글과 공백이 있는 경로, 네트워크가 없는 상태, 재실행을 확인한다. 설치된 `snapperdrop.exe`의 SHA-256을 `candidate.json`의 `appSha256`과 비교한다. |
 | [001 전달](../specs/001-native-file-drag/quickstart.md) | 바탕화면·탐색기·브라우저 각각 10/10. 취소·거부·실패 후 재시도, 1·3·5장 구분과 지연 읽기를 확인한다. 디버그 시료 시험과 설치본의 실제 사진 전달을 구분한다. |
-| [002 촬영](../specs/002-region-capture/quickstart.md) | 브라우저 확대 100%에서 [패턴](../tests/region/index.html)을 찍고 100·125·150% 배율마다 10회 비교한다. 자체 창 혼입과 경계 오차가 없어야 한다. 권한, 모니터 변경, 취소도 재현한다. |
+| [002 촬영](../specs/002-region-capture/quickstart.md) | 브라우저 확대 100%에서 [패턴](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/tests/region/index.html)을 찍고 100·125·150% 배율마다 10회 비교한다. 자체 창 혼입과 경계 오차가 없어야 한다. 권한, 모니터 변경, 취소도 재현한다. |
 | [003 보관](../specs/003-card-history/quickstart.md) | 6초 접기와 조작 중 유지, 재호출 5회, 원본 크기 복사, 중간 사진 제거, 작업 수와 10분 만료, 899초 첫 읽기를 확인한다. |
 | [004 실행](../specs/004-desktop-release/quickstart.md) | 실행 중 재호출 10회에서 프로세스 하나와 같은 묶음을 유지한다. 각 실행 경로에서 두 동작을 각각 5회씩 확인한다. 메뉴 부재와 키 충돌을 따로 시험한다. |
 | [007 편집](../specs/007-photo-tools/quickstart.md) | 가림 5종과 입력·취소 5종, 양방향 합치기 6건, 결과 복사·드롭과 원본 복귀, 두 세대의 899초 첫 읽기, 실패·위조 5종을 시험한다. 원본과 결과에는 각각 다른 기준 이미지를 쓴다. |
@@ -133,9 +149,9 @@ npm.cmd run verify:windows -- $candidate
 
 ## 6. 005 채널과 서명 빌드
 
-[수동 검사용 워크플로](../.github/workflows/update-candidate.yml)는 비공개 소스에서만 실행한다. 체크아웃한 버전과 같은 세 자리 버전을 입력한다. 두 잠금 파일이 모두 필요하다. 이 작업에는 배포 키와 쓰기 권한이 없다. 성공해도 서명 없는 내부 후보만 3일간 보관한다. 담당자는 검토한 소스와 잠금 파일로 별도 서명 환경에서 최종 후보를 만들고 그 바이트에 대해 모든 실측을 한다.
+[수동 검사용 워크플로](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/.github/workflows/update-candidate.yml)는 비공개 소스에서만 실행한다. 체크아웃한 버전과 같은 세 자리 버전을 입력한다. 두 잠금 파일이 모두 필요하다. 이 작업에는 배포 키와 쓰기 권한이 없다. 성공해도 서명 없는 내부 후보만 3일간 보관한다. 담당자는 검토한 소스와 잠금 파일로 별도 서명 환경에서 최종 후보를 만들고 그 바이트에 대해 모든 실측을 한다.
 
-[채널 파일](../src-tauri/update-channels.json)의 `test`와 `production`은 현재 모두 `null`이다. 검토가 끝난 채널만 다음 세 필드로 교체한다. 채널이 없는 일반 빌드나 지원하지 않는 설치 형식에서는 확인 메뉴를 표시하지 않는다.
+[채널 파일](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/src-tauri/update-channels.json)의 `test`와 `production`은 현재 모두 `null`이다. 검토가 끝난 채널만 다음 세 필드로 교체한다. 채널이 없는 일반 빌드나 지원하지 않는 설치 형식에서는 확인 메뉴를 표시하지 않는다.
 
 | 필드 | 허용 값 |
 | --- | --- |
@@ -157,7 +173,7 @@ npm.cmd run package:windows -- --updates=production --require-signature
 
 ## 7. 시험 원점과 증거
 
-[005 실측 절차](../specs/005-auto-update/quickstart.md)대로 별도 Windows 계정을 준비한다. 시험 도메인이 격리된 시험 장비의 루프백을 가리키고 해당 호스트의 인증서를 신뢰할 수 있어야 한다. `SNAPPER_TEST_CERT`와 `SNAPPER_TEST_TLS_KEY`는 시험용 PEM 인증서와 키의 위치다. [시험 서버](../tests/release/update-feed.mjs)는 지시한 경우에만 `127.0.0.1:443`을 사용한다. 인증서 검증을 끄거나 시스템 설정을 변경하지 않는다.
+[005 실측 절차](../specs/005-auto-update/quickstart.md)대로 별도 Windows 계정을 준비한다. 시험 도메인이 격리된 시험 장비의 루프백을 가리키고 해당 호스트의 인증서를 신뢰할 수 있어야 한다. `SNAPPER_TEST_CERT`와 `SNAPPER_TEST_TLS_KEY`는 시험용 PEM 인증서와 키의 위치다. [시험 서버](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/tests/release/update-feed.mjs)는 지시한 경우에만 `127.0.0.1:443`을 사용한다. 인증서 검증을 끄거나 시스템 설정을 변경하지 않는다.
 
 ```powershell
 npm.cmd run update:feed -- $candidate normal
@@ -191,3 +207,5 @@ npm.cmd run update:release -- stage $candidate
 | `withdrawn` | `record-withdrawn` | 공개 승인을 취소하거나 실제 릴리스를 회수한 뒤 기록 |
 
 이 명령들은 외부 상태를 바꾸지 않는다. 철회 시 배포 담당자가 실제 자산과 최신 지정부터 회수하고 정상 버전이나 중단 안내를 확인한다. 이미 선별한 파일도 이후 공개하지 않는다. 수정본은 새 번호로 다시 검사한다. [사용자 복구 안내](RECOVERY.md)를 앱 밖에 함께 제공한다.
+
+</details>

@@ -1,5 +1,15 @@
 # SnapperDrop 0.1.0 검증 기록
 
+## 현재 검증 범위
+
+Rust와 Iced 단일 앱의 빌드, 테스트와 실기기 미확인 항목은 [011 결과](../specs/011-iced-only/results.md)에 기록한다. [캡처](../specs/008-capture-modes/results.md), [카드](../specs/009-capture-card/results.md), [트레이](../specs/010-tray-menu/results.md)의 기존 실측 범위는 유지한다.
+
+<details>
+<summary>이전 버전의 설계와 검증 기록</summary>
+
+아래 내용은 [전환 전 소스](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/docs/VERIFICATION.md) 기준입니다. 현재 빌드와 실행 방법은 [개발 안내](DEVELOPMENT.md)를 참고하세요.
+
+
 **2026-12-30 · Tauri 정식 설치본 공개 보류**
 
 [Windows Iced 미리보기](https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.1)는 설치 없이 실행하는 시험판이다. 최적화 빌드에서 Rust 검사 85개가 통과했다. Windows Graphics Capture 실기기 시험 1개는 미실행이다. ZIP을 풀어서 실행 파일, 안내문과 고지 파일 두 개의 해시를 원본과 대조했다. [트레이 시험 범위](../specs/010-tray-menu/results.md)와 아래의 Tauri 설치본 검증 기록을 구분한다.
@@ -58,3 +68,5 @@ Windows 11 x64에서 001~005와 007의 소스, 화면과 모의 시험을 검사
 | [007](../specs/007-photo-tools/tasks.md) | T017, T018 | Rust와 브라우저 검사, 설치본으로 결과·원본 수신과 899초 첫 읽기 |
 
 첫 빌드는 [배포 절차](RELEASE.md)에 따라 `npm.cmd run package:windows -- --prepare-locks`로 실행한다. 자동 검사를 통과한 후보에서 실제 수신과 권한 시험을 마친 다음 환경별 결과표를 갱신한다. 설치 후보의 SHA-256이 달라지면 해당 후보 단위로 다시 시험한다.
+
+</details>

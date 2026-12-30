@@ -1,5 +1,17 @@
 # SnapperDrop
 
+## 현재 제품 범위
+
+SnapperDrop은 Windows 11 x64용 화면 캡처 앱이다. `main`에서는 Rust와 Iced만 유지한다. 앱 안에서 영역, 창 또는 모니터 한 대를 직접 선택해 캡처하고 카드에서 이미지를 편집하거나 외부 앱으로 끌어다 놓는다. 기존 단축키, 최대 5장 묶음과 임시 보관 규칙은 유지한다.
+
+웹 UI, 서명 설치 프로그램, 자동 업데이트와 타 운영체제의 기존 연동 코드는 [이전 구현](https://github.com/yono92/snapperdrop/tree/legacy/tauri)에 보관한다. [현재 사용법](../README.md) · [전환 범위](../specs/011-iced-only/spec.md) · [기술 설계](ARCHITECTURE.md)
+
+<details>
+<summary>이전 버전의 설계와 검증 기록</summary>
+
+아래 내용은 [전환 전 소스](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/docs/PRD.md) 기준입니다. 현재 빌드와 실행 방법은 [개발 안내](DEVELOPMENT.md)를 참고하세요.
+
+
 **찍고, 끌어다 놓으면 끝.**
 
 제품 기획서 v0.1 · 2026년 12월 30일 · Windows 11 / macOS / Linux (X11·Wayland)
@@ -194,3 +206,5 @@ OCR, 화면 녹화, 기기 간 공유는 후보로 남긴다. 각 기능의 권�
 ---
 
 이 문서는 제품 설계 초안이다. 실행 파일, 실기기 호환성 시험 결과 또는 상표 검토 결과를 포함하지 않는다.
+
+</details>

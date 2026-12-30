@@ -18,8 +18,8 @@ Vite 빌드, TypeScript 검사, 메모리 DOM, Node 배포 도구를 Windows 11 
 
 ## 실행 근거
 
-- [업데이트 화면 시험](../../src/lib/update/)과 [DOM 시험](../../tests/ui/dom.mjs)에서 트레이 부재, 표시 전용 평문, 교차된 응답, 다운로드 중 촬영, 취소와 재시작 실패를 확인했다. 모의 설치는 실제 프로세스를 종료하지 않는다.
-- [배포 시험](../../tests/release/update.test.js)의 Ed25519 서명과 검증은 Node 표준 라이브러리를 사용했다. 별도로 [Tauri updater 2.14.1의 공개 시험값](https://github.com/tauri-apps/plugins-workspace/blob/updater-v2.14.1/plugins/updater/src/updater.rs#L2117-L2123)을 읽어 정상 값 통과, 다른 버전·파일명·버전 없는 서명 거부를 확인했다. Windows 코드 서명과 실제 설치 파일 검증은 미시험이다.
+- [업데이트 화면 시험](https://github.com/yono92/snapperdrop/tree/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/src/lib/update)과 [DOM 시험](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/tests/ui/dom.mjs)에서 트레이 부재, 표시 전용 평문, 교차된 응답, 다운로드 중 촬영, 취소와 재시작 실패를 확인했다. 모의 설치는 실제 프로세스를 종료하지 않는다.
+- [배포 시험](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/tests/release/update.test.js)의 Ed25519 서명과 검증은 Node 표준 라이브러리를 사용했다. 별도로 [Tauri updater 2.14.1의 공개 시험값](https://github.com/tauri-apps/plugins-workspace/blob/updater-v2.14.1/plugins/updater/src/updater.rs#L2117-L2123)을 읽어 정상 값 통과, 다른 버전·파일명·버전 없는 서명 거부를 확인했다. Windows 코드 서명과 실제 설치 파일 검증은 미시험이다.
 - 기본 채널 두 개가 모두 비어 있어 시험·운영 서명 빌드 요청은 각각 종료 코드 1로 차단됐다. 수동 워크플로 YAML 파싱과 키·버전·권한 검사 통과, 실제 잠금 파일 누락 시 종료 코드 1을 확인했다. 원격 실행·업로드·게시·철회와 실서버 조회는 하지 않았다.
 - [작업 목록](tasks.md)의 T001은 도구·두 잠금 파일, T003·T017·T021은 Rust 시험 실행, T028은 수동 워크플로 실행, T030·T031은 실측이 남았다. 아래 빈칸은 실측 전까지 유지한다.
 

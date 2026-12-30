@@ -1,5 +1,24 @@
 # SnapperDrop 기술 설계서
 
+## 현재 구조
+
+[Cargo 패키지](../Cargo.toml) 하나가 [실행 인자](../src/domain/launch.rs)를 해석하고 [Iced 앱](../src/iced_ui/mod.rs)을 시작한다. 카드와 트레이 메뉴는 창 식별자로 입력을 구분한다. 전역 단축키와 트레이 클릭은 Windows 메시지 루프에서 Iced로 전달한다.
+
+| 경계 | 역할 |
+| --- | --- |
+| [Iced 화면](../src/iced_ui/) | 카드, 편집, 단축키 입력, 임시 메뉴와 작업 완료 처리 |
+| [플랫폼](../src/platform/) | Windows 모니터 좌표, 사용자가 확정한 영역·창·화면 캡처와 파일 드래그 |
+| [앱](../src/app/core.rs)과 [도메인](../src/domain/) | 활성 작업, 사진 선택, 편집 결과, 드래그 중복 방지와 파일 보존 기한 |
+| [저장소](../src/storage/) | PNG 쓰기, 축소본, 합성, 드래그용 복사본과 정리 |
+
+메뉴에서 새 캡처를 요청하면 메뉴와 카드가 닫힌 뒤 선택기를 연다. 촬영 대상을 검증하지 못하면 기존 작업을 보존한다. [공통 원칙](PRINCIPLES.md) · [실행 계약](../specs/011-iced-only/contracts/launch.md)
+
+<details>
+<summary>이전 버전의 설계와 검증 기록</summary>
+
+아래 내용은 [전환 전 소스](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/docs/ARCHITECTURE.md) 기준입니다. 현재 빌드와 실행 방법은 [개발 안내](DEVELOPMENT.md)를 참고하세요.
+
+
 **v0.1 · 2026-12-30**　기준 문서 `docs/PRD.md` · Windows 11 / macOS / Linux X11·Wayland  
 **설계 상태**　001~005와 007의 코드와 계약을 반영했다. 006은 Windows 시험 카드 검증 단계다. 파일 보관 유예값은 실측 전 시험 기준이다. [검증 현황](VERIFICATION.md)과 [설치 후보 절차](RELEASE.md)에서 확인한다.
 
@@ -179,9 +198,9 @@ Svelte 5 카드 / 선택 창 ── IPC ──┤
 
 ### 005 업데이트 경계
 
-[005 설계](../specs/005-auto-update/plan.md)에 따라 Rust가 버전 조회·다운로드·검증·설치 상태를 소유한다. Windows 전용 [updates 권한](../src-tauri/capabilities/updates.json)에 [카드 명령 6개](../specs/005-auto-update/contracts/ipc.md)를 두었다. 선택 창 권한과 웹뷰의 외부 연결 제한은 그대로 유지한다. 화면에서 경로나 URL을 입력받지 않는다.
+[005 설계](../specs/005-auto-update/plan.md)에 따라 Rust가 버전 조회·다운로드·검증·설치 상태를 소유한다. Windows 전용 [updates 권한](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/src-tauri/capabilities/updates.json)에 [카드 명령 6개](../specs/005-auto-update/contracts/ipc.md)를 두었다. 선택 창 권한과 웹뷰의 외부 연결 제한은 그대로 유지한다. 화면에서 경로나 URL을 입력받지 않는다.
 
-빌드 시 한 채널의 고정 설정을 포함하고 실행 시 NSIS 형식과 플러그인 설정을 대조한다. 승인된 채널이 없으면 업데이트 서비스를 만들지 않는다. Rust가 HTTPS 응답과 이동 주소를 제한하고 설치 파일을 메모리에서 검증한다. 설치 직전에 배포 정보와 서명된 버전·파일명을 다시 대조한다. [공개 후보 도구](../scripts/update-release.mjs)는 담당자 승인 기록을 확인해 네 파일을 로컬에서만 선별한다.
+빌드 시 한 채널의 고정 설정을 포함하고 실행 시 NSIS 형식과 플러그인 설정을 대조한다. 승인된 채널이 없으면 업데이트 서비스를 만들지 않는다. Rust가 HTTPS 응답과 이동 주소를 제한하고 설치 파일을 메모리에서 검증한다. 설치 직전에 배포 정보와 서명된 버전·파일명을 다시 대조한다. [공개 후보 도구](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/scripts/update-release.mjs)는 담당자 승인 기록을 확인해 네 파일을 로컬에서만 선별한다.
 
 설치 승인과 촬영·전달 시작은 같은 작업 상태에서 결정한다. 승인 후 최신 배포 상태를 확인하는 동안 작업이 새로 시작되면 승인을 무효화한다. 설치기 실행 전에는 전달 사본의 유예 기한과 [재시작 표식](../specs/005-auto-update/data-model.md)을 보존한다. 버전 확인 설정과 설치 결과는 최근 캡처 목록과 분리한다.
 
@@ -199,17 +218,17 @@ Windows Iced 시험판의 `platform/native/desktop.rs`는 같은 로그인 세�
 
 ### 007 사진 편집과 합치기
 
-카드의 [편집 화면](../src/lib/editor/Editor.svelte)은 도형과 실행 취소 이력만 관리한다. 미리보기에서 원본 픽셀 경계로 환산한 초안을 [`compose_photo`](../specs/007-photo-tools/contracts/ipc.md)로 보낸다. `restore_photos`는 사용자의 노출 확인을 요구한다. 현재 허용한 명령은 공통 카드 15개, 선택 창 2개, Windows 카드 전용 갱신 6개로 총 23개다.
+카드의 [편집 화면](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/src/lib/editor/Editor.svelte)은 도형과 실행 취소 이력만 관리한다. 미리보기에서 원본 픽셀 경계로 환산한 초안을 [`compose_photo`](../specs/007-photo-tools/contracts/ipc.md)로 보낸다. `restore_photos`는 사용자의 노출 확인을 요구한다. 현재 허용한 명령은 공통 카드 15개, 선택 창 2개, Windows 카드 전용 갱신 6개로 총 23개다.
 
-Rust의 [도메인](../src-tauri/src/domain/composition.rs)은 활성 작업 버전과 사진 ID, 입력 순서, 도형 32개 한도와 면적을 검증한다. 가로는 위쪽, 세로는 왼쪽을 맞춘다. 원본을 늘리거나 자르지 않는다. 결과 한 변은 최대 32,768픽셀, 전체는 4,800만 픽셀까지다. [저장 계층](../src-tauri/src/storage/composition.rs)은 파일 상태를 대조하고 잠금을 놓은 상태에서 원본을 읽어 새 PNG를 만든다. 초안에는 파일 경로와 PNG 바이트를 넣지 않는다.
+Rust의 [도메인](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/src-tauri/src/domain/composition.rs)은 활성 작업 버전과 사진 ID, 입력 순서, 도형 32개 한도와 면적을 검증한다. 가로는 위쪽, 세로는 왼쪽을 맞춘다. 원본을 늘리거나 자르지 않는다. 결과 한 변은 최대 32,768픽셀, 전체는 4,800만 픽셀까지다. [저장 계층](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/src-tauri/src/storage/composition.rs)은 파일 상태를 대조하고 잠금을 놓은 상태에서 원본을 읽어 새 PNG를 만든다. 초안에는 파일 경로와 PNG 바이트를 넣지 않는다.
 
 결과를 반영하기 전 예약과 만료를 다시 확인한다. 성공하면 같은 작업에 원본 한 세대만 숨겨 보관하고 결과 한 장에 새 사진 ID를 발급한다. 편집과 복귀로 작업 수나 만료 시점이 바뀌지 않는다. 전달한 각 세대의 유예는 복귀·삭제·앱 종료·갱신 시에도 지킨다. [자료 제약과 상태 전이](../specs/007-photo-tools/data-model.md)에서 예외를 정의한다.
 
 ### 008 캡처 모드
 
-Windows Iced의 [선택기](../src-tauri/src/platform/native/selection.rs)는 촬영 요청마다 `Area`로 시작한다. 입력층을 도구 모음과 선택 윤곽 아래에 둬서 표시가 투명한 부분도 클릭을 받는다. 화면 위 도구의 크기와 클릭 영역은 같은 배율로 계산한다. Tab을 누르면 도구 모음이 가리던 부분을 선택할 수 있다.
+Windows Iced의 [선택기](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/src-tauri/src/platform/native/selection.rs)는 촬영 요청마다 `Area`로 시작한다. 입력층을 도구 모음과 선택 윤곽 아래에 둬서 표시가 투명한 부분도 클릭을 받는다. 화면 위 도구의 크기와 클릭 영역은 같은 배율로 계산한다. Tab을 누르면 도구 모음이 가리던 부분을 선택할 수 있다.
 
-영역과 전체는 선택한 모니터 안의 실제 픽셀을 `Screen::read`로 읽는다. [창 판별](../src-tauri/src/platform/native/selection/window.rs)은 표시 중인 최상위 창의 소속과 경계를 대조한다. [창 캡처](../src-tauri/src/platform/native/selection/frame.rs)는 해당 창으로만 세션을 열어 한 프레임을 읽는다. 프레임 대기는 최대 3초다. 창 한 변은 16,384픽셀, 총 크기는 4,800만 픽셀까지 검사한다. 창 캡처 실패를 영역이나 전체 촬영으로 대체하지 않는다.
+영역과 전체는 선택한 모니터 안의 실제 픽셀을 `Screen::read`로 읽는다. [창 판별](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/src-tauri/src/platform/native/selection/window.rs)은 표시 중인 최상위 창의 소속과 경계를 대조한다. [창 캡처](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/src-tauri/src/platform/native/selection/frame.rs)는 해당 창으로만 세션을 열어 한 프레임을 읽는다. 프레임 대기는 최대 3초다. 창 한 변은 16,384픽셀, 총 크기는 4,800만 픽셀까지 검사한다. 창 캡처 실패를 영역이나 전체 촬영으로 대체하지 않는다.
 
 카드가 닫히고 다음 선택 스레드가 시작돼도 Windows 런타임이 유지되도록 앱의 UI 스레드에서 초기화 수명을 관리한다. 촬영마다 작업 스레드에서 세션과 프레임 풀을 닫는다. [기술 결정](../specs/008-capture-modes/research.md)과 [검증 기록](../specs/008-capture-modes/results.md)을 구분한다.
 
@@ -219,3 +238,5 @@ Windows Iced의 [선택기](../src-tauri/src/platform/native/selection.rs)는 �
 - [drag 파일 목록](https://docs.rs/drag/latest/drag/enum.DragItem.html) · [드래그 결과](https://docs.rs/drag/latest/drag/enum.DragResult.html) · [GTK 의존성 변경](https://github.com/crabnebula-dev/drag-rs/releases) · [TempDir 수명](https://docs.rs/tempfile/latest/tempfile/struct.TempDir.html)
 - [xcap](https://docs.rs/crate/xcap/latest) · [Screenshot 포털](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Screenshot.html) · [GlobalShortcuts 포털](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html)
 - [GitHub Spec Kit 공식 흐름](https://github.github.com/spec-kit/quickstart.html) · [CLI v1.5.1](https://github.com/github/spec-kit/releases/tag/v1.5.1)
+
+</details>

@@ -1,10 +1,2 @@
-# GitHub 언어 통계에서는 개발 도구와 독립된 테스트 파일을 제외한다.
-scripts/**                      -linguist-detectable
-tests/**                        -linguist-detectable
-vite.config.ts                  -linguist-detectable
-vitest.config.ts                -linguist-detectable
-src/**/*.test.ts                -linguist-detectable
-src/lib/update/test-support.ts   -linguist-detectable
-src-tauri/src/**/tests.rs       -linguist-detectable
-src-tauri/src/**/*_tests.rs     -linguist-detectable
-src-tauri/src/**/tests/**       -linguist-detectable
+# 합성 시험 이미지와 앱 아이콘은 바이트 그대로 보관한다.
+*.png binary

@@ -1,9 +1,0 @@
-{
-  "bundle": {
-    "targets": ["deb", "rpm"],
-    "linux": {
-      "deb": { "desktopTemplate": "linux/SnapperDrop.desktop" },
-      "rpm": { "desktopTemplate": "linux/SnapperDrop.desktop" }
-    }
-  }
-}

@@ -14,12 +14,12 @@
 
 임시 시험 코드를 제거한 뒤 `shell-iced`로 빌드했다. 최종 `artifacts/010-windows/SnapperDrop.exe`를 `--fixtures=1`로 실행해 응답과 종료 코드 0을 확인했다. SHA-256은 `A8C7C67F89361381B58AEB0FF5997240AB3C7B6C40B80174CCD02DB29221816C`이다. 009와 같은 GNU 도구 및 링크 설정을 사용했다.
 
-## 다시 확인하기
+## 현재 버전에서 다시 확인하기
 
 ```powershell
-cargo test --manifest-path src-tauri/Cargo.toml --offline --locked --no-default-features --features shell-iced
-cargo test --manifest-path src-tauri/Cargo.toml --offline --locked --no-default-features --features card-preview --lib preview_ -- --ignored --test-threads=1
-cargo build --manifest-path src-tauri/Cargo.toml --offline --locked --no-default-features --features shell-iced
+cargo test --locked
+cargo test --locked --features card-preview --lib preview_ -- --ignored --test-threads=1
+cargo build --locked
 ```
 
 ## 미시험 · T005

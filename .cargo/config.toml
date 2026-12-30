@@ -1,0 +1,6 @@
+# Windows GNU용 드래그와 그래픽 초기화에 필요한 링크 설정
+[target.x86_64-pc-windows-gnu]
+rustflags = ["-Clink-self-contained=yes", "-Clink-arg=-Wl,--stack,16777216"]
+
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-Clink-arg=/STACK:16777216"]

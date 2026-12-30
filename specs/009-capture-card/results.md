@@ -17,12 +17,12 @@
 
 수정 파일 `artifacts/009-windows/SnapperDrop-logo-fix.exe`는 `--fixtures=3`으로 실행해 응답과 정상 종료를 확인했다. SHA-256은 `701755747C76AF0529910402BBBC209E352520288D428EFCC3BADC5BEB4EAAF5`다. 사용자의 실제 화면에서 장시간 관찰한 결과는 미시험이다.
 
-## 다시 확인하기
+## 현재 버전에서 다시 확인하기
 
 ```powershell
-cargo test --locked --manifest-path src-tauri/Cargo.toml --no-default-features --features shell-iced
-cargo test --locked --manifest-path src-tauri/Cargo.toml --no-default-features --features card-preview --lib preview_card_states -- --ignored --test-threads=1
-cargo build --locked --manifest-path src-tauri/Cargo.toml --no-default-features --features shell-iced
+cargo test --locked
+cargo test --locked --features card-preview --lib preview_card_states -- --ignored --test-threads=1
+cargo build --locked
 ```
 
 이 환경에서는 초기 GNU 도구 조합으로 링크 실패와 시험 프로세스 종료가 발생했다. 최종 Iced 빌드는 프로젝트에 준비된 Rust 1.101.0 GNU와 w64devkit의 bin 경로를 사용했다. `RUSTFLAGS`는 `-Clink-self-contained=yes -Clink-arg=-Wl,--stack,16777216`, 개발·시험 프로필의 디버그 정보는 0이었다. 기존 008 산출물을 교체하지 않았다.

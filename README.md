@@ -39,4 +39,8 @@
 
 사진을 가려도 편집 전 원본은 보관 기간 동안 남습니다. 웹사이트가 파일을 놓는 즉시 업로드할 수 있으니 공유 전에 결과를 확인하세요. [사진과 임시 파일 관리](docs/PRIVACY.md)
 
+## 소스에서 실행
+
+Windows에서 Rust와 Iced를 사용합니다. 프로젝트 루트에서 `cargo run --locked`로 실행하고 `cargo test --locked`로 검사하세요.
+
 [빌드와 테스트](docs/DEVELOPMENT.md) · [문제 신고](https://github.com/yono92/snapperdrop/issues) · [릴리스 기록](https://github.com/yono92/snapperdrop/releases)

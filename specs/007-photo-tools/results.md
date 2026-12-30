@@ -15,9 +15,9 @@
 
 ## 검증 방법
 
-- [좌표와 이력](../../src/lib/editor/geometry.test.ts), [카드 조작](../../tests/ui/dom.mjs), [파일 수신](../../tests/receiver/receiver.test.js)을 실행했다. 표의 픽셀 비교는 실제 PNG를 인코딩·디코딩한 결과다. 입력은 합성 시료이며 앱의 Rust 렌더러 대신 [미리보기용 Canvas](../../tests/ui/composition-mock.ts)를 사용했다.
-- [수신 기준](../../tests/receiver/reference.js)은 받은 PNG의 크기와 앱의 배치 함수를 사용하지 않는다. 알려진 패턴과 시험자가 선택한 배율·장수·입력 순서로 대조할 픽셀을 계산한다. sRGB 연산이나 HDR 설정으로 차이가 생기면 실제 수치와 환경을 적고 통과로 집계하지 않는다.
-- [Rust 도메인](../../src-tauri/src/domain/composition/tests.rs), [저장소](../../src-tauri/src/storage/composition/tests.rs)와 [이력](../../src-tauri/src/domain/tests.rs)의 시험은 Rust 도구가 없어 미실행이다. [Playwright](../../tests/ui/browser.mjs)는 브라우저 실행 권한 오류로 미실행이다. 배포용 [실측표](../../scripts/acceptance.mjs)의 여섯 행은 직접 확인해야 한다.
+- [좌표와 이력](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/src/lib/editor/geometry.test.ts), [카드 조작](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/tests/ui/dom.mjs), [파일 수신](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/tests/receiver/receiver.test.js)을 실행했다. 표의 픽셀 비교는 실제 PNG를 인코딩·디코딩한 결과다. 입력은 합성 시료이며 앱의 Rust 렌더러 대신 [미리보기용 Canvas](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/tests/ui/composition-mock.ts)를 사용했다.
+- [수신 기준](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/tests/receiver/reference.js)은 받은 PNG의 크기와 앱의 배치 함수를 사용하지 않는다. 알려진 패턴과 시험자가 선택한 배율·장수·입력 순서로 대조할 픽셀을 계산한다. sRGB 연산이나 HDR 설정으로 차이가 생기면 실제 수치와 환경을 적고 통과로 집계하지 않는다.
+- [Rust 도메인](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/src-tauri/src/domain/composition/tests.rs), [저장소](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/src-tauri/src/storage/composition/tests.rs)와 [이력](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/src-tauri/src/domain/tests.rs)의 시험은 Rust 도구가 없어 미실행이다. [Playwright](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/tests/ui/browser.mjs)는 브라우저 실행 권한 오류로 미실행이다. 배포용 [실측표](https://github.com/yono92/snapperdrop/blob/d7e4d19ab9dab0d0dfbd52e6ececdb76ec536948/scripts/acceptance.mjs)의 여섯 행은 직접 확인해야 한다.
 
 ## 실기기 수신
 

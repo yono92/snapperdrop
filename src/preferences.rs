@@ -1,0 +1,215 @@
+//! User preferences are separate from temporary image storage.
+use crate::i18n::Language;
+use serde::{Deserialize, Serialize};
+use std::{
+    fs,
+    io::{self, Write},
+    path::{Path, PathBuf},
+};
+
+#[derive(Clone, Copy, Default, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Locale {
+    #[default]
+    System,
+    English,
+    Korean,
+}
+
+impl Locale {
+    pub fn language(self) -> Language {
+        match self {
+            Self::English => Language::English,
+            Self::Korean => Language::Korean,
+            Self::System => Language::system(),
+        }
+    }
+}
+
+// Primary is Command on macOS and Control on Windows/Linux. Keep OS keycodes
+// out of the settings file so the same combinations can be displayed elsewhere.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub enum Key {
+    Character(char),
+    Function(u8),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct Shortcut {
+    pub primary: bool,
+    pub alt: bool,
+    pub shift: bool,
+    pub key: Key,
+}
+
+impl Shortcut {
+    pub fn valid(self, global: bool) -> bool {
+        if !self.primary && !self.alt {
+            return false;
+        }
+        match self.key {
+            Key::Function(n) => (1..=11).contains(&n) && !(self.alt && n == 4),
+            Key::Character(c) => {
+                (c.is_ascii_uppercase() || c.is_ascii_digit())
+                    && (!global || self.shift || (self.primary && self.alt))
+            }
+        }
+    }
+
+    pub fn label(self) -> String {
+        let mut s = String::new();
+        if self.primary {
+            s.push_str(if cfg!(target_os = "macos") { "Cmd+" } else { "Ctrl+" });
+        }
+        if self.alt {
+            s.push_str(if cfg!(target_os = "macos") { "Option+" } else { "Alt+" });
+        }
+        if self.shift {
+            s.push_str("Shift+");
+        }
+        match self.key {
+            Key::Character(c) => s.push(c),
+            Key::Function(n) => s.push_str(&format!("F{n}")),
+        }
+        s
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Preferences {
+    pub locale: Locale,
+    pub capture: Shortcut,
+    pub recent: Shortcut,
+    pub copy: Shortcut,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Binding {
+    Capture,
+    Recent,
+    Copy,
+}
+
+impl Binding {
+    pub const ALL: [Self; 3] = [Self::Capture, Self::Recent, Self::Copy];
+    pub fn index(self) -> Option<usize> {
+        match self {
+            Self::Capture => Some(0),
+            Self::Recent => Some(1),
+            Self::Copy => None,
+        }
+    }
+}
+
+impl Default for Preferences {
+    fn default() -> Self {
+        let capture = Shortcut { primary: true, alt: false, shift: true, key: Key::Function(9) };
+        Self {
+            locale: Locale::System,
+            capture,
+            recent: Shortcut { key: Key::Function(10), ..capture },
+            copy: Shortcut { key: Key::Character('C'), shift: false, ..capture },
+        }
+    }
+}
+
+impl Preferences {
+    pub fn get(self, which: Binding) -> Shortcut {
+        match which {
+            Binding::Capture => self.capture,
+            Binding::Recent => self.recent,
+            Binding::Copy => self.copy,
+        }
+    }
+
+    pub fn changed(mut self, which: Binding, key: Shortcut) -> Option<Self> {
+        match which {
+            Binding::Capture => self.capture = key,
+            Binding::Recent => self.recent = key,
+            Binding::Copy => self.copy = key,
+        }
+        self.valid().then_some(self)
+    }
+
+    fn valid(&self) -> bool {
+        self.capture.valid(true)
+            && self.recent.valid(true)
+            && self.copy.valid(false)
+            && self.capture != self.recent
+            && self.capture != self.copy
+            && self.recent != self.copy
+    }
+
+    pub fn path() -> Option<PathBuf> {
+        #[cfg(windows)]
+        let base = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
+        #[cfg(target_os = "macos")]
+        let base = PathBuf::from(std::env::var_os("HOME")?).join("Library/Application Support");
+        #[cfg(not(any(windows, target_os = "macos")))]
+        let base = std::env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .or_else(|| std::env::var_os("HOME").map(|p| PathBuf::from(p).join(".config")))?;
+        base.is_absolute().then(|| base.join("SnapperDrop").join("settings.json"))
+    }
+
+    pub fn load(path: Option<&Path>) -> Self {
+        path.and_then(|file| {
+            let file = fs::File::open(file).ok()?;
+            if file.metadata().ok()?.len() > 8192 {
+                return None;
+            }
+            serde_json::from_reader::<_, Self>(file).ok().filter(Self::valid)
+        })
+        .unwrap_or_default()
+    }
+
+    pub fn save(&self, path: Option<&Path>) -> io::Result<()> {
+        let path = path.ok_or(io::ErrorKind::NotFound)?;
+        let dir = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
+        fs::create_dir_all(dir)?;
+        let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
+        serde_json::to_writer_pretty(&mut tmp, self)?;
+        tmp.flush()?;
+        tmp.as_file().sync_all()?;
+        tmp.persist(path).map_err(|e| e.error)?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn preferences_roundtrip_and_recover_from_bad_settings() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("settings.json");
+        let p = Some(path.as_path());
+        let mut prefs = Preferences::default();
+        assert_eq!(Preferences::load(p), prefs);
+        prefs.save(p).unwrap();
+        prefs.locale = Locale::English;
+        prefs.recent.key = Key::Character('R');
+        prefs.save(p).unwrap();
+        assert_eq!(Preferences::load(p), prefs);
+        prefs.capture = prefs.recent;
+        fs::write(&path, serde_json::to_vec(&prefs).unwrap()).unwrap();
+        assert_eq!(Preferences::load(p), Preferences::default());
+        fs::write(&path, "{").unwrap();
+        assert_eq!(Preferences::load(p), Preferences::default());
+        assert!(prefs.save(None).is_err());
+    }
+    #[test]
+    fn reject_duplicates_reserved_keys_and_plain_global_typing() {
+        let p = Preferences::default();
+        assert!(p.changed(Binding::Capture, p.recent).is_none());
+        assert!(p.changed(Binding::Copy, p.capture).is_none());
+        assert!(!p.copy.valid(true));
+        for key in [Key::Function(0), Key::Function(12), Key::Character(' ')] {
+            assert!(!Shortcut { key, ..p.capture }.valid(true));
+        }
+        assert!(!Shortcut { key: Key::Function(4), alt: true, ..p.capture }.valid(true));
+        assert!(Shortcut { key: Key::Character('R'), ..p.capture }.valid(true));
+    }
+}

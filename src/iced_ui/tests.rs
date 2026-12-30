@@ -267,6 +267,8 @@ fn desktop() -> (tempfile::TempDir, Trial) {
     let root = tempfile::tempdir().unwrap();
     let (mut app, _) = Trial::prepare(
         Startup {
+            prefs: Preferences::default(),
+            settings_file: Some(root.path().join("settings.json")),
             first: Action::Recent,
             fixtures: false,
             events: None,
@@ -528,4 +530,73 @@ fn late_completion_cannot_replace_the_result_and_source_restoration_requires_con
     let _ = app.control(Control::Page(Page::Forget));
     let _ = app.control(Control::Forget);
     assert!(app.jobs.is_empty());
+}
+
+#[test]
+fn language_and_local_shortcut_persist_without_changing_the_capture() {
+    let (_root, mut app) = desktop();
+    capture_example(&mut app, Instant::now(), Capture::New {}, 32, 18);
+    let id = app.job.as_ref().unwrap().id.clone();
+    let _ = app.show(Page::Settings);
+    for locale in [Locale::English, Locale::Korean] {
+        let _ = app.control(Control::Language(locale));
+        assert_eq!(app.lang, locale.language());
+        let moved = Preferences::load(app.settings_file.as_deref());
+        assert_eq!(moved.locale, locale);
+    }
+    let _ = app.control(Control::Record(Binding::Copy));
+    let _ = app.update(Message::Key(
+        app.card.key.id,
+        keyboard::Key::Character("x".into()),
+        keyboard::Modifiers::COMMAND,
+    ));
+    assert_eq!(app.prefs.copy.key, crate::preferences::Key::Character('X'));
+    assert_eq!(app.prefs, Preferences::load(app.settings_file.as_deref()));
+    assert_eq!(app.job.as_ref().unwrap().id, id);
+    let _ = app.control(Control::ResetKey(Binding::Copy));
+    assert_eq!(app.prefs.copy, Preferences::default().copy);
+}
+
+#[test]
+fn shortcut_recording_cancels_and_conflicts_keep_the_old_binding() {
+    let (_root, mut app) = desktop();
+    let _ = app.show(Page::Settings);
+    let current = app.card.key.id;
+    let _ = app.control(Control::Record(Binding::Capture));
+    let _ = app.update(menu_key(current, keyboard::key::Named::Escape));
+    assert_eq!(app.page, Page::Settings);
+    assert!(app.recording.is_none());
+    let _ = app.control(Control::Record(Binding::Recent));
+    let _ = app.update(Message::Blur(current));
+    assert!(app.recording.is_none());
+    let _ = app.control(Control::Record(Binding::Recent));
+    let _ = app.update(Message::Signal(Signal::Hotkey(Action::Capture)));
+    assert_eq!(app.notice, app.lang.duplicate());
+    assert_eq!(app.page, Page::Settings);
+    let changed = Shortcut { key: crate::preferences::Key::Function(7), ..app.prefs.capture };
+    app.binding = Some((Binding::Capture, changed));
+    let _ = app.update(Message::Signal(Signal::Rebound(false)));
+    assert_eq!(app.prefs, Preferences::default());
+    assert_eq!(app.notice, app.lang.busy_key());
+    app.binding = Some((Binding::Capture, changed));
+    let _ = app.update(Message::Signal(Signal::Rebound(true)));
+    assert_eq!(app.prefs.capture, changed);
+    assert!(app.keys[0]);
+    assert_eq!(app.prefs, Preferences::load(app.settings_file.as_deref()));
+}
+
+#[test]
+fn clear_all_requires_confirmation_and_keeps_the_app_usable() {
+    let (_root, mut app) = desktop();
+    for _ in 0..3 {
+        capture_example(&mut app, Instant::now(), Capture::New {}, 32, 18);
+    }
+    let _ = app.show(Page::History);
+    let _ = app.control(Control::Clear);
+    assert_eq!(app.jobs.len(), 3);
+    let _ = app.control(Control::Page(Page::Clear));
+    let _ = app.control(Control::Clear);
+    assert!(app.jobs.is_empty() && app.job.is_none() && app.thumbnails.is_empty());
+    capture_example(&mut app, Instant::now(), Capture::New {}, 12, 14);
+    assert_eq!(app.jobs.len(), 1);
 }

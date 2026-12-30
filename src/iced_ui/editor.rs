@@ -49,12 +49,12 @@ pub(super) fn shortcut(key: &keyboard::Key, modifiers: keyboard::Modifiers) -> O
     })
 }
 
-pub(super) fn error(code: Code) -> &'static str {
+pub(super) fn error(lang: Language, code: Code) -> &'static str {
     match code {
-        Code::CompositionTooLarge => "이미지가 너무 큽니다. 다른 배치를 선택하세요.",
-        Code::StaleJob => "편집 중인 이미지의 보관 시간이 지났습니다.",
-        Code::InvalidSelection => "가릴 부분을 선택하거나 화살표를 그리세요.",
-        _ => "편집 내용을 적용하지 못했습니다. 다시 시도하세요.",
+        Code::CompositionTooLarge => lang.too_large(),
+        Code::StaleJob => lang.edit_expired(),
+        Code::InvalidSelection => lang.add_mark(),
+        _ => lang.edit_failed(),
     }
 }
 
@@ -129,13 +129,13 @@ impl Editor {
     pub fn layout(&self) -> Layout {
         self.draft.layout
     }
-    pub fn hint(&self) -> &'static str {
+    pub fn hint(&self, lang: Language) -> &'static str {
         if self.keyboard {
-            return "방향키로 이동하고 Enter를 눌러 위치를 정하세요.";
+            return lang.keyboard_hint();
         }
         match self.tool {
-            Tool::Mask => "가릴 부분을 드래그하세요.",
-            Tool::Arrow => "화살표를 그릴 방향으로 드래그하세요.",
+            Tool::Mask => lang.mask_hint(),
+            Tool::Arrow => lang.arrow_hint(),
         }
     }
     pub fn count(&self) -> usize {
@@ -208,7 +208,7 @@ impl Editor {
         }
     }
 
-    fn input(&mut self, command: Command) -> &'static str {
+    fn input(&mut self, lang: Language, command: Command) -> &'static str {
         use Command::*;
         match command {
             Move(point) => {
@@ -218,9 +218,7 @@ impl Editor {
                 }
                 self.keyboard = false;
             }
-            Down | SetPoint if self.count() >= MAX_MARKS => {
-                return "가리기와 화살표는 합쳐서 32개까지 추가할 수 있습니다."
-            }
+            Down | SetPoint if self.count() >= MAX_MARKS => return lang.mark_limit(),
             Down => {
                 self.pressed = true;
                 self.first.get_or_insert(self.point);
@@ -264,15 +262,16 @@ impl Editor {
         }
         self.paint();
         if self.first.is_some() {
-            "끝점을 선택하세요. Esc를 누르면 취소됩니다."
+            lang.endpoint()
         } else {
-            "편집한 뒤에도 원본으로 되돌릴 수 있습니다."
+            lang.restore_hint()
         }
     }
 }
 
 impl Trial {
     pub(super) fn edit(&mut self, command: Command) -> Task<Message> {
+        let lang = self.lang;
         if self.fixtures || self.work.is_some() || self.book.idle().is_err() {
             return Task::none();
         }
@@ -295,21 +294,16 @@ impl Trial {
             match Editor::new(&self.book, job, layout, i) {
                 Ok(editor) => {
                     self.editor = Some(editor);
-                    self.status = if job.photos.len() > 1 {
-                        "이미지나 방향을 바꾸면 그린 내용이 지워집니다."
-                    } else {
-                        "편집한 뒤에도 원본으로 되돌릴 수 있습니다."
-                    };
+                    self.status =
+                        if job.photos.len() > 1 { lang.layout_warning() } else { lang.restore_hint() };
                     return self.show(Page::Editor);
                 }
-                Err(code) => self.status = error(code),
+                Err(code) => self.status = error(lang, code),
             }
         } else if let Some(editor) = &mut self.editor {
             match command {
                 Command::Cancel if editor.first.is_none() => return self.control(Control::Page(Page::Main)),
-                Command::Apply if editor.first.is_some() => {
-                    self.status = "끝점을 선택하거나 Esc를 눌러 취소하세요."
-                }
+                Command::Apply if editor.first.is_some() => self.status = lang.endpoint(),
                 Command::Apply => {
                     let draft = Draft {
                         job_id: job.id.clone(),
@@ -321,7 +315,7 @@ impl Trial {
                     return self.compose(draft);
                 }
                 _ => {
-                    let status = editor.input(command);
+                    let status = editor.input(lang, command);
                     if !status.is_empty() {
                         self.status = status;
                     }

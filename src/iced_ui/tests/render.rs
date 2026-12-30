@@ -78,7 +78,9 @@ fn render(app: &Trial, renderer: &mut Renderer, theme: &Theme, name: &str) {
             assert!(logo_visible(&pixels, 90, top, 80), "{name} 묶음 로고 · {n}번째 프레임");
         }
     }
-    let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("artifacts/009-windows");
+    let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("artifacts/009-windows")
+        .join(if app.lang == Language::English { "en" } else { "ko" });
     std::fs::create_dir_all(&out).unwrap();
     pixels.save(out.join(format!("{name}.png"))).unwrap();
 }
@@ -143,25 +145,32 @@ fn preview_tray_menu() {
     let mut renderer = runtime
         .block_on(<Renderer as Headless>::new(Font::with_name("Malgun Gothic"), Pixels(16.), None))
         .unwrap();
-    let (_root, mut app) = desktop();
-    let id = open_tray(&mut app);
-    app.keys = [Some("Ctrl+Shift+F9"), Some("Ctrl+Shift+F10")];
-    let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("artifacts/010-windows");
-    std::fs::create_dir_all(&out).unwrap();
-    for (name, theme) in [("light", Theme::Light), ("dark", Theme::Dark)] {
-        let image = frame(&app, &mut renderer, &theme);
-        assert!(logo_visible(&image, 14, 12, 26));
-        image.save(out.join(format!("{name}.png"))).unwrap();
-    }
-    let _ = app.update(Message::Signal(Signal::Keys([Some("Ctrl+Shift+F7"), None])));
-    let _ = app.update(menu_key(id, keyboard::key::Named::ArrowDown));
-    frame(&app, &mut renderer, &Theme::Dark).save(out.join("fallback.png")).unwrap();
-    for (y, action) in
-        [(75., Item::Capture), (111., Item::Recent), (160., Item::Settings), (196., Item::Quit)]
-    {
-        for x in [20., 80., 251.] {
-            assert!(matches!(click(&app, &renderer, x, y), Message::TrayAction(target, item)
+    for locale in [Locale::Korean, Locale::English] {
+        let (_root, mut app) = desktop();
+        app.lang = locale.language();
+        app.prefs.locale = locale;
+        let id = open_tray(&mut app);
+        app.keys = [true; 2];
+        let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("artifacts/010-windows")
+            .join(if app.lang == Language::English { "en" } else { "ko" });
+        std::fs::create_dir_all(&out).unwrap();
+        for (name, theme) in [("light", Theme::Light), ("dark", Theme::Dark)] {
+            let image = frame(&app, &mut renderer, &theme);
+            assert!(logo_visible(&image, 14, 12, 26));
+            image.save(out.join(format!("{name}.png"))).unwrap();
+        }
+        app.keys = [true, false];
+        app.prefs.capture.key = crate::preferences::Key::Function(7);
+        let _ = app.update(menu_key(id, keyboard::key::Named::ArrowDown));
+        frame(&app, &mut renderer, &Theme::Dark).save(out.join("fallback.png")).unwrap();
+        for (y, action) in
+            [(75., Item::Capture), (111., Item::Recent), (160., Item::Settings), (196., Item::Quit)]
+        {
+            for x in [20., 80., 251.] {
+                assert!(matches!(click(&app, &renderer, x, y), Message::TrayAction(target, item)
                 if target == id && item == action));
+            }
         }
     }
 }
@@ -192,36 +201,56 @@ fn preview_card_states() {
     let mut renderer = runtime
         .block_on(<Renderer as Headless>::new(Font::with_name("Malgun Gothic"), Pixels(16.), None))
         .unwrap();
-    let (_root, mut app) = desktop();
-    app.keys = [Some("Ctrl+Shift+F9"), Some("Ctrl+Shift+F10")];
-    render(&app, &mut renderer, &Theme::Light, "empty");
-    capture_example(&mut app, Instant::now(), Capture::New {}, 160, 100);
-    app.thumbnails[0] = pattern(0);
-    render(&app, &mut renderer, &Theme::Light, "light");
-    render(&app, &mut renderer, &Theme::Dark, "dark");
-    let _ = app.control(Control::Menu(true));
-    render(&app, &mut renderer, &Theme::Dark, "menu");
-    let _ = app.control(Control::Menu(false));
-    check_single(&mut app, &renderer);
-    for n in 2..=5 {
-        let mode = append(&app);
-        capture_example(&mut app, Instant::now(), mode, 160, 100);
-        app.thumbnails = (0..n).map(pattern).collect();
-        render(&app, &mut renderer, &Theme::Dark, &format!("bundle-{n}"));
-        let h = card::layout(&app).size.height;
-        assert!(matches!(click(&app, &renderer, 40., 85.), Message::Press(_, _, Target::Photo(0))));
-        assert!(matches!(click(&app, &renderer, 180., h - 68.), Message::Press(_, _, Target::Bundle)));
+    for locale in [Locale::Korean, Locale::English] {
+        let (_root, mut app) = desktop();
+        app.lang = locale.language();
+        app.prefs.locale = locale;
+        app.keys = [true; 2];
+        render(&app, &mut renderer, &Theme::Light, "empty");
+        capture_example(&mut app, Instant::now(), Capture::New {}, 160, 100);
+        app.thumbnails[0] = pattern(0);
+        render(&app, &mut renderer, &Theme::Light, "light");
+        render(&app, &mut renderer, &Theme::Dark, "dark");
+        let _ = app.control(Control::Menu(true));
+        render(&app, &mut renderer, &Theme::Dark, "menu");
+        let _ = app.control(Control::Menu(false));
+        check_single(&mut app, &renderer);
+        for n in 2..=5 {
+            let mode = append(&app);
+            capture_example(&mut app, Instant::now(), mode, 160, 100);
+            app.thumbnails = (0..n).map(pattern).collect();
+            render(&app, &mut renderer, &Theme::Dark, &format!("bundle-{n}"));
+            let h = card::layout(&app).size.height;
+            assert!(matches!(click(&app, &renderer, 40., 85.), Message::Press(_, _, Target::Photo(0))));
+            assert!(matches!(click(&app, &renderer, 180., h - 68.), Message::Press(_, _, Target::Bundle)));
+        }
+        for (page, name) in [
+            (Page::Settings, "settings"),
+            (Page::History, "history"),
+            (Page::Folded, "folded"),
+            (Page::Forget, "forget"),
+            (Page::Clear, "clear"),
+            (Page::Reveal, "reveal"),
+        ] {
+            let _ = app.show(page);
+            render(&app, &mut renderer, &Theme::Light, name);
+            if page == Page::Settings {
+                assert!(matches!(click(&app, &renderer, 180., 350.), Message::Control(_, _, Control::Quit)));
+                for (x, lang) in [(48., Locale::System), (175., Locale::Korean), (292., Locale::English)] {
+                    assert!(
+                        matches!(click(&app, &renderer, x, 100.), Message::Control(_, _, Control::Language(choice)) if choice == lang)
+                    );
+                }
+                for (y, binding) in [(165., Binding::Capture), (204., Binding::Recent), (243., Binding::Copy)]
+                {
+                    assert!(
+                        matches!(click(&app, &renderer, 200., y), Message::Control(_, _, Control::Record(which)) if which == binding)
+                    );
+                }
+            }
+        }
+        let _ = app.show(Page::Main);
+        let _ = app.edit(editor::Command::Open);
+        render(&app, &mut renderer, &Theme::Dark, "editor");
     }
-    for (page, name) in [
-        (Page::Settings, "settings"),
-        (Page::History, "history"),
-        (Page::Folded, "folded"),
-        (Page::Forget, "forget"),
-    ] {
-        let _ = app.show(page);
-        render(&app, &mut renderer, &Theme::Light, name);
-    }
-    let _ = app.show(Page::Main);
-    let _ = app.edit(editor::Command::Open);
-    render(&app, &mut renderer, &Theme::Dark, "editor");
 }

@@ -13,8 +13,9 @@ use crate::domain::launch::Action;
 #[derive(Debug, Clone, Copy)]
 pub enum Signal {
     Invoke(Action),
+    Hotkey(Action),
     Tray { x: i32, y: i32 },
-    Keys([Option<&'static str>; 2]),
+    Rebound(bool),
     Disconnected,
 }
 

@@ -64,7 +64,7 @@ unsafe extern "system" fn overlay(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
                     tag => {
                         let hover =
                             scene.hover.filter(|(index, _)| *index as isize + TOOLBAR == tag).map(|(_, b)| b);
-                        paint::toolbar(dc, client, scene.mode, hover);
+                        paint::toolbar(dc, client, scene.mode, hover, scene.lang);
                     }
                 }
                 EndPaint(hwnd, &paint);
@@ -159,7 +159,7 @@ impl Overlays {
             let hwnd = CreateWindowExW(
                 style,
                 CLASS,
-                w!("SnapperDrop · 캡처 선택"),
+                w!("SnapperDrop"),
                 WS_POPUP,
                 rect.left,
                 rect.top,
@@ -213,7 +213,7 @@ impl Overlays {
             Mode::Window => window.map(|w| w.rect),
             Mode::Monitor => self.index(p).map(|i| BoxPx::screen(self.layers[i].bounds)),
         };
-        let next = Scene { mode: picker.mode, toolbar, hover, highlight };
+        let next = Scene { lang: SCENE.get().lang, mode: picker.mode, toolbar, hover, highlight };
         let prev = SCENE.replace(next);
         if next != prev {
             // SAFETY: 모든 층은 선택 루프가 끝날 때까지 존재한다.
@@ -319,13 +319,14 @@ fn choose(screens: &[Screen]) -> Result<Target, Code> {
     Err(Code::Cancelled)
 }
 
-pub fn select() -> Result<image::RgbaImage, Code> {
+pub fn select(lang: crate::i18n::Language) -> Result<image::RgbaImage, Code> {
     // SAFETY: 선택 스레드는 촬영 한 번 뒤 종료된다. 다른 창의 배율 설정을 바꾸지 않는다.
     if unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) }.is_null() {
         return Err(Code::DisplayChanged);
     }
     capture::wait_for_hide()?;
     let screens = capture::screens()?;
+    SCENE.set(Scene { lang, ..Scene::default() });
     let target = choose(&screens)?;
     // choose가 모든 선택 창을 파괴한 뒤 합성 완료와 대상을 재확인한다.
     capture::wait_for_hide()?;

@@ -1,5 +1,13 @@
 # SnapperDrop 0.1.0 배포 절차
 
+## Windows preview checklist
+
+1. Use a clean Windows 11 x64 GNU checkout. Run the [full desktop suite](DEVELOPMENT.md), inspect both language renders and record the [manual checks](ROADMAP.md). Document any untested cases in the preview notes.
+2. Review the Windows dependency licenses and runtime notices. For preview 2, the input was `THIRD-PARTY-NOTICES.txt` from [preview 1](https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.1), verified against its ZIP checksum. Check new dependencies, toolchain versions and notice texts separately. The script checks version coverage only.
+3. From the repository root run `./scripts/package-windows.ps1 -Notices <path-to-reviewed-notices>`. This runs release tests, builds with remapped paths and stripped symbols, packages four files, verifies extracted hashes and writes `SHA256SUMS.txt` in a fresh folder under `artifacts/`. Check architecture, DLL imports and debug argument rejection on the extracted executable.
+4. Verify that both READMEs, the start guide, Cargo version, release notes and tag agree. Publish the ZIP and checksum as a new GitHub prerelease only after approval. Download anonymously and verify the checksum and source commit. Keep older release files intact.
+5. If a release must be withdrawn, redirect downloads to the previous known-good version and document why. Save captures and quit from the tray before switching versions.
+
 ## Windows Iced 시험판
 
 프로젝트 루트에서 `cargo test --locked`와 `cargo build --release --locked`를 실행한다. 실행 파일은 `target/release/snapperdrop.exe`다. 코드 서명이나 자동 업데이트 기능은 포함하지 않는다.

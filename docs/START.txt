@@ -1,0 +1,33 @@
+SnapperDrop | Windows 11 x64 | Preview 2
+
+Extract all files and run SnapperDrop.exe. The build is unsigned. If an older
+version is running, save your images and quit from the tray before switching.
+
+Ctrl + Shift + F9 opens capture. Press 1 for area, 2 for window or 3 for screen.
+Drag a thumbnail into a folder or attachment area. Ctrl + Shift + F10 opens
+the latest card. Ctrl + C copies its last image while the main card has focus.
+Use Settings in the tray to change language and shortcuts.
+
+Recent groups expire after 10 minutes. Masking creates a new image and keeps
+the original until removal or expiry. Temporary PNGs are unencrypted. Dropped
+files can remain for 15 minutes or longer. A website may upload on drop.
+There is no automatic updater. Read the guide before sharing sensitive images.
+
+https://github.com/yono92/snapperdrop#readme
+
+한국어
+
+압축을 풀고 SnapperDrop.exe를 실행하세요. 이 시험판은 코드 서명이 없습니다.
+이전 버전이 실행 중이라면 사진을 저장하고 트레이에서 먼저 종료하세요.
+
+Ctrl + Shift + F9를 누르고 영역(1), 창(2), 전체 화면(3)을 선택하세요.
+사진을 폴더나 첨부 영역에 끌어다 놓으세요. Ctrl + Shift + F10으로 최근
+카드를 엽니다. 기본 카드가 활성화된 상태에서 Ctrl + C로 마지막 사진을
+복사합니다. 트레이 설정에서 언어와 단축키를 바꿀 수 있습니다.
+
+최근 작업은 최대 10분간 보관합니다. 가리기를 적용해도 삭제 또는 만료 전까지
+원본이 남습니다. 임시 PNG는 암호화되지 않으며 전달한 파일은 15분 이상 남을
+수 있습니다. 사이트가 즉시 업로드할 수 있으니 결과를 먼저 확인하세요.
+자동 업데이트는 지원하지 않습니다.
+
+https://github.com/yono92/snapperdrop/blob/main/README.ko.md

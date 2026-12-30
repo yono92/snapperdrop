@@ -1,6 +1,18 @@
 # SnapperDrop 0.1.0 검증 기록
 
-## 현재 검증 범위
+## 2026-12-31 · Windows 11 x64 · 0.1.0-preview.2
+
+[English verification summary and release criteria](ROADMAP.md)
+
+- Rust 1.101.0 GNU, w64devkit 2.12.1, Iced 0.14.0. 대화형 Windows 환경에서 `cargo test --locked --all-features -- --include-ignored --test-threads=1`을 실행해 79개 통과, 실패와 제외 각각 0개를 확인했다. 릴리스 기본 시험은 75개 통과, 별도 데스크톱 시험 2개 제외다. 두 집계의 공통 시험은 중복이다.
+- 한국어와 영어 카드·설정·트레이 등의 합성 화면, 언어 및 단축키 변경 위치, 저장과 충돌 복구, 전체 삭제 확인을 검사했다. 캡처 도구의 문구 폭과 100·125·150·200% 배율을 확인했다. 격리 데스크톱에서 실패한 합성 창 촬영은 일반 Windows 세션에서 다시 확인했다.
+- 한국어 전체 화면 버튼 너비, 설정의 기본값 줄바꿈과 종료 버튼 잘림을 수정했다. 두 언어 모두 언어 선택지 세 곳, 단축키 세 곳과 종료 버튼을 합성 클릭으로 확인했다. Windows에서 두 단축키의 실제 등록·충돌·교체·해제 시험을 통과했다.
+- GNU 빌드의 경로를 재매핑하고 심볼을 제거했다. Windows 의존성 218개의 이름과 버전을 이전 미리보기의 고지문과 대조했다. 표준 라이브러리 고지는 현재 도구 모음에서 가져왔다. 압축 해제 후 4개 파일의 해시를 대조했다. 64비트 실행 파일에서 디버그 전용 `--fixtures=1` 인자를 거부했다.
+- ZIP SHA-256 `ed1203e18ba0fb4eac672947a1e26610dddfecd8b4de3175a2a855b338932ea2`
+- 실행 파일 SHA-256 `c9d51f3a8fd432d5e6064ddb22d07a88d7051c5d85aff73459c6a2879760401c`
+- 미확인 범위는 사용자의 실제 창·영역·모니터 선택, 혼합 배율 모니터, 알림 영역 직접 클릭, 다른 앱에 붙여넣기, 탐색기·브라우저 드롭 및 지연 읽기다. macOS와 Linux는 Windows에서 교차 컴파일 검사만 수행했다.
+
+## 011 전환 당시 검증 범위
 
 Rust와 Iced 단일 앱의 빌드, 테스트와 실기기 미확인 항목은 [011 결과](../specs/011-iced-only/results.md)에 기록한다. [캡처](../specs/008-capture-modes/results.md), [카드](../specs/009-capture-card/results.md), [트레이](../specs/010-tray-menu/results.md)의 기존 실측 범위는 유지한다.
 

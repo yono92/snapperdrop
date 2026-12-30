@@ -1,46 +1,55 @@
 # SnapperDrop
 
-<img src="assets/snapper.svg" width="100" height="100" alt="민트색 원 안에 렌즈 모양 등껍질을 한 거북이 Snapper" align="right">
+**English** · [한국어](README.ko.md)
 
-**찍고, 끌어다 놓으면 끝.** 영역, 창 또는 화면 한 대를 캡처하고 사진을 폴더나 웹페이지의 첨부 영역으로 드래그하세요. 최대 다섯 장을 한꺼번에 PNG로 옮길 수 있습니다.
+<img src="assets/snapper.svg" width="96" height="96" alt="Snapper, the turtle mascot" align="right">
 
-## [⬇ Windows 11 x64용 다운로드 (ZIP)](https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.1/SnapperDrop-Windows-x64.zip)
+Capture a region, a window or one entire monitor. Drag the image straight into a folder or a website’s attachment area as a PNG. Collect up to five shots and drop them together.
 
-**0.1.0 미리보기 1** · 설치 없이 실행 · [변경 사항과 SHA-256](https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.1) · [모든 버전](https://github.com/yono92/snapperdrop/releases)
+**[Download for Windows 11 x64 (ZIP)](https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.2/SnapperDrop-Windows-x64.zip)**
 
-1. ZIP의 압축을 풀고 **`SnapperDrop.exe`**를 실행하세요.
-2. **`Ctrl + Shift + F9`**를 누른 뒤 원하는 영역을 드래그하세요.
-3. 카드에 보이는 사진을 폴더나 첨부 영역에 끌어다 놓으세요.
+[Preview 2 release notes and SHA-256](https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.2) · [All releases](https://github.com/yono92/snapperdrop/releases)
 
-> 이 Windows 시험판에는 코드 서명이 없어 보안 경고가 표시될 수 있습니다. 자동 업데이트는 지원하지 않습니다. 새 버전을 실행하기 전에 필요한 사진을 저장하고 트레이 메뉴에서 기존 앱을 종료하세요. macOS와 Linux용 다운로드는 아직 없습니다.
+## Take your first shot
+
+1. Extract the ZIP and run **SnapperDrop.exe**. No installer is required.
+2. Press **Ctrl + Shift + F9** and drag a rectangle. Press **2** to pick a window or **3** for a monitor instead.
+3. Drag the preview to a folder or a file drop area. Check the destination before closing the card.
 
 <p align="center">
-  <img src="assets/windows-card.png" alt="한 장 더, 복사, 편집 버튼이 있는 캡처 카드" width="360">
+  <img src="assets/card-en.png" alt="Capture card with Copy, Edit and Add shot" width="360">
   &nbsp;
-  <img src="assets/windows-tray.png" alt="새 캡처, 최근 캡처, 설정, 종료가 있는 트레이 메뉴" width="276">
+  <img src="assets/settings-en.png" alt="Language and shortcut settings" width="360">
 </p>
 
-## 사용법
+## Controls
 
-| 할 일 | 방법 |
+| Action | Default control |
 | --- | --- |
-| 새 캡처 | `Ctrl + Shift + F9`를 누르고 영역, 창, 전체 화면 중 선택 |
-| 캡처 방식 변경 | `1` 영역 · `2` 창 · `3` 전체 화면 · `Esc` 취소 |
-| 여러 장 옮기기 | ‘한 장 더’로 최대 5장까지 모은 뒤 ‘모두 끌기’를 드래그 |
-| 편집하거나 합치기 | ‘편집’에서 가리기·화살표를 적용하거나 ‘편집 및 합치기’에서 방향 선택 |
-| 최근 캡처 열기 | `Ctrl + Shift + F10`으로 카드를 열고 시계 아이콘 클릭 |
-| 설정과 종료 | 작업 표시줄에서 SnapperDrop 아이콘 클릭 |
+| Start a capture | Ctrl + Shift + F9, even while another app is active |
+| Choose a mode | 1 for area, 2 for window, 3 for screen, Esc to cancel |
+| Open the latest capture | Ctrl + Shift + F10 anywhere |
+| Copy the last image on the active card | Ctrl + C while the main card has focus |
+| Copy a specific image | Click **Copy** below it |
+| Collect and share several images | **Add shot**, then drag **Drag all** |
+| Mask details, draw arrows or join images | **Edit** or **Edit & join**, then apply |
+| Browse or clear recent captures | Clock icon or R on the card, then **Clear all** to remove every entry |
+| Quit | Click the system tray icon and choose **Quit** |
 
-단축키가 다른 앱과 겹치면 트레이의 ‘설정’에서 대체 키를 등록하세요. 카드의 ×를 누르면 창만 닫히고 앱은 계속 실행됩니다.
+### Language and shortcuts
 
-### 캡처 보관과 공유
+Open **… → Settings** on the card or **Settings** from the tray. **System** uses Korean on Korean-language Windows and English otherwise. Choose **한국어** or **English** to switch immediately.
 
-최근 작업은 마지막 촬영부터 최대 10분간 5개까지 보관하며 앱을 종료하면 목록이 비워집니다. 필요한 사진은 폴더에 끌어다 놓아 저장하세요.
+Click a shortcut and press the new combination. Press Esc to cancel or **Reset** to restore a default. Try Ctrl + Shift with A–Z, 0–9 or F1–F11. A **!** means Windows could not register that shortcut. If reassignment fails, the previous working key stays active. [Full key rules and troubleshooting](docs/GUIDE.md)
 
-사진을 가려도 편집 전 원본은 보관 기간 동안 남습니다. 웹사이트가 파일을 놓는 즉시 업로드할 수 있으니 공유 전에 결과를 확인하세요. [사진과 임시 파일 관리](docs/PRIVACY.md)
+## What stays on your PC
 
-## 소스에서 실행
+- The last five groups are available for up to ten minutes after the last shot in each group. Closing the card leaves the app running. Quitting clears the list.
+- Masking creates a new PNG. The original remains available until removed or expired. Review the result before sharing. Some sites upload immediately on drop.
+- Temporary PNGs are unencrypted. Dropped files can remain for at least 15 minutes for delayed reads. Copies in other apps, saved files and clipboard history are independent. [Storage and privacy](docs/GUIDE.md#storage-and-privacy)
 
-Windows에서 Rust와 Iced를 사용합니다. 프로젝트 루트에서 `cargo run --locked`로 실행하고 `cargo test --locked`로 검사하세요.
+## Preview status
 
-[빌드와 테스트](docs/DEVELOPMENT.md) · [문제 신고](https://github.com/yono92/snapperdrop/issues) · [릴리스 기록](https://github.com/yono92/snapperdrop/releases)
+This portable build is unsigned, so Windows may display a warning. It has no automatic updater. Save anything you need, quit from the tray and extract the next version to a new folder. Windows 11 x64 is the only runtime in this preview. macOS and Linux do not have runnable releases yet.
+
+[Build and test](docs/DEVELOPMENT.md) · [Release checks and open work](docs/ROADMAP.md) · [Report a problem](https://github.com/yono92/snapperdrop/issues)

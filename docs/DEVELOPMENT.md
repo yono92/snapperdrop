@@ -1,4 +1,25 @@
-# SnapperDrop 개발 안내
+# Building SnapperDrop
+
+The supported desktop is Windows 11 x64. Install Rust 1.94 or later and a matching Windows linker. The preview uses the GNU toolchain. Run these commands at the repository root.
+
+```powershell
+cargo run --locked
+cargo test --locked
+cargo test --release --locked
+cargo build --release --locked
+```
+
+Quit other versions from the tray before testing. The default action opens the most recent card. Use `--capture` to open the picker or `--recent` to show the card. Debug builds accept `--fixtures=3` for a synthetic drag test.
+
+For the complete suite, use a Windows desktop with graphics support. The ignored tests draw synthetic cards in both languages, capture two overlapping test windows and temporarily register Ctrl + Alt + Shift + F5 and F6. They do not read user applications. Run them serially.
+
+```powershell
+cargo test --locked --all-features -- --include-ignored --test-threads=1
+```
+
+The renderer writes images under `artifacts/009-windows/{en,ko}` and `artifacts/010-windows/{en,ko}`. Keep user screenshots out of fixtures. See [platform checks and next steps](ROADMAP.md) and the [release checklist](RELEASE.md).
+
+## 한국어 개발 안내
 
 `main`은 [Rust](../Cargo.toml)와 [Iced](../src/iced_ui/)를 사용하는 단일 Cargo 패키지입니다. Windows 11 x64에서 실행합니다. 앱을 빌드하는 데 Node.js나 웹 프런트엔드 도구는 필요하지 않습니다.
 
@@ -40,7 +61,7 @@ cargo test --locked --features card-preview --lib preview_ -- --ignored --test-t
 | [src/storage](../src/storage/) | PNG, 축소본과 임시 파일 정리 |
 | [tests/fixtures](../tests/fixtures/) | 디버그와 테스트용 합성 PNG |
 
-[공통 원칙](PRINCIPLES.md) · [제품 기획](PRD.md) · [기술 설계](ARCHITECTURE.md) · [개인정보](PRIVACY.md) · [배포 절차](RELEASE.md)
+[언어 문구](../src/i18n.rs) · [설정과 단축키 규칙](../src/preferences.rs) · [공통 원칙](PRINCIPLES.md) · [제품 기획](PRD.md) · [기술 설계](ARCHITECTURE.md) · [개인정보](PRIVACY.md) · [배포 절차](RELEASE.md)
 
 ## 이전 구현
 

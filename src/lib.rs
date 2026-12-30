@@ -1,7 +1,9 @@
 mod app;
 mod domain;
+mod i18n;
 mod iced_ui;
 mod platform;
+mod preferences;
 mod storage;
 
 #[cfg(debug_assertions)]
@@ -13,7 +15,13 @@ fn fixture_count() -> Option<usize> {
 
 pub fn run() {
     if iced_ui::run().is_err() {
-        eprintln!("SnapperDrop을 시작할 수 없습니다. 실행 환경과 인자를 확인하세요.");
+        eprintln!(
+            "{}",
+            preferences::Preferences::load(preferences::Preferences::path().as_deref())
+                .locale
+                .language()
+                .startup()
+        );
         std::process::exit(1);
     }
 }

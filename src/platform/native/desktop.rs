@@ -1,7 +1,11 @@
 //! Windows 시험판 전용 메시지 루프. 트레이 아이콘과 전역 키를 등록한 스레드에서 해제한다.
 use super::{Action, Signal};
-use crate::domain::Code;
+use crate::{
+    domain::Code,
+    preferences::{Key, Preferences, Shortcut},
+};
 use iced::futures::channel::mpsc::{unbounded, UnboundedReceiver, UnboundedSender};
+use std::sync::{Arc, Mutex};
 use std::{ptr::null_mut, sync::mpsc, thread, time::Duration};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use windows_sys::{
@@ -16,22 +20,32 @@ use windows_sys::{
 const NAME: *const u16 = w!("SnapperDrop.Iced.006.Windows");
 const CAPTURE: u32 = WM_APP + 11;
 const RECENT: u32 = WM_APP + 12;
-const RETRY: u32 = WM_APP + 13;
+const REBIND: u32 = WM_APP + 13;
 const STOP: u32 = WM_APP + 14;
 
+type Request = Arc<Mutex<Option<(usize, Shortcut)>>>;
+
 pub struct Desktop {
+    request: Request,
     address: isize,
     worker: Option<thread::JoinHandle<()>>,
     pub tray: bool,
-    pub keys: [Option<&'static str>; 2],
+    pub keys: [bool; 2],
 }
 
 impl Desktop {
-    pub fn retry(&self, action: Action) {
-        // SAFETY: 이 루프가 소유한 메시지 전용 창에 고정된 동작 번호만 보낸다.
-        unsafe {
-            PostMessageW(self.address as HWND, RETRY, usize::from(action == Action::Recent), 0);
+    pub fn rebind(&self, index: usize, key: Shortcut) -> bool {
+        let Ok(mut slot) = self.request.lock() else { return false };
+        if index >= 2 || slot.is_some() || !key.valid(true) {
+            return false;
         }
+        *slot = Some((index, key));
+        // SAFETY: The message only wakes the owner. No key data comes from window messages.
+        if unsafe { PostMessageW(self.address as HWND, REBIND, 0, 0) } == 0 {
+            *slot = None;
+            return false;
+        }
+        true
     }
 }
 
@@ -57,16 +71,21 @@ impl Drop for Owner {
     }
 }
 
-type Ready = (isize, bool, [Option<&'static str>; 2]);
+type Ready = (isize, bool, [bool; 2]);
 type Reply = mpsc::SyncSender<Result<Option<Ready>, Code>>;
 
-pub fn connect(first: Action) -> Result<Option<(Desktop, UnboundedReceiver<Signal>)>, Code> {
+pub fn connect(
+    first: Action,
+    prefs: Preferences,
+) -> Result<Option<(Desktop, UnboundedReceiver<Signal>)>, Code> {
     let (events, stream) = unbounded();
     let (signal, reply) = mpsc::sync_channel(1);
+    let request = Request::default();
+    let inbox = request.clone();
     let worker = thread::Builder::new()
         .name("snapper-menu".into())
         .spawn(move || {
-            if let Err(code) = serve(first, &events, &signal) {
+            if let Err(code) = serve(first, &events, &signal, prefs, inbox) {
                 let _ = signal.try_send(Err(code));
                 let _ = events.unbounded_send(Signal::Disconnected);
             }
@@ -76,7 +95,7 @@ pub fn connect(first: Action) -> Result<Option<(Desktop, UnboundedReceiver<Signa
         let _ = worker.join();
         return Ok(None);
     };
-    Ok(Some((Desktop { address, worker: Some(worker), tray, keys }, stream)))
+    Ok(Some((Desktop { address, request, worker: Some(worker), tray, keys }, stream)))
 }
 
 fn tray(events: &UnboundedSender<Signal>) -> Option<TrayIcon> {
@@ -98,29 +117,59 @@ fn tray(events: &UnboundedSender<Signal>) -> Option<TrayIcon> {
     }));
     TrayIconBuilder::new()
         .with_icon(icon)
-        .with_tooltip("SnapperDrop 시험판")
+        .with_tooltip("SnapperDrop")
         .with_menu_on_left_click(false)
         .with_menu_on_right_click(false)
         .build()
         .ok()
 }
 
-fn bind(window: HWND, index: usize, fallback: bool) -> Option<&'static str> {
-    let (key, label) = match (index, fallback) {
-        (0, false) => (VK_F9, "Ctrl+Shift+F9"),
-        (1, false) => (VK_F10, "Ctrl+Shift+F10"),
-        (0, true) => (VK_F7, "Ctrl+Shift+F7"),
-        (1, true) => (VK_F8, "Ctrl+Shift+F8"),
-        _ => return None,
+fn bind(window: HWND, id: i32, shortcut: Shortcut) -> bool {
+    if !shortcut.valid(true) {
+        return false;
+    }
+    let vk = match shortcut.key {
+        Key::Character(c) => c as u32,
+        Key::Function(n) => u32::from(VK_F1) + u32::from(n) - 1,
     };
-    // SAFETY: 같은 스레드가 만든 창에만 할당하며 자동 반복은 받지 않는다.
-    let ok = unsafe {
-        RegisterHotKey(window, 1 + index as i32, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, key.into())
-    };
-    (ok != 0).then_some(label)
+    let mut flags = MOD_NOREPEAT;
+    if shortcut.primary {
+        flags |= MOD_CONTROL;
+    }
+    if shortcut.alt {
+        flags |= MOD_ALT;
+    }
+    if shortcut.shift {
+        flags |= MOD_SHIFT;
+    }
+    // SAFETY: registration and cleanup run on the thread owning this HWND.
+    unsafe { RegisterHotKey(window, id, flags, vk) != 0 }
 }
 
-fn serve(first: Action, events: &UnboundedSender<Signal>, reply: &Reply) -> Result<(), Code> {
+// Use a spare ID first so a conflict never discards the working binding.
+fn replace(window: HWND, id: &mut i32, active: bool, shortcut: Shortcut) -> bool {
+    let next = if *id <= 2 { *id + 2 } else { *id - 2 };
+    if !bind(window, next, shortcut) {
+        return false;
+    }
+    // SAFETY: Both IDs belong to this worker's message-only window.
+    unsafe {
+        if active && UnregisterHotKey(window, *id) == 0 {
+            UnregisterHotKey(window, next);
+            return false;
+        }
+    }
+    *id = next;
+    true
+}
+
+fn serve(
+    first: Action,
+    events: &UnboundedSender<Signal>,
+    reply: &Reply,
+    prefs: Preferences,
+    request: Request,
+) -> Result<(), Code> {
     // SAFETY: Local 네임스페이스에서 현재 로그인 세션만 대상으로 한다.
     // 고정된 문자열과 정수 메시지만 사용하고 타 프로세스 메모리를 참조하지 않는다.
     unsafe {
@@ -160,20 +209,27 @@ fn serve(first: Action, events: &UnboundedSender<Signal>, reply: &Reply) -> Resu
             return Err(Code::WindowFailed);
         }
         let icon = tray(events);
-        let mut keys = [bind(window, 0, false), bind(window, 1, false)];
-        let mut attempted = [false; 2];
+        let mut ids = [1, 2];
+        let mut keys = [bind(window, 1, prefs.capture), bind(window, 2, prefs.recent)];
         let mut normal = false;
         if reply.send(Ok(Some((window as isize, icon.is_some(), keys)))).is_ok() {
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
                 if msg.hwnd == window {
                     let signal = match (msg.message, msg.wParam) {
-                        (CAPTURE, _) | (WM_HOTKEY, 1) => Signal::Invoke(Action::Capture),
-                        (RECENT, _) | (WM_HOTKEY, 2) => Signal::Invoke(Action::Recent),
-                        (RETRY, i) if i < 2 && keys[i].is_none() && !attempted[i] => {
-                            attempted[i] = true;
-                            keys[i] = bind(window, i, true);
-                            Signal::Keys(keys)
+                        (CAPTURE, _) => Signal::Invoke(Action::Capture),
+                        (RECENT, _) => Signal::Invoke(Action::Recent),
+                        (WM_HOTKEY, id) if keys[0] && id == ids[0] as usize => {
+                            Signal::Hotkey(Action::Capture)
+                        }
+                        (WM_HOTKEY, id) if keys[1] && id == ids[1] as usize => Signal::Hotkey(Action::Recent),
+                        (REBIND, _) => {
+                            let Some((i, key)) = request.lock().ok().and_then(|mut r| r.take()) else {
+                                continue;
+                            };
+                            let ok = replace(window, &mut ids[i], keys[i], key);
+                            keys[i] |= ok;
+                            Signal::Rebound(ok)
                         }
                         (STOP, _) => {
                             normal = true;
@@ -190,14 +246,43 @@ fn serve(first: Action, events: &UnboundedSender<Signal>, reply: &Reply) -> Resu
                 }
             }
         }
-        UnregisterHotKey(window, 1);
-        UnregisterHotKey(window, 2);
+        for id in ids {
+            UnregisterHotKey(window, id);
+        }
         drop(icon);
         DestroyWindow(window);
         if normal {
             Ok(())
         } else {
             Err(Code::WindowFailed)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "Temporarily registers Ctrl+Alt+Shift+F5/F6 on the test thread"]
+    fn conflicting_hotkey_keeps_the_previous_registration() {
+        let a = Shortcut { alt: true, key: Key::Function(5), ..Preferences::default().capture };
+        let b = Shortcut { key: Key::Function(6), ..a };
+        let mut id = 1;
+        let window = null_mut();
+        // With no HWND, Windows binds the test thread. The loop is not running.
+        assert!(bind(window, id, a));
+        assert!(bind(window, 2, b));
+        assert!(!replace(window, &mut id, true, b));
+        assert_eq!(id, 1);
+        assert!(!bind(window, 4, a));
+        // SAFETY: Only touch IDs registered on this thread.
+        unsafe {
+            assert_ne!(UnregisterHotKey(window, 2), 0);
+            assert!(replace(window, &mut id, true, b));
+            assert!(bind(window, 2, a));
+            assert_ne!(UnregisterHotKey(window, 2), 0);
+            assert_ne!(UnregisterHotKey(window, id), 0);
         }
     }
 }

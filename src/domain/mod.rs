@@ -284,6 +284,13 @@ impl<T: Clone> Book<T> {
         Ok(self.bump())
     }
 
+    pub fn clear_history(&mut self) -> Result<u64, Code> {
+        self.idle()?;
+        self.active = None;
+        self.retired.extend(self.jobs.drain(..));
+        Ok(self.bump())
+    }
+
     pub fn forget(&mut self, job: &str, rev: u32, now: Instant) -> Result<u64, Code> {
         self.current(job, rev, now)?;
         let index = self.jobs.iter().position(|w| w.job.id == job).ok_or(Code::StaleJob)?;

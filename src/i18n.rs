@@ -1,0 +1,194 @@
+//! Each label requires both translations at compile time.
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Language {
+    #[default]
+    English,
+    Korean,
+}
+
+macro_rules! messages {
+    ($($name:ident, $ko:literal, $en:literal;)*) => {
+        impl Language {
+            $(pub fn $name(self) -> &'static str {
+                match self { Self::Korean => $ko, Self::English => $en }
+            })*
+        }
+        #[cfg(test)]
+        #[test]
+        fn both_catalogs_are_complete() {
+            $(assert!(!Language::Korean.$name().trim().is_empty());
+            let en = Language::English.$name();
+            assert!(!en.trim().is_empty() && !en.chars().any(|c| ('가'..='힣').contains(&c)), "{en}");)*
+        }
+    };
+}
+
+messages! {
+    startup, "SnapperDrop을 시작할 수 없습니다. 실행 환경과 인자를 확인하세요.", "SnapperDrop could not start. Check the environment and arguments.";
+    capture_start, "캡처를 시작하지 못했습니다. 다시 시도하세요.", "Could not start capture. Try again.";
+    expired, "이미지의 보관 시간이 지났습니다.", "This image has expired.";
+    applying, "편집 내용을 적용하고 있습니다.", "Applying edits…";
+    removed, "선택한 이미지를 목록에서 뺐습니다.", "Image removed.";
+    copied, "클립보드에 복사했습니다.", "Copied to clipboard.";
+    edited, "편집한 이미지를 복사하거나 드래그하세요.", "Copy or drag the edited image.";
+    display_changed, "화면 설정이 바뀌었습니다. 다시 캡처하세요.", "Display changed. Capture again.";
+    window_failed, "캡처할 창을 다시 선택하세요.", "Select the window again.";
+    unavailable, "이 캡처 방식은 현재 사용할 수 없습니다.", "Capture mode unavailable.";
+    denied, "캡처가 허용되지 않았습니다.", "Capture permission denied.";
+    invalid_area, "캡처할 범위를 다시 선택하세요.", "Select the area again.";
+    copy_failed, "복사하지 못했습니다. 다시 시도하세요.", "Copy failed. Try again.";
+    cancelled, "캡처를 취소했습니다.", "Capture cancelled.";
+    storage_failed, "이미지를 저장하지 못했습니다.", "Could not save the image.";
+    capture_failed, "캡처하지 못했습니다. 다시 시도하세요.", "Capture failed. Try again.";
+    change_failed, "변경 내용을 적용하지 못했습니다. 다시 시도하세요.", "Could not apply changes. Try again.";
+    too_large, "이미지가 너무 큽니다. 다른 배치를 선택하세요.", "Image too large. Try another layout.";
+    edit_expired, "편집 중인 이미지의 보관 시간이 지났습니다.", "This image expired during editing.";
+    add_mark, "가릴 부분을 선택하거나 화살표를 그리세요.", "Add a mask or an arrow first.";
+    edit_failed, "편집 내용을 적용하지 못했습니다. 다시 시도하세요.", "Could not apply edits. Try again.";
+    keyboard_hint, "방향키로 이동하고 Enter를 눌러 위치를 정하세요.", "Move with arrow keys. Press Enter to set a point.";
+    mask_hint, "가릴 부분을 드래그하세요.", "Drag across the area to hide.";
+    arrow_hint, "화살표를 그릴 방향으로 드래그하세요.", "Drag to draw an arrow.";
+    mark_limit, "가리기와 화살표는 합쳐서 32개까지 추가할 수 있습니다.", "You can add up to 32 masks and arrows in total.";
+    endpoint, "끝점을 선택하세요. Esc를 누르면 취소됩니다.", "Choose an endpoint or press Esc to cancel.";
+    restore_hint, "편집한 뒤에도 원본으로 되돌릴 수 있습니다.", "You can restore the original after editing.";
+    layout_warning, "이미지나 방향을 바꾸면 그린 내용이 지워집니다.", "Switching image or layout clears your marks.";
+    load_failed, "이미지를 불러오지 못했습니다.", "Could not load images.";
+    preview_failed, "미리보기를 불러오지 못했습니다.", "Could not load preview.";
+    empty, "최근 10분 동안 캡처한 이미지가 없습니다.", "No captures in the last 10 minutes.";
+    restored, "원본으로 되돌렸습니다.", "Original restored.";
+    restore_failed, "원본을 불러오지 못했습니다.", "Could not load the original.";
+    selected_expired, "선택한 이미지의 보관 시간이 지났습니다.", "Selected image expired.";
+    forgot, "최근 캡처에서 삭제했습니다.", "Removed from recent captures.";
+    tray_failed, "트레이 아이콘을 사용할 수 없습니다.", "Tray icon unavailable.";
+    drag_hint, "원하는 위치에서 마우스 버튼을 놓으세요.", "Release the mouse to drop.";
+    drag_failed, "드래그를 시작하지 못했습니다. 다시 시도하세요.", "Could not start drag. Try again.";
+    dropped, "파일이 추가됐는지 확인하세요.", "Check that the files arrived.";
+    drop_cancelled, "드래그를 취소했습니다.", "Drag cancelled.";
+    drop_failed, "드래그에 실패했습니다. 다시 시도하세요.", "Drag failed. Try again.";
+    expired_removed, "보관 시간이 지난 항목을 목록에서 지웠습니다.", "Expired captures removed.";
+    unreachable, "창을 닫으려면 먼저 최근 캡처 단축키를 설정하세요.", "Set a Recent shortcut before closing this window.";
+    close, "닫기 · Esc", "Close · Esc";
+    fixtures, "드래그 시험", "Drag test";
+    recent_hint, "최근 캡처 · R", "Recent captures · R";
+    more, "더보기", "More";
+    cancel_edit, "편집 취소", "Cancel edit";
+    back, "뒤로", "Back";
+    copy, "복사", "Copy";
+    remove, "빼기", "Remove";
+    restore, "원본으로 되돌리기", "Restore original";
+    edit, "편집", "Edit";
+    combine, "편집 및 합치기", "Edit & join";
+    add, "한 장 더", "Add shot";
+    full, "5장 가득 참", "5 of 5";
+    capture, "새 캡처", "New capture";
+    select_screen, "캡처할 화면을 선택하세요.", "Choose what to capture.";
+    check_keys, "사용할 수 없는 단축키가 있습니다. 설정에서 확인하세요.", "Shortcut unavailable. Check Settings.";
+    settings, "설정", "Settings";
+    forget, "기록 삭제", "Remove";
+    horizontal, "가로", "Across";
+    vertical, "세로", "Down";
+    edit_image, "이미지 편집", "Edit image";
+    mask, "가리기", "Mask";
+    arrow, "화살표", "Arrow";
+    undo, "실행 취소", "Undo";
+    redo, "다시 실행", "Redo";
+    apply, "편집 적용", "Apply edits";
+    join_h, "가로로 합치기", "Join horizontally";
+    join_v, "세로로 합치기", "Join vertically";
+    restore_title, "원본으로 되돌릴까요?", "Restore original?";
+    restore_body, "편집 내용이 사라지고 가렸던 부분이 다시 보입니다. 이후에는 원본을 복사하거나 드래그할 수 있습니다.", "Edits will be lost and hidden areas will be visible again. Copy and drag will use the original.";
+    delete_edited, "원본과 편집한 이미지를 모두 지웁니다. 따로 저장한 파일은 그대로 남습니다.", "Remove the original and edited image. Saved files are unaffected.";
+    delete_bundle, "이 묶음의 이미지를 모두 지웁니다. 따로 저장한 파일은 그대로 남습니다.", "Remove every image in this group. Saved files are unaffected.";
+    delete_one, "이 이미지를 목록에서 지웁니다. 따로 저장한 파일은 그대로 남습니다.", "Remove this image from the list. Saved files are unaffected.";
+    delete_title, "최근 캡처에서 삭제할까요?", "Remove from recent captures?";
+    delete, "삭제", "Remove";
+    cancel, "취소", "Cancel";
+    resident, "×를 누르면 창만 닫히고 앱은 계속 실행됩니다.", "Closing the card keeps SnapperDrop running.";
+    quit_app, "SnapperDrop 종료", "Quit SnapperDrop";
+    recent_title, "최근 10분 동안 캡처한 이미지", "Captures from the last 10 minutes";
+    no_history, "최근 캡처가 없습니다.", "No recent captures.";
+    latest, "1  (최신)", "1  (latest)";
+    result, "   ·   편집 결과", "   ·   Edited";
+    number_hint, "숫자 키로도 항목을 선택할 수 있습니다.", "Press a number to open a capture.";
+    unbound, "미등록", "Unbound";
+    recent, "최근 캡처", "Recent";
+    quit, "종료", "Quit";
+    area, "영역", "Area";
+    window, "창", "Window";
+    screen, "전체 화면", "Screen";
+    area_hint, "캡처할 영역을 드래그하세요.", "Drag to select an area.";
+    window_hint, "창을 클릭하세요. 가려진 부분도 함께 캡처됩니다.", "Click a window. Covered parts are included.";
+    screen_hint, "캡처할 화면을 클릭하세요.", "Click a screen to capture it.";
+    language, "언어", "Language";
+    system_label, "시스템", "System";
+    copy_key, "복사 (카드)", "Copy (card)";
+    reset, "기본값", "Reset";
+    record, "키 입력…", "Press keys…";
+    shortcuts, "단축키", "Shortcuts";
+    shortcut_help, "키를 눌러 변경하세요. 복사는 마지막 사진에 적용됩니다.", "Click a shortcut to change it. Copy uses the last image on the focused card.";
+    record_help, "Ctrl 또는 Alt와 함께 키를 누르세요. Esc로 취소합니다.", "Press Ctrl or Alt with a key. Esc cancels.";
+    invalid_key, "Ctrl+Shift와 영문, 숫자 또는 F1~F11 조합을 시도하세요.", "Try Ctrl+Shift with a letter, digit or F1–F11.";
+    duplicate, "이미 다른 동작에 지정된 단축키입니다.", "Another action already uses this shortcut.";
+    busy_key, "이 키를 등록할 수 없습니다. 다른 조합을 선택하세요.", "Shortcut unavailable. Try another combination.";
+    save_failed, "설정을 저장할 수 없어 이번 실행에만 적용됩니다.", "Could not save settings. Changes apply until exit.";
+    saved, "설정을 저장했습니다.", "Settings saved.";
+    pending, "단축키를 등록하는 중입니다.", "Registering shortcut…";
+    clear_all, "모두 지우기", "Clear all";
+    clear_title, "최근 캡처를 모두 지울까요?", "Clear all recent captures?";
+    clear_body, "원본과 편집 결과를 목록에서 지웁니다. 이미 저장하거나 전달한 파일은 그대로 남습니다.", "Remove all originals and edits from the list. Saved and shared files are unaffected.";
+    cleared, "최근 캡처를 모두 지웠습니다.", "Recent captures cleared.";
+}
+
+impl Language {
+    pub fn system() -> Self {
+        #[cfg(windows)]
+        {
+            // SAFETY: This reads the current user's UI language and takes no pointers.
+            let id = unsafe { windows_sys::Win32::Globalization::GetUserDefaultUILanguage() };
+            if id & 0x03ff == 0x12 {
+                return Self::Korean;
+            }
+        }
+        #[cfg(not(windows))]
+        if ["LC_ALL", "LC_MESSAGES", "LANG"]
+            .into_iter()
+            .find_map(|k| std::env::var(k).ok().filter(|s| !s.is_empty()))
+            .is_some_and(|s| s.split(['_', '-', '.']).next() == Some("ko"))
+        {
+            return Self::Korean;
+        }
+        Self::English
+    }
+
+    pub fn shots(self, count: usize) -> String {
+        match self {
+            Self::Korean => format!("{count}장"),
+            Self::English if count == 1 => "1 image".to_owned(),
+            Self::English => format!("{count} images"),
+        }
+    }
+    pub fn expand(self, count: usize) -> String {
+        match self {
+            Self::Korean => format!("{count}장 펼치기"),
+            Self::English => format!("Show {}", self.shots(count)),
+        }
+    }
+    pub fn drag_all(self, count: usize) -> String {
+        match self {
+            Self::Korean => format!("{count}장 모두 끌기"),
+            Self::English => format!("Drag all {count}"),
+        }
+    }
+    pub fn keys(self, a: String, b: String) -> String {
+        match self {
+            Self::Korean => format!("캡처 {a}    ·    최근 {b}"),
+            Self::English => format!("New {a}    ·    Recent {b}"),
+        }
+    }
+    pub fn marks(self, w: u32, h: u32, n: usize) -> String {
+        match self {
+            Self::Korean => format!("{w} × {h} px    ·    표시 {n} / 32"),
+            Self::English => format!("{w} × {h} px    ·    {n} / 32 marks"),
+        }
+    }
+}

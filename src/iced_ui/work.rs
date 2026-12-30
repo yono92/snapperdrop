@@ -58,7 +58,7 @@ impl Trial {
             Capture::New {}
         };
         let Ok(id) = self.book.begin_capture(mode, Instant::now()) else {
-            self.status = "캡처를 시작하지 못했습니다. 다시 시도하세요.";
+            self.status = self.lang.capture_start();
             return Task::none();
         };
         self.work = Some((id, Kind::Capture));
@@ -77,11 +77,13 @@ impl Trial {
         if !self.book.selecting(id) || self.card.phase != Phase::Dormant {
             return Task::none();
         }
+        #[cfg(windows)]
+        let lang = self.lang;
         background(
-            || {
+            move || {
                 #[cfg(windows)]
                 {
-                    native::selection::select().map(Arc::new)
+                    native::selection::select(lang).map(Arc::new)
                 }
                 #[cfg(not(windows))]
                 {
@@ -129,7 +131,7 @@ impl Trial {
             self.book.copy(&job.id, job.revision, &photo.id, now)
         };
         let Ok((id, files, i)) = reserved else {
-            self.status = "이미지의 보관 시간이 지났습니다.";
+            self.status = self.lang.expired();
             return self.show(Page::Main);
         };
         self.work = Some((id, if remove { Kind::Remove } else { Kind::Copy }));
@@ -148,12 +150,12 @@ impl Trial {
         let (id, source, plan) = match self.book.compose(draft, Instant::now()) {
             Ok(parts) => parts,
             Err(code) => {
-                self.status = editor::error(code);
+                self.status = editor::error(self.lang, code);
                 return Task::none();
             }
         };
         self.work = Some((id, Kind::Compose));
-        self.status = "편집 내용을 적용하고 있습니다.";
+        self.status = self.lang.applying();
         let root = self.root.clone();
         save(id, move || source.composed(&root, &plan).map(|s| Some(Arc::new(s))))
     }
@@ -198,22 +200,22 @@ impl Trial {
         self.status = match result {
             Ok(_) => match kind {
                 Kind::Capture => "",
-                Kind::Remove => "선택한 이미지를 목록에서 뺐습니다.",
-                Kind::Copy => "클립보드에 복사했습니다.",
-                Kind::Compose => "편집한 이미지를 복사하거나 드래그하세요.",
+                Kind::Remove => self.lang.removed(),
+                Kind::Copy => self.lang.copied(),
+                Kind::Compose => self.lang.edited(),
             },
-            Err(Code::DisplayChanged) => "화면 설정이 바뀌었습니다. 다시 캡처하세요.",
-            Err(Code::WindowFailed) => "캡처할 창을 다시 선택하세요.",
-            Err(Code::AreaUnavailable) => "이 캡처 방식은 현재 사용할 수 없습니다.",
-            Err(Code::PermissionDenied) => "캡처가 허용되지 않았습니다.",
-            Err(Code::InvalidSelection) if kind == Kind::Capture => "캡처할 범위를 다시 선택하세요.",
-            Err(Code::ClipboardFailed) => "복사하지 못했습니다. 다시 시도하세요.",
-            Err(Code::Cancelled) => "캡처를 취소했습니다.",
-            Err(Code::StaleJob) => "이미지의 보관 시간이 지났습니다.",
-            Err(Code::StorageFailed) => "이미지를 저장하지 못했습니다.",
-            Err(code) if kind == Kind::Compose => editor::error(code),
-            Err(_) if kind == Kind::Capture => "캡처하지 못했습니다. 다시 시도하세요.",
-            Err(_) => "변경 내용을 적용하지 못했습니다. 다시 시도하세요.",
+            Err(Code::DisplayChanged) => self.lang.display_changed(),
+            Err(Code::WindowFailed) => self.lang.window_failed(),
+            Err(Code::AreaUnavailable) => self.lang.unavailable(),
+            Err(Code::PermissionDenied) => self.lang.denied(),
+            Err(Code::InvalidSelection) if kind == Kind::Capture => self.lang.invalid_area(),
+            Err(Code::ClipboardFailed) => self.lang.copy_failed(),
+            Err(Code::Cancelled) => self.lang.cancelled(),
+            Err(Code::StaleJob) => self.lang.expired(),
+            Err(Code::StorageFailed) => self.lang.storage_failed(),
+            Err(code) if kind == Kind::Compose => editor::error(self.lang, code),
+            Err(_) if kind == Kind::Capture => self.lang.capture_failed(),
+            Err(_) => self.lang.change_failed(),
         };
         if kind == Kind::Compose && matches!(result, Err(code) if code != Code::StaleJob) {
             return Task::none();

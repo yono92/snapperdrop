@@ -3,6 +3,7 @@ use super::{
     picker::{BoxPx, Button, Mode, Pt},
     Bounds,
 };
+use crate::i18n::Language;
 use windows_sys::{
     core::w,
     Win32::{Foundation::RECT, Graphics::Gdi::*},
@@ -11,11 +12,11 @@ use windows_sys::{
 pub(super) const CLEAR: u32 = 0x00ff00ff;
 const WIDTH: i32 = 332;
 const HEIGHT: i32 = 76;
-const ITEMS: [(i32, i32, Button, &str); 4] = [
-    (7, 89, Button::Select(Mode::Area), "영역"),
-    (93, 163, Button::Select(Mode::Window), "창"),
-    (167, 279, Button::Select(Mode::Monitor), "전체 화면"),
-    (287, 325, Button::Close, ""),
+const ITEMS: [(i32, i32, Button); 4] = [
+    (7, 79, Button::Select(Mode::Area)),
+    (83, 177, Button::Select(Mode::Window)),
+    (181, 283, Button::Select(Mode::Monitor)),
+    (287, 325, Button::Close),
 ];
 fn color(rgb: u32) -> u32 {
     rgb.swap_bytes() >> 8
@@ -44,7 +45,7 @@ impl Panel {
         let y = p.y - self.rect.top;
         let s = (self.rect.right - self.rect.left) as f64 / WIDTH as f64;
         if (scaled(7, s)..scaled(44, s)).contains(&y) {
-            for (l, r, b, _) in ITEMS {
+            for (l, r, b) in ITEMS {
                 if (scaled(l, s)..scaled(r, s)).contains(&x) {
                     return Some(b);
                 }
@@ -56,6 +57,7 @@ impl Panel {
 
 #[derive(Default, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Scene {
+    pub lang: Language,
     pub mode: Mode,
     pub highlight: Option<BoxPx>,
     pub hover: Option<(usize, Button)>,
@@ -148,7 +150,7 @@ unsafe fn icon(dc: HDC, button: Button, x: i32, s: f64, ink: u32) {
     }
 }
 
-pub(super) unsafe fn toolbar(dc: HDC, r: RECT, mode: Mode, hover: Option<Button>) {
+pub(super) unsafe fn toolbar(dc: HDC, r: RECT, mode: Mode, hover: Option<Button>, lang: Language) {
     let scale = (r.right - r.left) as f64 / WIDTH as f64;
     let u = |n| scaled(n, scale);
     // SAFETY: 호출한 WM_PAINT에서만 유효한 DC를 사용한다.
@@ -162,7 +164,13 @@ pub(super) unsafe fn toolbar(dc: HDC, r: RECT, mode: Mode, hover: Option<Button>
         FillRect(dc, &r, brush);
         SetDCBrushColor(dc, color(0x102e2c));
         RoundRect(dc, 0, 0, r.right, r.bottom, u(25), u(25));
-        for (l, r, button, text) in ITEMS {
+        for (l, r, button) in ITEMS {
+            let text = match button {
+                Button::Select(Mode::Area) => lang.area(),
+                Button::Select(Mode::Window) => lang.window(),
+                Button::Select(Mode::Monitor) => lang.screen(),
+                _ => "",
+            };
             let active = button == Button::Select(mode);
             if active || hover == Some(button) {
                 let bg = if active {
@@ -178,9 +186,9 @@ pub(super) unsafe fn toolbar(dc: HDC, r: RECT, mode: Mode, hover: Option<Button>
             let ink = if active { 0x103f3a } else { 0xf6fffc };
             let offset = match button {
                 Button::Close => 11,
-                Button::Select(Mode::Window) => 15,
-                Button::Select(Mode::Monitor) => 11,
-                _ => 14,
+                Button::Select(Mode::Window) => 7,
+                Button::Select(Mode::Monitor) => 6,
+                _ => 9,
             };
             icon(dc, button, l + offset, scale, ink);
             if !text.is_empty() {
@@ -188,16 +196,16 @@ pub(super) unsafe fn toolbar(dc: HDC, r: RECT, mode: Mode, hover: Option<Button>
                     dc,
                     RECT { left: u(l + offset + 21), right: u(r - offset + 3), top: u(6), bottom: u(44) },
                     text,
-                    u(15),
+                    u(14),
                     600,
                     ink,
                 );
             }
         }
         let hint = match mode {
-            Mode::Area => "캡처할 영역을 드래그하세요.",
-            Mode::Window => "창을 클릭하세요. 가려진 부분도 함께 캡처됩니다.",
-            Mode::Monitor => "캡처할 화면을 클릭하세요.",
+            Mode::Area => lang.area_hint(),
+            Mode::Window => lang.window_hint(),
+            Mode::Monitor => lang.screen_hint(),
         };
         label(dc, RECT { left: 0, top: u(45), right: r.right, bottom: u(71) }, hint, u(13), 400, 0xc1dfd8);
         if saved != 0 {
@@ -260,17 +268,26 @@ mod tests {
             let old = SelectObject(dc, bitmap);
             let mut preview = image::RgbImage::new(w as u32, 3 * h as u32);
             for (i, mode) in [Mode::Area, Mode::Window, Mode::Monitor].into_iter().enumerate() {
-                for scale in [1., 1.25, 1.5, 2.] {
-                    toolbar(
-                        dc,
-                        RECT { left: 0, top: 0, right: scaled(WIDTH, scale), bottom: scaled(HEIGHT, scale) },
-                        mode,
-                        None,
-                    );
+                for lang in [Language::English, Language::Korean] {
+                    for scale in [1., 1.25, 1.5, 2.] {
+                        toolbar(
+                            dc,
+                            RECT {
+                                left: 0,
+                                top: 0,
+                                right: scaled(WIDTH, scale),
+                                bottom: scaled(HEIGHT, scale),
+                            },
+                            mode,
+                            None,
+                            lang,
+                        );
+                    }
                 }
                 GdiFlush();
-                for (index, (l, _, _, _)) in ITEMS.iter().enumerate().take(3) {
-                    let pixel = GetPixel(dc, 2 * (l + 6), 48);
+                for (index, (l, r, _)) in ITEMS.iter().enumerate().take(3) {
+                    // Sample the bottom padding, away from each icon and translated label.
+                    let pixel = GetPixel(dc, l + r, 80);
                     assert_eq!(pixel == color(0x9ce8c9), index == i);
                 }
                 for (j, pixel) in std::slice::from_raw_parts(bits.cast::<u8>(), (w * h * 4) as usize)
@@ -307,7 +324,7 @@ mod tests {
             let at =
                 |x, y| Pt { x: panel.rect.left + scaled(x, scale), y: panel.rect.top + scaled(y, scale) };
             assert_eq!(panel.hit(at(0, -1)), None);
-            for (l, r, button, _) in ITEMS {
+            for (l, r, button) in ITEMS {
                 assert_eq!(panel.hit(at((l + r) / 2, 20)), Some(button));
             }
             assert_eq!(panel.hit(at(164, 56)), Some(Button::Padding));

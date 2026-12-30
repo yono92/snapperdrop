@@ -1,5 +1,10 @@
 mod card;
 mod editor;
+mod shortcuts;
+use crate::{
+    i18n::Language,
+    preferences::{Binding, Locale, Preferences, Shortcut},
+};
 #[cfg(test)]
 mod tests;
 mod tray;
@@ -7,10 +12,7 @@ mod work;
 
 use crate::{
     app::core::{self, Library, Transfer},
-    domain::{
-        launch::Action,
-        Capture, Code, DragTarget as Target, Job, Outcome, LIMIT,
-    },
+    domain::{launch::Action, Capture, Code, DragTarget as Target, Job, Outcome, LIMIT},
     platform::native::{self, Signal},
     storage::{cleanup, Store},
 };
@@ -114,6 +116,7 @@ enum Page {
     Editor,
     Reveal,
     Forget,
+    Clear,
 }
 
 #[derive(Clone)]
@@ -127,11 +130,16 @@ enum Control {
     Copy(usize),
     Remove(usize),
     Forget,
-    Retry(Action),
+    Clear,
+    Language(Locale),
+    Record(Binding),
+    ResetKey(Binding),
     Quit,
 }
 
 struct Startup {
+    prefs: Preferences,
+    settings_file: Option<PathBuf>,
     fixtures: bool,
     first: Action,
     #[cfg(windows)]
@@ -160,8 +168,13 @@ struct Trial {
     work: Option<(u64, work::Kind)>,
     tray: bool,
     popup: Option<tray::Popup>,
-    keys: [Option<&'static str>; 2],
-    retry: [bool; 2],
+    keys: [bool; 2],
+    prefs: Preferences,
+    settings_file: Option<PathBuf>,
+    lang: Language,
+    recording: Option<Binding>,
+    binding: Option<(Binding, Shortcut)>,
+    notice: &'static str,
     #[cfg(windows)]
     desktop: Option<native::desktop::Desktop>,
 }
@@ -204,11 +217,13 @@ pub fn run() -> Result<(), Code> {
     } else {
         crate::domain::launch::parse(std::env::args_os().skip(1)).ok_or(Code::InvalidSelection)?
     };
+    let settings_file = Preferences::path();
+    let prefs = Preferences::load(settings_file.as_deref());
     #[cfg(windows)]
     let (desktop, events) = if fixtures {
         (None, None)
     } else {
-        let Some((owner, stream)) = native::desktop::connect(first)? else { return Ok(()) };
+        let Some((owner, stream)) = native::desktop::connect(first, prefs)? else { return Ok(()) };
         (Some(owner), Some(stream))
     };
     #[cfg(not(windows))]
@@ -220,6 +235,8 @@ pub fn run() -> Result<(), Code> {
     #[cfg(windows)]
     let _runtime = if fixtures { None } else { Some(native::selection::Runtime::start()?) };
     let boot = std::sync::Mutex::new(Some(Startup {
+        prefs,
+        settings_file,
         fixtures,
         first,
         events,
@@ -231,7 +248,7 @@ pub fn run() -> Result<(), Code> {
         Trial::update,
         card::view,
     )
-    .title("SnapperDrop 시험판")
+    .title("SnapperDrop")
     .default_font(Font::with_name("Malgun Gothic"))
     .style(|_, theme| card::surface(theme))
     .subscription(Trial::subscription)
@@ -250,16 +267,17 @@ impl Trial {
     }
 
     fn prepare(start: Startup, root: PathBuf) -> (Self, Task<Message>) {
+        let lang = start.prefs.locale.language();
         let (book, status) = match core::library(&root) {
             Ok(book) => (book, ""),
-            Err(_) => (Library::new(), "이미지를 불러오지 못했습니다."),
+            Err(_) => (Library::new(), lang.load_failed()),
         };
         let mut card = CardWindow::new(window::Id::unique());
         card.phase = Phase::Dormant;
         #[cfg(windows)]
         let (tray, keys) = start.desktop.as_ref().map(|d| (d.tray, d.keys)).unwrap_or_default();
         #[cfg(not(windows))]
-        let (tray, keys) = (false, [None; 2]);
+        let (tray, keys) = (false, [false; 2]);
         let mut state = Self {
             root,
             book,
@@ -281,7 +299,12 @@ impl Trial {
             tray,
             popup: None,
             keys,
-            retry: [false; 2],
+            prefs: start.prefs,
+            settings_file: start.settings_file,
+            lang,
+            recording: None,
+            binding: None,
+            notice: "",
             fixtures: start.fixtures,
             #[cfg(windows)]
             desktop: start.desktop,
@@ -336,7 +359,7 @@ impl Trial {
             if self.thumbnails.len() != job.photos.len() {
                 self.job = None;
                 self.thumbnails.clear();
-                self.status = "미리보기를 불러오지 못했습니다.";
+                self.status = self.lang.preview_failed();
             }
         }
         self.retire(now);
@@ -359,6 +382,10 @@ impl Trial {
         self.last_input = Instant::now();
         self.card.gesture = None;
         self.refresh();
+        if self.page != page {
+            self.recording = None;
+            self.notice = "";
+        }
         self.page = page;
         self.menu_open = false;
         if page != Page::Editor {
@@ -388,7 +415,7 @@ impl Trial {
     }
 
     fn reachable(&self) -> bool {
-        self.tray || self.keys[1].is_some()
+        self.tray || self.keys[1]
     }
 
     fn invoke(&mut self, action: Action) -> Task<Message> {
@@ -409,11 +436,8 @@ impl Trial {
             Action::Capture => self.capture(false),
             Action::Recent => {
                 let _ = self.book.show_recent(None, Instant::now());
-                self.status = if self.book.snapshot(Instant::now()).jobs.is_empty() {
-                    "최근 10분 동안 캡처한 이미지가 없습니다."
-                } else {
-                    ""
-                };
+                self.status =
+                    if self.book.snapshot(Instant::now()).jobs.is_empty() { self.lang.empty() } else { "" };
                 let show = self.show(Page::Main);
                 show.chain(window::gain_focus(self.card.key.id))
             }
@@ -431,23 +455,31 @@ impl Trial {
                 self.menu_open = open;
             }
             Control::Quit if self.book.begin_quit().is_ok() => return iced::exit(),
-            Control::Retry(action) => {
-                let index = usize::from(action == Action::Recent);
-                if self.keys[index].is_none() && !self.retry[index] {
-                    self.retry[index] = true;
-                    #[cfg(windows)]
-                    if let Some(owner) = &self.desktop {
-                        owner.retry(action);
-                    }
-                }
+            Control::Language(locale) if self.page == Page::Settings => {
+                self.recording = None;
+                self.prefs.locale = locale;
+                self.lang = locale.language();
+                self.status = "";
+                self.save_preferences();
+            }
+            Control::Record(which) if self.page == Page::Settings && self.binding.is_none() => {
+                self.recording = Some(which);
+                self.notice = self.lang.record_help();
+            }
+            Control::ResetKey(which) if self.page == Page::Settings && self.binding.is_none() => {
+                self.change_key(which, Preferences::default().get(which));
+            }
+            Control::Clear if self.page == Page::Clear && self.book.clear_history().is_ok() => {
+                self.status = self.lang.cleared();
+                return self.show(Page::Main);
             }
             Control::Capture(append) if self.page == Page::Main => return self.capture(append),
             Control::Edit(command) => return self.edit(command),
             Control::ConfirmReveal if self.page == Page::Reveal => {
                 if let Some(job) = &self.job {
                     self.status = match self.book.restore_source(&job.id, job.revision, Instant::now()) {
-                        Ok(_) => "원본으로 되돌렸습니다.",
-                        Err(_) => "원본을 불러오지 못했습니다.",
+                        Ok(_) => self.lang.restored(),
+                        Err(_) => self.lang.restore_failed(),
                     };
                 }
                 return self.show(Page::Main);
@@ -462,7 +494,7 @@ impl Trial {
                 if self.book.show_recent(Some(&id), Instant::now()).is_ok() {
                     self.status = "";
                 } else {
-                    self.status = "선택한 이미지의 보관 시간이 지났습니다.";
+                    self.status = self.lang.selected_expired();
                 }
                 return self.show(Page::Main);
             }
@@ -471,7 +503,7 @@ impl Trial {
             Control::Forget if self.page == Page::Forget => {
                 if let Some(job) = &self.job {
                     if self.book.forget(&job.id, job.revision, Instant::now()).is_ok() {
-                        self.status = "최근 캡처에서 삭제했습니다.";
+                        self.status = self.lang.forgot();
                     }
                 }
                 return self.show(Page::Main);
@@ -483,7 +515,13 @@ impl Trial {
 
     fn handle_signal(&mut self, signal: Signal) -> Task<Message> {
         match signal {
-            Signal::Invoke(action) => {
+            Signal::Hotkey(action) if self.recording.is_some() => {
+                if let Some(which) = self.recording {
+                    let key = if action == Action::Capture { self.prefs.capture } else { self.prefs.recent };
+                    self.change_key(which, key);
+                }
+            }
+            Signal::Hotkey(action) | Signal::Invoke(action) => {
                 if let Some(menu) = &mut self.popup {
                     return menu.dismiss(Some(match action {
                         Action::Capture => tray::Item::Capture,
@@ -493,11 +531,13 @@ impl Trial {
                 return self.invoke(action);
             }
             Signal::Tray { x, y } => return self.toggle_tray(x, y),
-            Signal::Keys(keys) => self.keys = keys,
+            Signal::Rebound(ok) => self.finish_binding(ok),
             Signal::Disconnected => {
                 self.tray = false;
-                self.keys = [None; 2];
-                self.status = "트레이 아이콘을 사용할 수 없습니다.";
+                self.keys = [false; 2];
+                self.binding = None;
+                self.recording = None;
+                self.status = self.lang.tray_failed();
                 if let Some(menu) = &mut self.popup {
                     return menu.dismiss(Some(tray::Item::Settings));
                 }
@@ -519,7 +559,7 @@ impl Trial {
             return Err(Code::DragFailed);
         }
         self.card.active = Some(id);
-        self.status = "원하는 위치에서 마우스 버튼을 놓으세요.";
+        self.status = self.lang.drag_hint();
         Ok(native::start(self.card.key.id, transfer).map(move |result| Message::Finished(id, result)))
     }
 
@@ -573,7 +613,7 @@ impl Trial {
                 if let Some(target) = self.card.moved(point) {
                     match self.start(target) {
                         Ok(task) => return task,
-                        Err(_) => self.status = "드래그를 시작하지 못했습니다. 다시 시도하세요.",
+                        Err(_) => self.status = self.lang.drag_failed(),
                     }
                 }
             }
@@ -586,6 +626,9 @@ impl Trial {
                 self.last_input = now;
             }
             Message::Blur(id) if id == current => {
+                if self.recording.take().is_some() {
+                    self.notice = "";
+                }
                 self.menu_open = false;
                 self.card.gesture = None;
                 self.pointer = false;
@@ -601,6 +644,19 @@ impl Trial {
                 if self.menu_open {
                     if key == keyboard::Key::Named(keyboard::key::Named::Escape) {
                         self.menu_open = false;
+                    }
+                    return Task::none();
+                }
+                if let Some(which) = self.recording {
+                    self.record_key(which, &key, modifiers);
+                    return Task::none();
+                }
+                if self.page == Page::Main
+                    && !self.fixtures
+                    && shortcuts::pressed(&key, modifiers) == Some(self.prefs.copy)
+                {
+                    if let Some(i) = self.thumbnails.len().checked_sub(1) {
+                        return self.file_action(i, false);
                     }
                     return Task::none();
                 }
@@ -642,9 +698,9 @@ impl Trial {
                     return Task::none();
                 }
                 self.status = match outcome {
-                    Outcome::Dropped => "파일이 추가됐는지 확인하세요.",
-                    Outcome::Cancelled => "드래그를 취소했습니다.",
-                    Outcome::Failed => "드래그에 실패했습니다. 다시 시도하세요.",
+                    Outcome::Dropped => self.lang.dropped(),
+                    Outcome::Cancelled => self.lang.drop_cancelled(),
+                    Outcome::Failed => self.lang.drop_failed(),
                 };
                 self.last_input = now;
                 if self.card.complete(id) {
@@ -653,6 +709,7 @@ impl Trial {
             }
             Message::Close(id) if id == current => return self.close(),
             Message::Closed(id) if id == current => {
+                self.recording = None;
                 self.card.phase = Phase::Dormant;
                 self.pointer = false;
                 self.editor = None;
@@ -681,7 +738,7 @@ impl Trial {
     fn tick(&mut self, now: Instant) -> Task<Message> {
         if self.book.expire(now).is_some() {
             self.card.gesture = None;
-            self.status = "보관 시간이 지난 항목을 목록에서 지웠습니다.";
+            self.status = self.lang.expired_removed();
             if self.card.phase == Phase::Ready {
                 let same_job = self
                     .job
@@ -724,7 +781,7 @@ impl Trial {
             return Task::none();
         }
         if !self.fixtures && !self.reachable() {
-            self.status = "창을 닫으려면 먼저 최근 캡처 단축키를 설정하세요.";
+            self.status = self.lang.unreachable();
             if self.card.active.is_none() {
                 return self.show(Page::Settings);
             }

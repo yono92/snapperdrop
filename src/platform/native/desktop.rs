@@ -1,7 +1,7 @@
 //! Windows 시험판 전용 메시지 루프. 트레이 아이콘과 전역 키를 등록한 스레드에서 해제한다.
 use super::{Action, Signal};
 use crate::{
-    domain::Code,
+    domain::{launch::Launch, Code},
     preferences::{Key, Preferences, Shortcut},
 };
 use iced::futures::channel::mpsc::{unbounded, UnboundedReceiver, UnboundedSender};
@@ -22,9 +22,55 @@ const CAPTURE: u32 = WM_APP + 11;
 const RECENT: u32 = WM_APP + 12;
 const REBIND: u32 = WM_APP + 13;
 const STOP: u32 = WM_APP + 14;
+const PRINT: u32 = WM_APP + 15;
 const RETRY_TRAY: usize = 1;
 
-type Request = Arc<Mutex<Option<(usize, Shortcut)>>>;
+#[derive(Default)]
+struct Requests {
+    binding: Option<(usize, Shortcut)>,
+    print: Option<(u64, bool)>,
+}
+type Request = Arc<Mutex<Requests>>;
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct PrintResult {
+    pub ticket: u64,
+    pub enable: bool,
+    pub active: Option<i32>,
+    pub release_failed: bool,
+}
+
+#[derive(Default)]
+struct PrintKey {
+    active: Option<i32>,
+    generation: i32,
+}
+
+impl PrintKey {
+    fn change(&mut self, window: HWND, ticket: u64, enable: bool) -> PrintResult {
+        // SAFETY: This thread owns the window and all registrations. IDs 1..4
+        // stay reserved for the configurable shortcuts. Ignore stale WM_HOTKEYs.
+        unsafe {
+            let release_failed = self.active.is_some_and(|id| UnregisterHotKey(window, id) == 0);
+            if !release_failed {
+                self.active = None;
+                if enable {
+                    self.generation = self.generation % (0xbfff - 4) + 1;
+                    let id = self.generation + 4;
+                    if RegisterHotKey(window, id, MOD_NOREPEAT, VK_SNAPSHOT as u32) != 0 {
+                        self.active = Some(id);
+                    }
+                }
+            }
+            PrintResult { ticket, enable, active: self.active, release_failed }
+        }
+    }
+
+    fn matches(&self, id: usize, payload: isize) -> bool {
+        self.active.is_some_and(|key| key as usize == id)
+            && (payload as u32 & !MOD_NOREPEAT) == (VK_SNAPSHOT as u32) << 16
+    }
+}
 
 pub struct Desktop {
     request: Request,
@@ -32,18 +78,33 @@ pub struct Desktop {
     worker: Option<thread::JoinHandle<()>>,
     pub tray: bool,
     pub keys: [bool; 2],
+    pub print: Option<i32>,
 }
 
 impl Desktop {
-    pub fn rebind(&self, index: usize, key: Shortcut) -> bool {
+    pub fn set_print(&self, ticket: u64, enable: bool) -> bool {
         let Ok(mut slot) = self.request.lock() else { return false };
-        if index >= 2 || slot.is_some() || !key.valid(true) {
+        if slot.print.is_some() {
             return false;
         }
-        *slot = Some((index, key));
+        slot.print = Some((ticket, enable));
+        // SAFETY: Only a wake-up message. The request never comes from window data.
+        if unsafe { PostMessageW(self.address as HWND, PRINT, 0, 0) } == 0 {
+            slot.print = None;
+            return false;
+        }
+        true
+    }
+
+    pub fn rebind(&self, index: usize, key: Shortcut) -> bool {
+        let Ok(mut slot) = self.request.lock() else { return false };
+        if index >= 2 || slot.binding.is_some() || !key.valid(true) {
+            return false;
+        }
+        slot.binding = Some((index, key));
         // SAFETY: The message only wakes the owner. No key data comes from window messages.
         if unsafe { PostMessageW(self.address as HWND, REBIND, 0, 0) } == 0 {
-            *slot = None;
+            slot.binding = None;
             return false;
         }
         true
@@ -72,11 +133,11 @@ impl Drop for Owner {
     }
 }
 
-type Ready = (isize, bool, [bool; 2]);
+type Ready = (isize, bool, [bool; 2], Option<i32>);
 type Reply = mpsc::SyncSender<Result<Option<Ready>, Code>>;
 
 pub fn connect(
-    first: Action,
+    first: Launch,
     prefs: Preferences,
 ) -> Result<Option<(Desktop, UnboundedReceiver<Signal>)>, Code> {
     let (events, stream) = unbounded();
@@ -92,11 +153,11 @@ pub fn connect(
             }
         })
         .map_err(|_| Code::WindowFailed)?;
-    let Some((address, tray, keys)) = reply.recv().map_err(|_| Code::WindowFailed)?? else {
+    let Some((address, tray, keys, print)) = reply.recv().map_err(|_| Code::WindowFailed)?? else {
         let _ = worker.join();
         return Ok(None);
     };
-    Ok(Some((Desktop { address, request, worker: Some(worker), tray, keys }, stream)))
+    Ok(Some((Desktop { address, request, worker: Some(worker), tray, keys, print }, stream)))
 }
 
 fn listen_tray(events: &UnboundedSender<Signal>) {
@@ -171,7 +232,7 @@ fn replace(window: HWND, id: &mut i32, active: bool, shortcut: Shortcut) -> bool
 }
 
 fn serve(
-    first: Action,
+    first: Launch,
     events: &UnboundedSender<Signal>,
     reply: &Reply,
     prefs: Preferences,
@@ -187,6 +248,10 @@ fn serve(
         }
         let _owner = Owner(handle);
         if already {
+            let Some(first) = first.forward() else {
+                let _ = reply.send(Ok(None));
+                return Ok(());
+            };
             for _ in 0..100 {
                 let window = FindWindowExW(HWND_MESSAGE, null_mut(), w!("STATIC"), NAME);
                 let message = if first == Action::Capture { CAPTURE } else { RECENT };
@@ -222,8 +287,12 @@ fn serve(
         }
         let mut ids = [1, 2];
         let mut keys = [bind(window, 1, prefs.capture), bind(window, 2, prefs.recent)];
+        let mut print = PrintKey::default();
+        if prefs.print_screen_enabled {
+            print.change(window, 0, true);
+        }
         let mut normal = false;
-        if reply.send(Ok(Some((window as isize, icon.is_some(), keys)))).is_ok() {
+        if reply.send(Ok(Some((window as isize, icon.is_some(), keys, print.active)))).is_ok() {
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
                 if msg.hwnd == window {
@@ -242,8 +311,17 @@ fn serve(
                             Signal::Hotkey(Action::Capture)
                         }
                         (WM_HOTKEY, id) if keys[1] && id == ids[1] as usize => Signal::Hotkey(Action::Recent),
+                        (WM_HOTKEY, id) if print.matches(id, msg.lParam) => Signal::PrintScreen(id as i32),
+                        (PRINT, _) => {
+                            let Some((ticket, enable)) = request.lock().ok().and_then(|mut r| r.print.take())
+                            else {
+                                continue;
+                            };
+                            Signal::PrintResult(print.change(window, ticket, enable))
+                        }
                         (REBIND, _) => {
-                            let Some((i, key)) = request.lock().ok().and_then(|mut r| r.take()) else {
+                            let Some((i, key)) = request.lock().ok().and_then(|mut r| r.binding.take())
+                            else {
                                 continue;
                             };
                             let ok = replace(window, &mut ids[i], keys[i], key);
@@ -265,6 +343,7 @@ fn serve(
                 }
             }
         }
+        print.change(window, 0, false);
         for id in ids {
             UnregisterHotKey(window, id);
         }
@@ -281,6 +360,37 @@ fn serve(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_current_unmodified_snapshot_is_delivered() {
+        let key = PrintKey { active: Some(8), generation: 4 };
+        let msg = (VK_SNAPSHOT as isize) << 16;
+        assert!(key.matches(8, msg));
+        for modifier in [MOD_WIN, MOD_ALT, MOD_SHIFT, MOD_CONTROL] {
+            assert!(!key.matches(8, msg | modifier as isize));
+        }
+        assert!(!key.matches(7, msg));
+        assert!(!key.matches(8, (VK_F1 as isize) << 16));
+        assert!(!PrintKey::default().matches(8, msg));
+    }
+
+    #[test]
+    #[ignore = "Temporarily attempts Print Screen registration on a test thread"]
+    fn print_screen_conflict_and_release_preserve_the_first_owner() {
+        let mut first = PrintKey::default();
+        let mut other = PrintKey::default();
+        other.generation = 100;
+        let win = null_mut();
+        let result = first.change(win, 1, true);
+        if result.active.is_none() {
+            println!("Print Screen unavailable on this desktop");
+            return;
+        }
+        assert!(other.change(win, 2, true).active.is_none());
+        assert!(first.change(win, 3, false).active.is_none());
+        assert!(other.change(win, 4, true).active.is_some());
+        assert!(other.change(win, 5, false).active.is_none());
+        println!("Print Screen registration, conflict, retry and release observed");
+    }
 
     #[test]
     #[ignore = "Temporarily registers Ctrl+Alt+Shift+F5/F6 on the test thread"]

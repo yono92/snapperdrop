@@ -62,6 +62,10 @@ impl Trial {
             return Task::none();
         };
         self.work = Some((id, Kind::Capture));
+        #[cfg(windows)]
+        {
+            self.windows.recover_at = None;
+        }
         self.deferred = None;
         if self.card.phase == Phase::Dormant {
             return self.select(id);
@@ -74,6 +78,11 @@ impl Trial {
     }
 
     pub(super) fn select(&self, id: u64) -> Task<Message> {
+        #[cfg(all(test, windows))]
+        if self.desktop.is_none() {
+            // State-machine tests inject Selected. Never open a picker on the user's desktop.
+            return Task::none();
+        }
         if !self.book.selecting(id) || self.card.phase != Phase::Dormant {
             return Task::none();
         }

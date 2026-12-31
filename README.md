@@ -12,11 +12,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.4/SnapperDrop-Windows-x64.zip"><img src="assets/download-en.svg" width="332" alt="Download Preview 4 for Windows 11 x64 (ZIP)"></a>
+  <a href="https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.5/SnapperDrop-Windows-x64.zip"><img src="assets/download-en.svg" width="332" alt="Download Preview 5 for Windows 11 x64 (ZIP)"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.4">Preview 4 · SHA-256</a> &nbsp;·&nbsp;
+  <a href="https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.5">Preview 5 · SHA-256</a> &nbsp;·&nbsp;
   <a href="https://github.com/yono92/snapperdrop/releases">All releases</a> &nbsp;·&nbsp;
   <a href="docs/GUIDE.md">User guide</a> &nbsp;·&nbsp;
   <a href="https://github.com/yono92/snapperdrop/issues/new/choose">Report a bug</a>
@@ -58,6 +58,16 @@ Click a shortcut and press the new combination. Press Esc to cancel or **Reset**
 <summary>Show language and shortcut settings</summary>
 <p align="center"><img src="assets/settings-en.png" width="360" alt="Settings in English"></p>
 </details>
+
+### Windows integration
+
+Open **Settings → Windows integration** from the card or tray. Both features are opt-in.
+
+- **Use Print Screen to capture** adds an extra key while SnapperDrop runs. Test it in another app. If Snipping Tool opens, use **Open Windows keyboard settings**, turn off its Print Screen option and choose **Retry** in SnapperDrop.
+- **Start at sign-in** starts in the tray by default. Select **Tray** to switch to the card. Use **Open Startup apps** to check whether Windows permits startup.
+- Turn off startup before moving or deleting the folder. If an old shortcut remains, press Win + R and enter `shell:startup` to inspect the target and arguments. [Recovery](docs/GUIDE.md#recovery-and-removal)
+
+![Windows integration settings](assets/windows-en.png)
 
 ## What stays on your PC
 

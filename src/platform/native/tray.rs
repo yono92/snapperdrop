@@ -13,7 +13,7 @@ use windows_sys::Win32::{
 
 fn card_bounds(work: RECT, size: Size, dpi: u32) -> RECT {
     let px = |value: f32| (value * dpi as f32 / 96.).round() as i32;
-    let (w, h) = (px(size.width), px(size.height));
+    let (w, h) = (px(size.width).min(work.right - work.left), px(size.height).min(work.bottom - work.top));
     let left = (work.right - w - px(12.)).max(work.left);
     let top = (work.bottom - h - px(12.)).max(work.top);
     RECT { left, top, right: left + w, bottom: top + h }

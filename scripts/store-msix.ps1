@@ -11,6 +11,13 @@ $template = Join-Path $PSScriptRoot '..\packaging\windows'
 $out = Split-Path -Parent $Stage
 $label = 'LocalTest'
 if (!$TestIdentity) {
+    # Keep sign-in activation in the local test package until real MSIX logon tests pass.
+    $tasks = $manifest.SelectSingleNode("//*[local-name()='Extension' and @Category='windows.startupTask']")
+    if ($tasks) {
+        $extensions = $tasks.ParentNode
+        [void]$extensions.RemoveChild($tasks)
+        if (!$extensions.HasChildNodes) { [void]$extensions.ParentNode.RemoveChild($extensions) }
+    }
     if (!$IdentityFile) { throw 'Partner Center identity is required.' }
     $id = Get-Content -LiteralPath $IdentityFile -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($id.Name -notmatch '^[a-zA-Z0-9.-]{3,50}$' -or $id.Name -eq $manifest.Package.Identity.Name -or
@@ -41,6 +48,12 @@ $check = Join-Path $out 'msix-extracted'
 & $makeAppx unpack /p $path /d $check /o
 if ($LASTEXITCODE -ne 0) { throw 'MSIX unpack failed.' }
 [xml]$packed = Get-Content -LiteralPath "$check\AppxManifest.xml" -Raw -Encoding UTF8
+$startup = $packed.SelectNodes("//*[local-name()='StartupTask']")
+if ($TestIdentity) {
+    if ($startup.Count -ne 1 -or $startup[0].TaskId -cne 'SnapperDrop.Startup' -or $startup[0].Enabled -cne 'false') {
+        throw 'Test package must have one disabled startup task.'
+    }
+} elseif ($startup.Count -ne 0) { throw 'Unexpected production startup task.' }
 foreach ($attribute in 'Name','Publisher','Version','ProcessorArchitecture') {
     if ($packed.Package.Identity.GetAttribute($attribute) -cne $manifest.Package.Identity.GetAttribute($attribute)) {
         throw "MSIX identity mismatch: $attribute"

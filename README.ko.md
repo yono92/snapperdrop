@@ -12,11 +12,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.4/SnapperDrop-Windows-x64.zip"><img src="assets/download-ko.svg" width="332" alt="Windows 11 x64용 미리보기 4 다운로드 (ZIP)"></a>
+  <a href="https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.5/SnapperDrop-Windows-x64.zip"><img src="assets/download-ko.svg" width="332" alt="Windows 11 x64용 미리보기 5 다운로드 (ZIP)"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.4">미리보기 4 · SHA-256</a> &nbsp;·&nbsp;
+  <a href="https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.5">미리보기 5 · SHA-256</a> &nbsp;·&nbsp;
   <a href="https://github.com/yono92/snapperdrop/releases">모든 버전</a> &nbsp;·&nbsp;
   <a href="docs/PRIVACY.md">개인정보</a> &nbsp;·&nbsp;
   <a href="https://github.com/yono92/snapperdrop/issues/new/choose">문제 신고</a>
@@ -64,6 +64,16 @@
 <summary>언어와 단축키 설정 화면 보기</summary>
 <p align="center"><img src="assets/settings-ko.png" width="360" alt="한국어 설정 화면"></p>
 </details>
+
+### Windows 통합
+
+카드의 톱니바퀴 또는 트레이에서 **설정 → Windows 통합**을 여세요. 두 기능 모두 직접 켤 때만 등록합니다.
+
+- **Print Screen으로 새 캡처**를 켜면 기존 키도 계속 쓸 수 있습니다. 다른 앱에서 Print Screen을 눌러 보세요. Windows 캡처 도구가 열리면 **Windows 키보드 설정 열기**에서 해당 옵션을 직접 끈 뒤 돌아와 **다시 시도**를 선택하세요.
+- **Windows 로그인 시 실행**을 켜면 기본적으로 트레이에서 시작합니다. 카드로 시작하려면 **트레이** 버튼을 누르세요. **시작 앱 설정 열기**에서 Windows가 실행을 허용하는지 확인하세요.
+- 폴더를 옮기거나 지우기 전에는 자동 실행을 꺼 주세요. 기존 경로가 남았다면 Win + R에서 `shell:startup`을 열고 대상과 인자를 확인하세요. [복구 안내](docs/RECOVERY.md)
+
+![Windows 통합 설정](assets/windows-ko.png)
 
 ## 보관과 공유
 

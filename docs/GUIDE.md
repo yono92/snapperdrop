@@ -40,6 +40,8 @@ Originals and edited PNGs are regular, unencrypted files under `%TEMP%\SnapperDr
 
 ## Recovery and removal
 
+In Settings → Windows integration, turn off Print Screen and Start at sign-in separately. Restore the Windows keyboard option yourself if you changed it. The portable edition creates a per-user shortcut containing the executable path and `--startup`. Turn off startup before moving or deleting the folder. To inspect a leftover link, use Win + R → `shell:startup`. Remove only a SnapperDrop.lnk that points to your old copy and has that argument. Deleting preferences does not remove the link. The app does not log keyboard input.
+
 If the card is hidden, use the tray or launch SnapperDrop again. If another version opens, save your images and quit the old version from the tray first. To reset all preferences, quit and rename the settings file. The next launch uses defaults.
 
 Finish pending transfers before quitting. Allow the grace period to pass and launch once more for cleanup. Quit, then remove the extracted folder. Remove the settings file separately if desired. Saved images and copies held by other apps remain.

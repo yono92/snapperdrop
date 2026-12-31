@@ -80,6 +80,10 @@ impl Shortcut {
 pub struct Preferences {
     pub locale: Locale,
     pub auto_update_check: bool,
+    #[cfg(windows)]
+    pub print_screen_enabled: bool,
+    #[cfg(windows)]
+    pub start_in_tray: bool,
     pub capture: Shortcut,
     pub recent: Shortcut,
     pub copy: Shortcut,
@@ -109,6 +113,10 @@ impl Default for Preferences {
         Self {
             locale: Locale::System,
             auto_update_check: true,
+            #[cfg(windows)]
+            print_screen_enabled: false,
+            #[cfg(windows)]
+            start_in_tray: true,
             capture,
             recent: Shortcut { key: Key::Function(10), ..capture },
             copy: Shortcut { key: Key::Character('C'), shift: false, ..capture },
@@ -183,6 +191,26 @@ impl Preferences {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(windows)]
+    #[test]
+    fn preview4_preferences_migrate_without_enabling_new_keys() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("settings.json");
+        let mut prefs =
+            Preferences { locale: Locale::English, auto_update_check: false, ..Default::default() };
+        prefs.capture.key = Key::Function(7);
+        let mut old = serde_json::to_value(prefs).unwrap();
+        old.as_object_mut().unwrap().remove("print_screen_enabled");
+        old.as_object_mut().unwrap().remove("start_in_tray");
+        fs::write(&path, old.to_string()).unwrap();
+        let migrated = Preferences::load(Some(&path));
+        assert_eq!(migrated, prefs);
+        assert!(!migrated.print_screen_enabled && migrated.start_in_tray);
+        prefs.start_in_tray = false;
+        prefs.print_screen_enabled = true;
+        prefs.save(Some(&path)).unwrap();
+        assert_eq!(Preferences::load(Some(&path)), prefs);
+    }
     #[test]
     fn preferences_roundtrip_and_recover_from_bad_settings() {
         let root = tempfile::tempdir().unwrap();

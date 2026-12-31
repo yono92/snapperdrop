@@ -11,9 +11,6 @@ use std::{
     path::Path,
     time::{SystemTime, UNIX_EPOCH},
 };
-use windows_sys::Win32::{
-    Foundation::APPMODEL_ERROR_NO_PACKAGE, Storage::Packaging::Appx::GetCurrentPackageFullName,
-};
 
 type Result<T> = io::Result<T>;
 const MAX_ZIP: usize = 64 * 1024 * 1024;
@@ -25,9 +22,8 @@ fn invalid() -> io::Error {
 }
 
 pub(crate) fn portable() -> bool {
-    // SAFETY: Standard size probe, no output buffer. Store/MSIX owns its updates.
-    cfg!(target_arch = "x86_64")
-        && unsafe { GetCurrentPackageFullName(&mut 0, std::ptr::null_mut()) == APPMODEL_ERROR_NO_PACKAGE }
+    use crate::platform::native::integration::{package, Package};
+    cfg!(target_arch = "x86_64") && package() == Package::Portable
 }
 
 fn read(path: &Path, limit: usize) -> Result<Vec<u8>> {

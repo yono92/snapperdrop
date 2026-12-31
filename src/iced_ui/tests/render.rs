@@ -18,6 +18,10 @@ fn target(app: &Trial) -> (window::Id, Size) {
 }
 
 fn frame(app: &Trial, renderer: &mut Renderer, theme: &Theme) -> image::RgbaImage {
+    frame_at(app, renderer, theme, 2.)
+}
+
+fn frame_at(app: &Trial, renderer: &mut Renderer, theme: &Theme, scale: f32) -> image::RgbaImage {
     let (id, size) = target(app);
     let area = Rectangle::with_size(size);
     let mut view = card::view(app, id);
@@ -37,7 +41,7 @@ fn frame(app: &Trial, renderer: &mut Renderer, theme: &Theme) -> image::RgbaImag
     );
     let surface = card::surface(theme);
     let style = Style { text_color: surface.text_color };
-    let pixels = Size::new(size.width as u32 * 2, size.height as u32 * 2);
+    let pixels = Size::new((size.width * scale) as u32, (size.height * scale) as u32);
     renderer.reset(area);
     view.as_widget().draw(
         &tree,
@@ -48,7 +52,7 @@ fn frame(app: &Trial, renderer: &mut Renderer, theme: &Theme) -> image::RgbaImag
         mouse::Cursor::Unavailable,
         &area,
     );
-    let bytes = Headless::screenshot(renderer, pixels, 2., surface.background_color);
+    let bytes = Headless::screenshot(renderer, pixels, scale, surface.background_color);
     assert_ne!(surface.background_color, surface.text_color);
     image::RgbaImage::from_raw(pixels.width, pixels.height, bytes).unwrap()
 }
@@ -256,7 +260,7 @@ fn preview_card_states() {
             }
             if page == Page::Settings {
                 let y = card::layout(&app).size.height - 34.;
-                assert!(matches!(click(&app, &renderer, 180., y), Message::Control(_, _, Control::Quit)));
+                assert!(matches!(click(&app, &renderer, 262., y), Message::Control(_, _, Control::Quit)));
                 #[cfg(windows)]
                 if app.updater.portable {
                     use super::super::updates::Intent;
@@ -291,6 +295,35 @@ fn preview_card_states() {
                     assert!(
                         matches!(click(&app, &renderer, 200., y), Message::Control(_, _, Control::Record(which)) if which == binding)
                     );
+                }
+                #[cfg(windows)]
+                {
+                    use super::super::integration::{Intent, PrintStatus};
+                    use crate::platform::native::integration::Login;
+                    let enter = click(&app, &renderer, 89., y);
+                    assert!(matches!(enter, Message::Control(_, _, Control::Windows(Intent::Open))));
+                    let _ = app.update(enter);
+                    assert_eq!(app.page, Page::Integration);
+                    app.windows.login = Login::Off;
+                    render(&app, &mut renderer, &Theme::Light, "windows");
+                    assert!(matches!(
+                        click(&app, &renderer, 287., 102.),
+                        Message::Control(_, _, Control::Windows(Intent::Print(true)))
+                    ));
+                    app.windows.status = PrintStatus::Conflict;
+                    app.windows.login = Login::Registered;
+                    render(&app, &mut renderer, &Theme::Dark, "windows-retry");
+                    for theme in [Theme::Dark, Theme::Light] {
+                        for scale in [1., 1.5] {
+                            let pixels = frame_at(&app, &mut renderer, &theme, scale);
+                            assert_eq!(pixels.dimensions(), ((360. * scale) as u32, (516. * scale) as u32));
+                            assert!(pixels.pixels().any(|p| p.0[1] > 190 && p.0[2] > 140 && p.0[0] < 150));
+                        }
+                    }
+                    let back = click(&app, &renderer, 284., 25.);
+                    assert!(matches!(back, Message::Control(_, _, Control::Windows(Intent::Back))));
+                    let _ = app.update(back);
+                    assert_eq!(app.page, Page::Settings);
                 }
             }
         }

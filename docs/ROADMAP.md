@@ -1,5 +1,9 @@
 # Platform status and release checks
 
+## Preview 5
+
+Print Screen and sign-in startup are opt-in on the portable Windows build. Keep the Store startup task in test packages until activation and real login tests pass. [Windows integration results](../specs/012-windows-integration/results.md)
+
 ## Preview 4
 
 Portable Windows x64 builds check a signed update feed daily. Users can disable checks, check manually and choose when to download and restart. [Updates and recovery](UPDATES.md)

@@ -1,5 +1,7 @@
 use super::*;
 
+#[cfg(windows)]
+mod integration;
 #[cfg(feature = "card-preview")]
 mod render;
 
@@ -320,7 +322,7 @@ fn desktop() -> (tempfile::TempDir, Trial) {
         Startup {
             prefs: Preferences::default(),
             settings_file: Some(root.path().join("settings.json")),
-            first: Action::Recent,
+            first: Launch::User(Action::Recent),
             fixtures: false,
             events: None,
             #[cfg(windows)]

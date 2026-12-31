@@ -6,6 +6,8 @@ mod windows;
 #[cfg(windows)]
 pub(crate) mod desktop;
 #[cfg(windows)]
+pub(crate) mod integration;
+#[cfg(windows)]
 pub(crate) mod selection;
 
 use crate::domain::launch::Action;
@@ -14,8 +16,15 @@ use crate::domain::launch::Action;
 pub enum Signal {
     Invoke(Action),
     Hotkey(Action),
+    #[cfg(windows)]
+    PrintScreen(i32),
+    #[cfg(windows)]
+    PrintResult(desktop::PrintResult),
     TrayReady,
-    Tray { x: i32, y: i32 },
+    Tray {
+        x: i32,
+        y: i32,
+    },
     Rebound(bool),
     Disconnected,
 }

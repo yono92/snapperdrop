@@ -6,6 +6,12 @@ SnapperDrop은 Windows 11 x64용 화면 캡처 앱이다. `main`에서는 Rust�
 
 웹 UI, 서명 설치 프로그램, 자동 업데이트와 타 운영체제의 기존 연동 코드는 [이전 구현](https://github.com/yono92/snapperdrop/tree/legacy/tauri)에 보관한다. [현재 사용법](../README.md) · [전환 범위](../specs/011-iced-only/spec.md) · [기술 설계](ARCHITECTURE.md)
 
+## Windows 미리보기 5
+
+[012 · Windows 통합](../specs/012-windows-integration/spec.md) · [English](../specs/012-windows-integration/spec.en.md)
+
+기존 캡처 단축키를 유지하면서 Print Screen과 로그인 시 트레이 시작을 선택할 수 있다. Windows 기본 앱 지정과 Win + Shift + S 연동은 별도 검증 대상으로 둔다. [검증 범위](../specs/012-windows-integration/results.md)
+
 <details>
 <summary>이전 버전의 설계와 검증 기록</summary>
 

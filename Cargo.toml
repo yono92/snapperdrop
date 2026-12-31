@@ -1,6 +1,6 @@
 [package]
 name = "snapperdrop"
-version = "0.1.0-preview.4"
+version = "0.1.0-preview.5"
 edition = "2021"
 rust-version = "1.94"
 publish = false
@@ -28,6 +28,7 @@ windows-sys = { version = "=0.61.2", features = [
     "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging",
 ] }
 windows = { version = "0.62", features = [
+    "ApplicationModel_Activation", "Win32_System_Com", "Win32_UI_Shell", "Win32_Storage_FileSystem",
     "Graphics_Capture", "Graphics_DirectX_Direct3D11",
     "Win32_Graphics_Direct3D11", "Win32_Graphics_Direct3D", "Win32_Graphics_Dwm",
     "Win32_Graphics_Dxgi_Common", "Win32_System_WinRT_Direct3D11",

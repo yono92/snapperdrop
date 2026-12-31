@@ -26,6 +26,10 @@ pub(super) struct Popup {
 }
 
 impl Popup {
+    #[cfg(windows)]
+    pub(super) fn closing(&self) -> bool {
+        matches!(self.state, State::Closing(_))
+    }
     pub fn selected(&self) -> Option<Item> {
         match self.state {
             State::Open(selected) => selected,

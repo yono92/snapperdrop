@@ -1,3 +1,5 @@
+#[cfg(windows)]
+mod integration;
 mod style;
 use super::{tray, Binding, Control, Locale, Message, Page, Preferences, Size, Target, Trial, LIMIT};
 use iced::{
@@ -103,6 +105,8 @@ pub(super) fn layout(state: &Trial) -> window::Settings {
     if !state.fixtures {
         let height = match state.page {
             #[cfg(windows)]
+            Page::Integration => 516.,
+            #[cfg(windows)]
             Page::Settings if state.updater.portable => 460.,
             Page::Settings => 384.,
             Page::History => 158. + 43. * state.jobs.len().max(1) as f32,
@@ -163,12 +167,16 @@ fn close(state: &Trial) -> Element<'_, Message> {
 }
 
 fn open_settings(state: &Trial) -> Element<'_, Message> {
+    #[cfg(windows)]
+    let highlight = state.windows.focus == Some(super::integration::Intent::Open);
+    #[cfg(not(windows))]
+    let highlight = false;
     hint(
         control(
             state,
             container(symbol(SETTINGS, 16.)).center(30),
             Control::Page(Page::Settings),
-            Kind::Plain,
+            if highlight { Kind::Accent } else { Kind::Plain },
         )
         .padding(0),
         state.lang.settings(),
@@ -201,6 +209,18 @@ fn header(state: &Trial) -> Element<'_, Message> {
                 .push(hint(icon(MORE, Control::Menu(!state.menu_open)), state.lang.more()));
         } else {
             let back = if state.page == Page::Editor { state.lang.cancel_edit() } else { state.lang.back() };
+            #[cfg(windows)]
+            if state.page == Page::Integration {
+                return container(
+                    head.push(
+                        integration::choice(state, back, super::integration::Intent::Back, false).width(64),
+                    )
+                    .push(close(state)),
+                )
+                .center_y(BAR)
+                .width(Fill)
+                .into();
+            }
             head = head.push(control(
                 state,
                 row![symbol(BACK, 13.), text(back).size(12)].spacing(5).align_y(Alignment::Center),
@@ -476,6 +496,8 @@ fn content(state: &Trial) -> Column<'_, Message> {
             );
             return body;
         }
+        #[cfg(windows)]
+        Page::Integration => return body.push(integration::panel(state)),
         Page::Settings => {
             let l = state.lang;
             let lang = |name: &str, locale| {
@@ -601,20 +623,34 @@ fn content(state: &Trial) -> Column<'_, Message> {
                     .push(row![automatic, Space::new().width(Fill), check].align_y(Alignment::Center))
                     .push(container(details).center_y(36));
             }
-            body = body
-                .push(
-                    text(if !state.reachable() {
-                        l.unreachable()
-                    } else if !state.tray {
-                        l.tray_failed()
-                    } else {
-                        l.resident()
-                    })
-                    .size(12)
-                    .style(subtle),
-                )
-                .push(action(state, l.quit_app(), Control::Quit, false).width(Fill));
-            return body;
+            body = body.push(
+                text(if !state.reachable() {
+                    l.unreachable()
+                } else if !state.tray {
+                    l.tray_failed()
+                } else {
+                    l.resident()
+                })
+                .size(12)
+                .style(subtle),
+            );
+            let quit = action(state, l.quit_app(), Control::Quit, false).width(Fill);
+            #[cfg(windows)]
+            return body.push(
+                row![
+                    integration::choice(
+                        state,
+                        l.windows_integration(),
+                        super::integration::Intent::Open,
+                        true
+                    )
+                    .width(Fill),
+                    quit
+                ]
+                .spacing(6),
+            );
+            #[cfg(not(windows))]
+            return body.push(quit);
         }
         Page::History => {
             body = body.push(text(state.lang.recent_title()).size(13).style(subtle));
@@ -712,10 +748,17 @@ fn tray_menu(state: &Trial, menu: &tray::Popup) -> Element<'static, Message> {
     let badge = state.updater.badge(state.lang);
     #[cfg(not(windows))]
     let badge = None;
+    let capture_hint = shortcut(0);
+    #[cfg(windows)]
+    let capture_hint = if state.windows.active.is_some() {
+        Some(if state.keys[0] { format!("{} · PrtSc", state.prefs.capture.label()) } else { "PrtSc".into() })
+    } else {
+        capture_hint
+    };
     container(column![
         container(header).padding([0, 6]).center_y(40),
         divider(),
-        entry(Item::Capture, CAPTURE, state.lang.capture(), shortcut(0)),
+        entry(Item::Capture, CAPTURE, state.lang.capture(), capture_hint),
         entry(Item::Recent, HISTORY, state.lang.recent(), shortcut(1)),
         divider(),
         entry(Item::Settings, SETTINGS, state.lang.settings(), badge),
@@ -734,6 +777,15 @@ pub(super) fn view(state: &Trial, id: window::Id) -> Element<'_, Message> {
     }
     if id != state.card.key.id {
         return Space::new().into();
+    }
+    #[cfg(windows)]
+    if state.page == Page::Settings {
+        let settings = container(content(state)).padding([0, PAD as u16]).width(Fill);
+        return container(iced::widget::scrollable(settings).id("windows-settings").height(Fill))
+            .width(Fill)
+            .height(Fill)
+            .style(frame)
+            .into();
     }
     let body =
         if state.page == Page::Main && !state.fixtures { main_card(state) } else { content(state).into() };

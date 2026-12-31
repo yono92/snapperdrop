@@ -1,6 +1,6 @@
 # 사진과 임시 파일은 어떻게 처리하나요?
 
-[English](GUIDE.md#storage-and-privacy) · Windows 미리보기 4 기준입니다. 운영체제별 확인 상태는 [검증 기록](VERIFICATION.md)에 있습니다.
+[English](GUIDE.md#storage-and-privacy) · Windows 미리보기 5 기준입니다. 운영체제별 확인 상태는 [검증 기록](VERIFICATION.md)에 있습니다.
 
 ## 촬영과 전달
 
@@ -38,7 +38,7 @@
 
 ## 언어 및 단축키
 
-`%LOCALAPPDATA%\SnapperDrop\settings.json`에는 언어, 단축키와 업데이트 자동 확인 설정을 저장합니다. 최근 캡처를 비워도 설정은 남습니다. 앱 종료 후 이 파일을 지우면 다음 실행에서 기본값을 사용합니다.
+`%LOCALAPPDATA%\SnapperDrop\settings.json`에는 언어, 단축키, 업데이트 자동 확인, Print Screen 사용 여부와 로그인 시 트레이 시작 선택을 저장합니다. 자동 실행은 현재 사용자의 시작프로그램 폴더에 실행 파일 경로와 `--startup`을 담은 `SnapperDrop.lnk`를 사용합니다. 키 입력 이력을 기록하거나 Windows 키보드 설정을 바꾸지 않습니다. 폴더 이동이나 삭제 전에 자동 실행을 해제하세요. 설정 파일 삭제만으로 바로가기가 없어지지는 않습니다.
 
 ## 업데이트와 제거
 

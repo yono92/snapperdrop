@@ -1,4 +1,4 @@
-SnapperDrop | Windows 11 x64 | Preview 4
+SnapperDrop | Windows 11 x64 | Preview 5
 
 Extract all files and run SnapperDrop.exe. If an older
 version is running, save your images and quit from the tray before switching.
@@ -15,6 +15,10 @@ files can remain for 15 minutes or longer. A website may upload on drop.
 SnapperDrop checks GitHub daily by default. Turn off Check daily in Settings to opt out.
 Choose Download update when offered. Save your captures before selecting
 Install and restart. Recent items will be cleared. Keep the name SnapperDrop.exe.
+
+Choose Settings > Windows integration for optional Print Screen and startup.
+Turn off startup before moving or deleting the folder. Check an old shortcut
+in Win + R > shell:startup. Only remove a link to your old copy with --startup.
 
 https://github.com/yono92/snapperdrop#readme
 
@@ -35,5 +39,9 @@ Ctrl + Shift + F9를 누르고 영역(1), 창(2), 전체 화면(3)을 선택하�
 기본적으로 하루 한 번 GitHub에서 새 버전을 확인합니다. 설정에서 ‘매일 자동 확인’을 끌 수 있습니다.
 새 버전이 있으면 ‘업데이트 받기’를 누르세요. ‘설치 후 재시작’은 최근 목록을 비웁니다.
 필요한 캡처를 먼저 저장하고 실행 파일 이름은 SnapperDrop.exe로 유지하세요.
+
+설정 > Windows 통합에서 Print Screen과 자동 실행을 따로 켤 수 있습니다.
+폴더를 옮기거나 지우기 전에 자동 실행을 끄세요. 남은 바로가기는 Win + R에서
+shell:startup을 열고 이전 실행 파일 경로와 --startup을 확인한 뒤 정리하세요.
 
 https://github.com/yono92/snapperdrop/blob/main/README.ko.md

@@ -32,7 +32,7 @@ impl Trial {
     pub(super) fn record_key(&mut self, which: Binding, key: &keyboard::Key, mods: keyboard::Modifiers) {
         use keyboard::key::Named::*;
         match key {
-            keyboard::Key::Named(Control | Shift | Alt | Super | Meta) => return,
+            keyboard::Key::Named(Control | Shift | Alt | Super | Meta | PrintScreen) => return,
             keyboard::Key::Named(Escape) => {
                 self.recording = None;
                 self.notice = "";

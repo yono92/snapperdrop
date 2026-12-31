@@ -5,6 +5,8 @@ use crate::{
     i18n::Language,
     preferences::{Binding, Locale, Preferences, Shortcut},
 };
+#[cfg(windows)]
+mod integration;
 #[cfg(test)]
 mod tests;
 mod tray;
@@ -14,7 +16,10 @@ mod work;
 
 use crate::{
     app::core::{self, Library, Transfer},
-    domain::{launch::Action, Capture, Code, DragTarget as Target, Job, Outcome, LIMIT},
+    domain::{
+        launch::{Action, Launch},
+        Capture, Code, DragTarget as Target, Job, Outcome, LIMIT,
+    },
     platform::native::{self, Signal},
     storage::{cleanup, Store},
 };
@@ -114,6 +119,8 @@ enum Page {
     Main,
     History,
     Settings,
+    #[cfg(windows)]
+    Integration,
     Folded,
     Editor,
     Reveal,
@@ -138,6 +145,8 @@ enum Control {
     ResetKey(Binding),
     #[cfg(windows)]
     Update(updates::Intent),
+    #[cfg(windows)]
+    Windows(integration::Intent),
     Quit,
 }
 
@@ -145,7 +154,7 @@ struct Startup {
     prefs: Preferences,
     settings_file: Option<PathBuf>,
     fixtures: bool,
-    first: Action,
+    first: Launch,
     #[cfg(windows)]
     desktop: Option<native::desktop::Desktop>,
     events: Option<iced::futures::channel::mpsc::UnboundedReceiver<Signal>>,
@@ -183,6 +192,8 @@ struct Trial {
     #[cfg(windows)]
     updater: updates::Updater,
     #[cfg(windows)]
+    windows: integration::Integration,
+    #[cfg(windows)]
     desktop: Option<native::desktop::Desktop>,
 }
 
@@ -206,6 +217,8 @@ enum Message {
     Completed(u64, work::ResultData),
     #[cfg(windows)]
     Update(updates::Event),
+    #[cfg(windows)]
+    Windows(integration::Event),
     Tick,
 }
 
@@ -222,9 +235,13 @@ pub fn run() -> Result<(), Code> {
     #[cfg(not(debug_assertions))]
     let fixtures = false;
     let first = if fixtures {
-        Action::Recent
+        Launch::User(Action::Recent)
     } else {
-        crate::domain::launch::parse(std::env::args_os().skip(1)).ok_or(Code::InvalidSelection)?
+        #[cfg(windows)]
+        let launch = native::integration::launch_request();
+        #[cfg(not(windows))]
+        let launch = crate::domain::launch::parse(std::env::args_os().skip(1)).map(Launch::User);
+        launch.ok_or(Code::InvalidSelection)?
     };
     let settings_file = Preferences::path();
     let prefs = Preferences::load(settings_file.as_deref());
@@ -317,14 +334,24 @@ impl Trial {
             notice: "",
             #[cfg(windows)]
             updater: updates::Updater::new(),
+            #[cfg(windows)]
+            windows: integration::Integration::new(start.prefs, start.desktop.as_ref().and_then(|d| d.print)),
             fixtures: start.fixtures,
             #[cfg(windows)]
             desktop: start.desktop,
         };
         let events = start.events.map(|s| Task::run(s, Message::Signal)).unwrap_or_default();
         let task = match start.first {
-            Action::Capture => state.capture(false),
-            Action::Recent => state.show(Page::Main),
+            Launch::User(Action::Capture) => state.capture(false),
+            Launch::User(Action::Recent) => state.show(Page::Main),
+            #[cfg(windows)]
+            Launch::SignIn if state.prefs.start_in_tray => {
+                state.windows.recover_at =
+                    (!state.reachable()).then(|| Instant::now() + Duration::from_secs(10));
+                Task::none()
+            }
+            #[cfg(windows)]
+            Launch::SignIn => state.show(Page::Main),
         };
         #[cfg(windows)]
         let task =
@@ -339,6 +366,8 @@ impl Trial {
             Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
             | Event::Mouse(mouse::Event::WheelScrolled { .. }) => Some(Message::Reset(id)),
             Event::Window(window::Event::Unfocused) => Some(Message::Blur(id)),
+            #[cfg(windows)]
+            Event::Window(window::Event::Focused) => Some(Message::Windows(integration::Event::Focus(id))),
             Event::Keyboard(keyboard::Event::KeyPressed { key, modifiers, .. })
                 if status == event::Status::Ignored =>
             {
@@ -357,7 +386,11 @@ impl Trial {
         } else {
             input
         };
-        if self.jobs.is_empty() && self.held.is_empty() {
+        #[cfg(windows)]
+        let recovering = self.windows.recover_at.is_some();
+        #[cfg(not(windows))]
+        let recovering = false;
+        if !recovering && self.jobs.is_empty() && self.held.is_empty() {
             input
         } else {
             Subscription::batch([input, iced::time::every(Duration::from_secs(1)).map(|_| Message::Tick)])
@@ -399,6 +432,21 @@ impl Trial {
     }
 
     fn show(&mut self, page: Page) -> Task<Message> {
+        #[cfg(windows)]
+        {
+            self.windows.recover_at = None;
+            if self.page != page {
+                self.windows.focus = None;
+                if page == Page::Integration {
+                    let task = self.display(page);
+                    return Task::batch([task, self.query_login(None)]);
+                }
+            }
+        }
+        self.display(page)
+    }
+
+    fn display(&mut self, page: Page) -> Task<Message> {
         if self.card.phase == Phase::Closing {
             self.deferred = Some(Action::Recent);
             return Task::none();
@@ -491,6 +539,8 @@ impl Trial {
             Control::Quit if self.book.begin_quit().is_ok() => return iced::exit(),
             #[cfg(windows)]
             Control::Update(intent) => return self.update_intent(intent),
+            #[cfg(windows)]
+            Control::Windows(intent) => return self.windows_intent(intent),
             Control::Language(locale) if self.page == Page::Settings => {
                 self.recording = None;
                 self.prefs.locale = locale;
@@ -551,6 +601,10 @@ impl Trial {
 
     fn handle_signal(&mut self, signal: Signal) -> Task<Message> {
         match signal {
+            #[cfg(windows)]
+            Signal::PrintScreen(id) => return self.print_pressed(id),
+            #[cfg(windows)]
+            Signal::PrintResult(result) => self.finish_print(result),
             Signal::Hotkey(action) if self.recording.is_some() => {
                 if let Some(which) = self.recording {
                     let key = if action == Action::Capture { self.prefs.capture } else { self.prefs.recent };
@@ -566,10 +620,20 @@ impl Trial {
                 }
                 return self.invoke(action);
             }
-            Signal::TrayReady => self.tray = true,
+            Signal::TrayReady => {
+                self.tray = true;
+                #[cfg(windows)]
+                {
+                    self.windows.recover_at = None;
+                }
+            }
             Signal::Tray { x, y } => return self.toggle_tray(x, y),
             Signal::Rebound(ok) => self.finish_binding(ok),
             Signal::Disconnected => {
+                #[cfg(windows)]
+                {
+                    self.windows.disconnect();
+                }
                 self.tray = false;
                 self.pending_tray = None;
                 self.keys = [false; 2];
@@ -620,6 +684,8 @@ impl Trial {
             }
         }
         match message {
+            #[cfg(windows)]
+            Message::Windows(event) => return self.windows_event(event),
             #[cfg(windows)]
             Message::Update(event) => return self.update_event(event),
             Message::Ready(id) if id == current && self.card.phase == Phase::Opening => {
@@ -675,6 +741,10 @@ impl Trial {
                 self.last_input = now;
             }
             Message::Blur(id) if id == current => {
+                #[cfg(windows)]
+                {
+                    self.windows.focus = None;
+                }
                 if self.recording.take().is_some() {
                     self.notice = "";
                 }
@@ -699,6 +769,10 @@ impl Trial {
                 if let Some(which) = self.recording {
                     self.record_key(which, &key, modifiers);
                     return Task::none();
+                }
+                #[cfg(windows)]
+                if let Some(task) = self.integration_key(&key, modifiers) {
+                    return task;
                 }
                 if self.page == Page::Main
                     && !self.fixtures
@@ -786,6 +860,17 @@ impl Trial {
     }
 
     fn tick(&mut self, now: Instant) -> Task<Message> {
+        #[cfg(windows)]
+        if self.windows.recover_at.is_some_and(|deadline| now >= deadline) {
+            self.windows.recover_at = None;
+            if !self.reachable()
+                && self.card.phase == Phase::Dormant
+                && self.work.is_none()
+                && self.book.idle().is_ok()
+            {
+                return self.show(Page::Settings);
+            }
+        }
         if self.book.expire(now).is_some() {
             self.card.gesture = None;
             self.status = self.lang.expired_removed();

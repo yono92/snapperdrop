@@ -21,6 +21,8 @@ Use the Windows SDK tools on PATH and the [reviewed notices](#windows-preview-ch
 
 ### Microsoft Store MSIX
 
+The local test manifest includes the disabled SnapperDrop.Startup task. The Store script excludes it from production while sign-in activation, policy and uninstall checks remain open. See [012 results](../specs/012-windows-integration/results.md).
+
 Run `./scripts/package-windows.ps1 -Notices $notices -StoreTest` for an unsigned packaging check. The local test identity is a placeholder. Do not install or submit this test artifact.
 
 After registering and reserving **SnapperDrop**, copy the exact product identity from [Partner Center](https://partner.microsoft.com/dashboard) into an untracked file outside the repository. Supply `Name`, `Publisher`, `PublisherDisplayName` and `Version` as JSON strings. Use a monotonically increasing Store version such as `1.0.3.0` with a nonzero first component and a final zero. It is independent of the Cargo preview version.

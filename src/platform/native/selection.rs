@@ -1,6 +1,7 @@
 //! 모니터마다 입력을 받는 창 위에 선택 윤곽과 도구 모음을 그린다.
 //! 선택 대상이 확정되고 모든 창이 사라진 다음에만 픽셀을 읽는다.
 mod frame;
+mod motion;
 mod paint;
 mod picker;
 mod window;
@@ -49,21 +50,20 @@ unsafe extern "system" fn overlay(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) ->
             WM_PAINT => {
                 let mut paint = PAINTSTRUCT::default();
                 let dc = BeginPaint(hwnd, &mut paint);
-                let mut client = RECT::default();
-                GetClientRect(hwnd, &mut client);
                 let scene = SCENE.get();
                 match GetWindowLongPtrW(hwnd, GWLP_USERDATA) {
                     INPUT => {
-                        FillRect(dc, &client, GetStockObject(BLACK_BRUSH));
+                        FillRect(dc, &paint.rcPaint, GetStockObject(BLACK_BRUSH));
                     }
                     SHADE => {
                         let mut r = RECT::default();
                         GetWindowRect(hwnd, &mut r);
-                        paint::shade(dc, client, r, scene.highlight);
+                        paint::shade(dc, paint.rcPaint, r, scene.highlight);
                     }
                     tag => {
-                        let hover =
-                            scene.hover.filter(|(index, _)| *index as isize + TOOLBAR == tag).map(|(_, b)| b);
+                        let mut client = RECT::default();
+                        GetClientRect(hwnd, &mut client);
+                        let hover = scene.hover_on((tag - TOOLBAR) as usize);
                         paint::toolbar(dc, client, scene.mode, hover, scene.lang);
                     }
                 }
@@ -199,11 +199,12 @@ impl Overlays {
     }
 
     fn display(&self, picker: &Picker, p: Pt) -> Option<window::Window> {
-        let toolbar = picker.toolbar && picker.drag().is_none();
+        let drag = picker.drag().zip(picker.owner());
+        let toolbar = picker.toolbar && drag.is_none();
         let hover = if toolbar { self.hover(p) } else { None };
         let window = if picker.mode == Mode::Window && hover.is_none() { window::at(p) } else { None };
         let highlight = match picker.mode {
-            Mode::Area => picker.drag().zip(picker.owner()).map(|(start, index)| {
+            Mode::Area => drag.map(|(start, index)| {
                 let area = BoxPx::screen(self.layers[index].bounds);
                 BoxPx::between(
                     start,
@@ -218,14 +219,24 @@ impl Overlays {
         if next != prev {
             // SAFETY: 모든 층은 선택 루프가 끝날 때까지 존재한다.
             unsafe {
-                for l in &self.layers {
-                    if prev.highlight != highlight {
-                        InvalidateRect(l.shade, null(), 0);
+                for (index, l) in self.layers.iter().enumerate() {
+                    if prev.highlight != highlight && drag.is_none_or(|(_, owner)| owner == index) {
+                        paint::shade_changes(l.bounds, prev.highlight, highlight, |rect| {
+                            InvalidateRect(l.shade, &rect, 0);
+                        });
+                        // 연속 입력 때문에 WM_PAINT가 밀리지 않도록 두 변을 함께 갱신한다.
+                        if drag.is_some() {
+                            UpdateWindow(l.shade);
+                        }
                     }
                     if prev.toolbar != toolbar {
                         ShowWindow(l.bar, if toolbar { SW_SHOWNOACTIVATE } else { SW_HIDE });
                     }
-                    if toolbar && (prev.mode != next.mode || prev.hover != hover || !prev.toolbar) {
+                    if toolbar
+                        && (prev.mode != next.mode
+                            || prev.hover_on(index) != next.hover_on(index)
+                            || !prev.toolbar)
+                    {
                         InvalidateRect(l.bar, null(), 0);
                     }
                 }
@@ -243,8 +254,8 @@ fn choose(screens: &[Screen]) -> Result<Target, Code> {
         let mut pos = POINT::default();
         GetCursorPos(&mut pos);
         let mut shown = layers.display(&picker, pos.into());
-        let mut ev = MSG::default();
-        while GetMessageW(&mut ev, null_mut(), 0, 0) > 0 {
+        let mut drag = None;
+        while let Some(ev) = motion::next_message(drag.as_mut()) {
             let p = Pt::from(ev.pt);
             match ev.message {
                 CHANGED => return Err(Code::DisplayChanged),
@@ -254,7 +265,7 @@ fn choose(screens: &[Screen]) -> Result<Target, Code> {
                     if key == VK_ESCAPE {
                         return Err(Code::Cancelled);
                     }
-                    if ev.lParam & (1 << 30) != 0 {
+                    if picker.owner().is_some() || ev.lParam & (1 << 30) != 0 {
                         continue;
                     }
                     match key {
@@ -294,6 +305,9 @@ fn choose(screens: &[Screen]) -> Result<Target, Code> {
                         return Err(Code::Cancelled);
                     }
                     shown = layers.display(&picker, p);
+                    if picker.drag().is_some() {
+                        drag = motion::DragFrames::start(ev.hwnd);
+                    }
                 }
                 WM_LBUTTONUP => {
                     let Some(index) = picker.owner() else {

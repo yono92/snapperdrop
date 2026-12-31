@@ -168,6 +168,7 @@ struct Trial {
     work: Option<(u64, work::Kind)>,
     tray: bool,
     popup: Option<tray::Popup>,
+    pending_tray: Option<(i32, i32)>,
     keys: [bool; 2],
     prefs: Preferences,
     settings_file: Option<PathBuf>,
@@ -298,6 +299,7 @@ impl Trial {
             capture_after_close: None,
             tray,
             popup: None,
+            pending_tray: None,
             keys,
             prefs: start.prefs,
             settings_file: start.settings_file,
@@ -404,6 +406,15 @@ impl Trial {
         }
         let id = self.card.key.id;
         let size = settings.size;
+        #[cfg(windows)]
+        return window::run(id, move |window| native::position_card(window, size)).then(move |placed| {
+            if placed {
+                Task::none()
+            } else {
+                window::resize(id, size)
+            }
+        });
+        #[cfg(not(windows))]
         let reposition = window::monitor_size(id).then(move |resolution| {
             if let Some(screen) = resolution {
                 window::move_to(id, card::anchor(size, screen))
@@ -411,6 +422,7 @@ impl Trial {
                 Task::none()
             }
         });
+        #[cfg(not(windows))]
         window::resize(id, size).chain(reposition)
     }
 
@@ -530,10 +542,12 @@ impl Trial {
                 }
                 return self.invoke(action);
             }
+            Signal::TrayReady => self.tray = true,
             Signal::Tray { x, y } => return self.toggle_tray(x, y),
             Signal::Rebound(ok) => self.finish_binding(ok),
             Signal::Disconnected => {
                 self.tray = false;
+                self.pending_tray = None;
                 self.keys = [false; 2];
                 self.binding = None;
                 self.recording = None;
@@ -584,8 +598,12 @@ impl Trial {
         match message {
             Message::Ready(id) if id == current && self.card.phase == Phase::Opening => {
                 self.card.phase = Phase::Ready;
+                let tray = self.pending_tray.take();
                 if let Some(action) = self.deferred.take() {
                     return self.invoke(action);
+                }
+                if let Some((x, y)) = tray {
+                    return self.toggle_tray(x, y);
                 }
             }
             Message::Signal(signal) => return self.handle_signal(signal),
@@ -710,6 +728,7 @@ impl Trial {
             Message::Close(id) if id == current => return self.close(),
             Message::Closed(id) if id == current => {
                 self.recording = None;
+                self.pending_tray = None;
                 self.card.phase = Phase::Dormant;
                 self.pointer = false;
                 self.editor = None;

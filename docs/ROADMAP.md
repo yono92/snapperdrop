@@ -1,5 +1,9 @@
 # Platform status and release checks
 
+## Preview 3
+
+The Windows 11 x64 preview updates the selection overlay and adds a Settings button to both card sizes. All 87 desktop tests passed, including simulated tray clicks during capture processing and card creation. Direct clicks in the Windows notification area and live mixed-DPI display testing remain open. See the [verification record](VERIFICATION.md).
+
 ## Preview 2
 
 | Target | Evidence | Availability |

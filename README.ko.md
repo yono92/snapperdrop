@@ -12,11 +12,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.2/SnapperDrop-Windows-x64.zip"><img src="assets/download-ko.svg" width="332" alt="Windows 11 x64용 미리보기 2 다운로드 (ZIP)"></a>
+  <a href="https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.3/SnapperDrop-Windows-x64.zip"><img src="assets/download-ko.svg" width="332" alt="Windows 11 x64용 미리보기 3 다운로드 (ZIP)"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.2">미리보기 2 · SHA-256</a> &nbsp;·&nbsp;
+  <a href="https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.3">미리보기 3 · SHA-256</a> &nbsp;·&nbsp;
   <a href="https://github.com/yono92/snapperdrop/releases">모든 버전</a> &nbsp;·&nbsp;
   <a href="docs/PRIVACY.md">개인정보</a> &nbsp;·&nbsp;
   <a href="https://github.com/yono92/snapperdrop/issues/new/choose">문제 신고</a>
@@ -34,8 +34,6 @@
 2. <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F9</kbd>를 누르고 원하는 영역을 드래그하세요. 창은 <kbd>2</kbd>, 모니터 한 대는 <kbd>3</kbd>을 누르고 대상을 클릭하세요.
 3. 카드의 사진을 폴더나 파일 첨부 영역에 끌어다 놓으세요. 여러 장을 옮기려면 **＋ 캡처 추가**로 사진을 모은 뒤 **모두 끌기** 손잡이를 드래그하세요.
 
-> 위 화면은 개발 중인 버전입니다. 내려받은 미리보기 2에서는 **＋ 캡처 추가**가 **＋ 한 장 더**로 표시됩니다.
-
 ## 사용법
 
 | 할 일 | 기본 조작 |
@@ -52,7 +50,7 @@
 
 ### 언어와 단축키 변경
 
-카드의 **… → 설정** 또는 트레이의 **설정**을 여세요. **시스템**은 Windows 표시 언어가 한국어일 때 한국어로, 그 외에는 영어로 표시합니다. **한국어**나 **English**를 선택하면 즉시 바뀝니다.
+카드의 **톱니바퀴**를 누르거나 트레이에서 **설정**을 선택하세요. 접힌 카드에서도 톱니바퀴를 쓸 수 있습니다. 카드가 안 보이면 **Ctrl + Shift + F10**으로 다시 여세요. **시스템**은 Windows 표시 언어가 한국어일 때 한국어로, 그 외에는 영어로 표시합니다. **한국어**나 **English**를 선택하면 즉시 바뀝니다.
 
 변경할 단축키를 클릭한 뒤 새 조합을 누르세요. **Esc**는 취소, **기본값**은 해당 키만 초기화합니다. **!** 표시는 Windows에 등록되지 않은 키입니다. 새 키가 충돌하면 기존에 등록된 키를 유지합니다.
 

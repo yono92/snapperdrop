@@ -22,6 +22,7 @@ const CAPTURE: u32 = WM_APP + 11;
 const RECENT: u32 = WM_APP + 12;
 const REBIND: u32 = WM_APP + 13;
 const STOP: u32 = WM_APP + 14;
+const RETRY_TRAY: usize = 1;
 
 type Request = Arc<Mutex<Option<(usize, Shortcut)>>>;
 
@@ -98,10 +99,7 @@ pub fn connect(
     Ok(Some((Desktop { address, request, worker: Some(worker), tray, keys }, stream)))
 }
 
-fn tray(events: &UnboundedSender<Signal>) -> Option<TrayIcon> {
-    let pixels = image::load_from_memory(include_bytes!("../../../icons/tray.png")).ok()?.into_rgba8();
-    let (w, h) = pixels.dimensions();
-    let icon = Icon::from_rgba(pixels.into_raw(), w, h).ok()?;
+fn listen_tray(events: &UnboundedSender<Signal>) {
     let output = events.clone();
     // 누름과 놓기가 모두 전달된다. 버튼을 놓은 뒤에만 Iced 창을 열어 첫 클릭을 소비한다.
     TrayIconEvent::set_event_handler(Some(move |event| {
@@ -115,13 +113,22 @@ fn tray(events: &UnboundedSender<Signal>) -> Option<TrayIcon> {
             let _ = output.unbounded_send(Signal::Tray { x: position.x as i32, y: position.y as i32 });
         }
     }));
-    TrayIconBuilder::new()
+}
+
+fn register_tray() -> Option<TrayIcon> {
+    let pixels = image::load_from_memory(include_bytes!("../../../icons/tray.png")).ok()?.into_rgba8();
+    let (w, h) = pixels.dimensions();
+    let icon = Icon::from_rgba(pixels.into_raw(), w, h).ok()?;
+    let tray = TrayIconBuilder::new()
         .with_icon(icon)
-        .with_tooltip("SnapperDrop")
         .with_menu_on_left_click(false)
         .with_menu_on_right_click(false)
         .build()
-        .ok()
+        .ok()?;
+    // tray-icon은 Explorer 등록 실패 시에도 창을 반환한다. 숨겨진 아이콘도
+    // 위치 조회 없이 NIM_MODIFY 성공 여부로 실제 등록을 확인할 수 있다.
+    tray.set_tooltip(Some("SnapperDrop")).ok()?;
+    Some(tray)
 }
 
 fn bind(window: HWND, id: i32, shortcut: Shortcut) -> bool {
@@ -208,7 +215,11 @@ fn serve(
         if window.is_null() {
             return Err(Code::WindowFailed);
         }
-        let icon = tray(events);
+        listen_tray(events);
+        let mut icon = register_tray();
+        if icon.is_none() {
+            SetTimer(window, RETRY_TRAY, 2000, None);
+        }
         let mut ids = [1, 2];
         let mut keys = [bind(window, 1, prefs.capture), bind(window, 2, prefs.recent)];
         let mut normal = false;
@@ -219,6 +230,14 @@ fn serve(
                     let signal = match (msg.message, msg.wParam) {
                         (CAPTURE, _) => Signal::Invoke(Action::Capture),
                         (RECENT, _) => Signal::Invoke(Action::Recent),
+                        (WM_TIMER, RETRY_TRAY) if icon.is_none() => {
+                            icon = register_tray();
+                            if icon.is_none() {
+                                continue;
+                            }
+                            KillTimer(window, RETRY_TRAY);
+                            Signal::TrayReady
+                        }
                         (WM_HOTKEY, id) if keys[0] && id == ids[0] as usize => {
                             Signal::Hotkey(Action::Capture)
                         }

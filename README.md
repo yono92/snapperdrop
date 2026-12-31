@@ -12,11 +12,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.2/SnapperDrop-Windows-x64.zip"><img src="assets/download-en.svg" width="332" alt="Download Preview 2 for Windows 11 x64 (ZIP)"></a>
+  <a href="https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.3/SnapperDrop-Windows-x64.zip"><img src="assets/download-en.svg" width="332" alt="Download Preview 3 for Windows 11 x64 (ZIP)"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.2">Preview 2 · SHA-256</a> &nbsp;·&nbsp;
+  <a href="https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.3">Preview 3 · SHA-256</a> &nbsp;·&nbsp;
   <a href="https://github.com/yono92/snapperdrop/releases">All releases</a> &nbsp;·&nbsp;
   <a href="docs/GUIDE.md">User guide</a> &nbsp;·&nbsp;
   <a href="https://github.com/yono92/snapperdrop/issues/new/choose">Report a bug</a>
@@ -34,8 +34,6 @@
 2. Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F9</kbd> and drag a rectangle. To pick a window, press <kbd>2</kbd>. For an entire monitor, press <kbd>3</kbd>.
 3. Drag the image from the card into a folder or file drop area. For several images, choose **＋ Add capture** and drag the **Drag all** handle.
 
-> The screenshots show the development build. In the Preview 2 download, **＋ Add capture** is labeled **＋ Add shot**.
-
 ## Controls
 
 | Action | Default control |
@@ -52,7 +50,7 @@
 
 ### Language and shortcuts
 
-Open **… → Settings** on the card or **Settings** from the tray. **System** uses Korean on Korean-language Windows and English otherwise. Choose **한국어** or **English** to switch immediately.
+Click the gear on the card, even when it is collapsed, or choose **Settings** from the tray. Press **Ctrl + Shift + F10** to reopen a hidden card. **System** uses Korean on Korean-language Windows and English otherwise. Choose **한국어** or **English** to switch immediately.
 
 Click a shortcut and press the new combination. Press Esc to cancel or **Reset** to restore a default. Try Ctrl + Shift with A–Z, 0–9 or F1–F11. A **!** means Windows could not register that shortcut. If reassignment fails, the previous working key stays active. [Full key rules and troubleshooting](docs/GUIDE.md)
 

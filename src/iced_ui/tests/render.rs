@@ -181,6 +181,7 @@ fn check_single(app: &mut Trial, renderer: &Renderer) {
     assert!(matches!(at(43., 287.), Message::Control(_, _, Control::Copy(0))));
     assert!(matches!(at(113., 287.), Message::Control(_, _, Control::Edit(editor::Command::Open))));
     assert!(matches!(at(306., 287.), Message::Control(_, _, Control::Capture(true))));
+    assert!(matches!(at(237., 26.), Message::Control(_, _, Control::Page(Page::Settings))));
     assert!(matches!(at(269., 26.), Message::Control(_, _, Control::Page(Page::History))));
     assert!(matches!(at(333., 26.), Message::Close(_)));
     let menu = at(301., 26.);
@@ -240,6 +241,19 @@ fn preview_card_states() {
         ] {
             let _ = app.show(page);
             render(&app, &mut renderer, &Theme::Light, name);
+            if page == Page::Folded {
+                let settings = click(&app, &renderer, 199., 28.);
+                assert!(matches!(settings, Message::Control(_, _, Control::Page(Page::Settings))));
+                let _ = app.update(settings);
+                assert_eq!(app.page, Page::Settings);
+                let _ = app.show(Page::Folded);
+                let expand = click(&app, &renderer, 80., 28.);
+                let _ = app.update(expand);
+                assert_eq!(app.page, Page::Main);
+                let settings = click(&app, &renderer, 237., 26.);
+                let _ = app.update(settings);
+                assert_eq!(app.page, Page::Settings);
+            }
             if page == Page::Settings {
                 assert!(matches!(click(&app, &renderer, 180., 350.), Message::Control(_, _, Control::Quit)));
                 for (x, lang) in [(48., Locale::System), (175., Locale::Korean), (292., Locale::English)] {

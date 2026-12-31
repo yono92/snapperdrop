@@ -49,6 +49,15 @@ impl BoxPx {
     pub fn contains(self, p: Pt) -> bool {
         (self.left..self.right).contains(&p.x) && (self.top..self.bottom).contains(&p.y)
     }
+    pub fn intersection(self, other: Self) -> Option<Self> {
+        let part = Self {
+            left: self.left.max(other.left),
+            top: self.top.max(other.top),
+            right: self.right.min(other.right),
+            bottom: self.bottom.min(other.bottom),
+        };
+        (part.left < part.right && part.top < part.bottom).then_some(part)
+    }
     pub fn screen(b: Bounds) -> Self {
         Self {
             left: b.x,

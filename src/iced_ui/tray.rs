@@ -97,10 +97,19 @@ impl Trial {
         if let Some(menu) = &mut self.popup {
             return menu.dismiss(None);
         }
-        if !self.tray
-            || self.fixtures
-            || !matches!(self.card.phase, Phase::Ready | Phase::Dormant)
-            || self.card.active.is_some()
+        if !self.tray || self.fixtures || self.card.active.is_some() {
+            return Task::none();
+        }
+        // 선택 창을 닫은 후 픽셀 읽기·저장·카드 생성 중에 들어온 요청을 한 번만 실행한다.
+        // 촬영이 끝나기 전에 메뉴가 사진에 들어가지 않도록 새 카드의 Ready까지 기다린다.
+        if self.card.phase == Phase::Opening
+            || (self.card.phase == Phase::Dormant
+                && matches!(self.work, Some((_, super::work::Kind::Capture))))
+        {
+            self.pending_tray = Some((x, y));
+            return Task::none();
+        }
+        if !matches!(self.card.phase, Phase::Ready | Phase::Dormant)
             || self.work.is_some()
             || self.book.idle().is_err()
         {

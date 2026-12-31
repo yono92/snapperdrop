@@ -132,6 +132,57 @@ fn tray_rejects_active_drag_and_unavailable_icon() {
 }
 
 #[test]
+fn tray_click_after_capture_waits_for_the_new_card_and_runs_once() {
+    for during_save in [true, false] {
+        let (_root, mut app) = desktop();
+        let old = app.card.key.id;
+        let _ = app.capture(false);
+        let ticket = app.work.unwrap().0;
+        let _ = app.update(Message::Closed(old));
+        app.book.prepare_capture(ticket, Instant::now()).unwrap();
+        let click = Message::Signal(Signal::Tray { x: -140, y: 860 });
+        if during_save {
+            let _ = app.update(click.clone());
+        }
+        assert!(app.popup.is_none());
+        let pixels = image::RgbaImage::new(32, 18);
+        let files = Store::captured(&app.root, None, pixels).unwrap();
+        let _ = app.update(Message::Completed(ticket, Ok(Some(Arc::new(files)))));
+        assert_eq!(app.card.phase, Phase::Opening);
+        if !during_save {
+            let _ = app.update(click);
+        }
+        let _ = app.update(Message::Ready(old));
+        assert!(app.popup.is_none());
+        let current = app.card.key.id;
+        let _ = app.update(Message::Ready(current));
+        let menu = app.popup.as_ref().unwrap().id;
+        assert!(app.pending_tray.is_none());
+        let _ = app.update(Message::Ready(menu));
+        let _ = app.update(Message::TrayAction(menu, tray::Item::Settings));
+        let _ = app.update(Message::Closed(menu));
+        let _ = app.update(Message::Ready(current));
+        assert!(app.popup.is_none());
+        assert_eq!(app.page, Page::Settings);
+        assert_eq!(app.thumbnails.len(), 1);
+    }
+}
+
+#[test]
+fn recovered_tray_can_open_settings_from_a_folded_card() {
+    let (_root, mut app) = desktop();
+    capture_example(&mut app, Instant::now(), Capture::New {}, 32, 18);
+    let _ = app.show(Page::Folded);
+    app.tray = false;
+    let _ = app.update(Message::Signal(Signal::TrayReady));
+    let menu = open_tray(&mut app);
+    let _ = app.update(Message::TrayAction(menu, tray::Item::Settings));
+    let _ = app.update(Message::Closed(menu));
+    assert_eq!(app.page, Page::Settings);
+    assert_eq!(app.thumbnails.len(), 1);
+}
+
+#[test]
 fn more_menu_pauses_folding_and_never_arms_a_photo() {
     let (_root, mut app) = desktop();
     capture_example(&mut app, Instant::now(), Capture::New {}, 32, 18);

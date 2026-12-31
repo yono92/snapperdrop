@@ -1,13 +1,48 @@
-//! 트레이가 있는 모니터의 물리 좌표에 숨겨진 Iced 메뉴 창을 배치한다.
+//! 카드와 트레이 메뉴를 해당 모니터의 작업 영역 안에 물리 좌표로 배치한다.
 use iced::{window, Size};
 use windows_sys::Win32::{
     Foundation::{HWND, POINT, RECT},
-    Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST},
+    Graphics::Gdi::{
+        GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+    },
     UI::{
-        HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI},
-        WindowsAndMessaging::{SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE},
+        HiDpi::{GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI},
+        WindowsAndMessaging::{SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOZORDER},
     },
 };
+
+fn card_bounds(work: RECT, size: Size, dpi: u32) -> RECT {
+    let px = |value: f32| (value * dpi as f32 / 96.).round() as i32;
+    let (w, h) = (px(size.width), px(size.height));
+    let left = (work.right - w - px(12.)).max(work.left);
+    let top = (work.bottom - h - px(12.)).max(work.top);
+    RECT { left, top, right: left + w, bottom: top + h }
+}
+
+pub(crate) fn position_card(window: &dyn window::Window, size: Size) -> bool {
+    let Ok(handle) = window.window_handle() else { return false };
+    let window::raw_window_handle::RawWindowHandle::Win32(raw) = handle.as_raw() else { return false };
+    let hwnd = raw.hwnd.get() as HWND;
+    let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+    // SAFETY: 펼치기 전의 모니터를 기준으로 테두리 없는 카드의 위치와 크기를 한 번에 바꾼다.
+    unsafe {
+        let monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        let dpi = GetDpiForWindow(hwnd);
+        if dpi == 0 || monitor.is_null() || GetMonitorInfoW(monitor, &mut info) == 0 {
+            return false;
+        }
+        let r = card_bounds(info.rcWork, size, dpi);
+        SetWindowPos(
+            hwnd,
+            std::ptr::null_mut(),
+            r.left,
+            r.top,
+            r.right - r.left,
+            r.bottom - r.top,
+            SWP_NOACTIVATE | SWP_NOZORDER,
+        ) != 0
+    }
+}
 
 fn bounds(point: POINT, work: RECT, size: Size, dpi: u32) -> RECT {
     let px = |value: f32| (value * dpi as f32 / 96.).round() as i32;
@@ -50,6 +85,17 @@ pub(crate) fn position_tray_menu(window: &dyn window::Window, x: i32, y: i32, si
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn folded_expanded_and_settings_stay_on_the_same_scaled_secondary_monitor() {
+        let work = RECT { left: -3840, top: -200, right: 0, bottom: 1900 };
+        for size in [Size::new(262., 56.), Size::new(360., 374.), Size::new(360., 384.)] {
+            let r = card_bounds(work, size, 144);
+            assert_eq!((r.right, r.bottom), (-18, 1882));
+            assert_eq!(r.right - r.left, (size.width * 1.5) as i32);
+            assert_eq!(r.bottom - r.top, (size.height * 1.5) as i32);
+        }
+    }
 
     #[test]
     fn tray_fits_edges_negative_origins_and_scaled_displays() {

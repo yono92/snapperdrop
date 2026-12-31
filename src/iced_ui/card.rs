@@ -109,7 +109,7 @@ pub(super) fn layout(state: &Trial) -> window::Settings {
             Page::Reveal | Page::Forget | Page::Clear => 215.,
             Page::Main => main_height(state),
         };
-        settings.size = Size::new(if state.page == Page::Folded { 226. } else { WIDTH }, height);
+        settings.size = Size::new(if state.page == Page::Folded { 262. } else { WIDTH }, height);
     }
     settings
 }
@@ -160,6 +160,19 @@ fn close(state: &Trial) -> Element<'_, Message> {
     )
 }
 
+fn open_settings(state: &Trial) -> Element<'_, Message> {
+    hint(
+        control(
+            state,
+            container(symbol(SETTINGS, 16.)).center(30),
+            Control::Page(Page::Settings),
+            Kind::Plain,
+        )
+        .padding(0),
+        state.lang.settings(),
+    )
+}
+
 fn header(state: &Trial) -> Element<'_, Message> {
     let mut title = row![logo(28.)].spacing(8).align_y(Alignment::Center).width(Fill);
     if state.page == Page::Main && !state.status.is_empty() && state.job.is_some() && !state.fixtures {
@@ -181,6 +194,7 @@ fn header(state: &Trial) -> Element<'_, Message> {
                 control(state, container(symbol(glyph, 16.)).center(30), intent, Kind::Plain).padding(0)
             };
             head = head
+                .push(open_settings(state))
                 .push(hint(icon(HISTORY, Control::Page(Page::History)), state.lang.recent_hint()))
                 .push(hint(icon(MORE, Control::Menu(!state.menu_open)), state.lang.more()));
         } else {
@@ -528,9 +542,15 @@ fn content(state: &Trial) -> Column<'_, Message> {
             body = body
                 .push(container(text(help).size(12).style(subtle)).height(38))
                 .push(
-                    text(if state.reachable() { l.resident() } else { l.unreachable() })
-                        .size(12)
-                        .style(subtle),
+                    text(if !state.reachable() {
+                        l.unreachable()
+                    } else if !state.tray {
+                        l.tray_failed()
+                    } else {
+                        l.resident()
+                    })
+                    .size(12)
+                    .style(subtle),
                 )
                 .push(action(state, l.quit_app(), Control::Quit, false).width(Fill));
             return body;
@@ -561,6 +581,7 @@ fn content(state: &Trial) -> Column<'_, Message> {
                 row![
                     logo(26.),
                     action(state, state.lang.expand(count), Control::Page(Page::Main), true).width(Fill),
+                    open_settings(state),
                     close(state),
                 ]
                 .spacing(6)

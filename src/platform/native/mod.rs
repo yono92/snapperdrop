@@ -14,13 +14,14 @@ use crate::domain::launch::Action;
 pub enum Signal {
     Invoke(Action),
     Hotkey(Action),
+    TrayReady,
     Tray { x: i32, y: i32 },
     Rebound(bool),
     Disconnected,
 }
 
 #[cfg(windows)]
-pub(crate) use tray::position_tray_menu;
+pub(crate) use tray::{position_card, position_tray_menu};
 #[cfg(windows)]
 pub(crate) use windows::primary_work_size;
 

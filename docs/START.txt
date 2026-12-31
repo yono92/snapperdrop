@@ -1,4 +1,4 @@
-SnapperDrop | Windows 11 x64 | Preview 3
+SnapperDrop | Windows 11 x64 | Preview 4
 
 Extract all files and run SnapperDrop.exe. If an older
 version is running, save your images and quit from the tray before switching.
@@ -12,7 +12,9 @@ Use Settings in the tray to change language and shortcuts.
 Recent groups expire after 10 minutes. Masking creates a new image and keeps
 the original until removal or expiry. Temporary PNGs are unencrypted. Dropped
 files can remain for 15 minutes or longer. A website may upload on drop.
-There is no automatic updater. Read the guide before sharing sensitive images.
+SnapperDrop checks GitHub daily by default. Turn off Check daily in Settings to opt out.
+Choose Download update when offered. Save your captures before selecting
+Install and restart. Recent items will be cleared. Keep the name SnapperDrop.exe.
 
 https://github.com/yono92/snapperdrop#readme
 
@@ -30,6 +32,8 @@ Ctrl + Shift + F9를 누르고 영역(1), 창(2), 전체 화면(3)을 선택하�
 최근 작업은 최대 10분간 보관합니다. 가리기를 적용해도 삭제 또는 만료 전까지
 원본이 남습니다. 임시 PNG는 암호화되지 않으며 전달한 파일은 15분 이상 남을
 수 있습니다. 사이트가 즉시 업로드할 수 있으니 결과를 먼저 확인하세요.
-자동 업데이트는 지원하지 않습니다.
+기본적으로 하루 한 번 GitHub에서 새 버전을 확인합니다. 설정에서 ‘매일 자동 확인’을 끌 수 있습니다.
+새 버전이 있으면 ‘업데이트 받기’를 누르세요. ‘설치 후 재시작’은 최근 목록을 비웁니다.
+필요한 캡처를 먼저 저장하고 실행 파일 이름은 SnapperDrop.exe로 유지하세요.
 
 https://github.com/yono92/snapperdrop/blob/main/README.ko.md

@@ -79,6 +79,7 @@ impl Shortcut {
 #[serde(default)]
 pub struct Preferences {
     pub locale: Locale,
+    pub auto_update_check: bool,
     pub capture: Shortcut,
     pub recent: Shortcut,
     pub copy: Shortcut,
@@ -107,6 +108,7 @@ impl Default for Preferences {
         let capture = Shortcut { primary: true, alt: false, shift: true, key: Key::Function(9) };
         Self {
             locale: Locale::System,
+            auto_update_check: true,
             capture,
             recent: Shortcut { key: Key::Function(10), ..capture },
             copy: Shortcut { key: Key::Character('C'), shift: false, ..capture },
@@ -188,6 +190,11 @@ mod tests {
         let p = Some(path.as_path());
         let mut prefs = Preferences::default();
         assert_eq!(Preferences::load(p), prefs);
+        fs::write(&path, r#"{"locale":"korean"}"#).unwrap();
+        let migrated = Preferences::load(p);
+        assert_eq!(migrated.locale, Locale::Korean);
+        assert!(migrated.auto_update_check);
+        prefs.auto_update_check = false;
         prefs.save(p).unwrap();
         prefs.locale = Locale::English;
         prefs.recent.key = Key::Character('R');

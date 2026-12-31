@@ -333,6 +333,27 @@ fn desktop() -> (tempfile::TempDir, Trial) {
     (root, app)
 }
 
+#[cfg(windows)]
+#[test]
+fn update_checks_are_optional_and_never_restart_for_an_unsolicited_event() {
+    use super::updates::{Event, Intent};
+    let (_root, mut app) = desktop();
+    app.updater.portable = true;
+    let _ = app.show(Page::Settings);
+    let _ = app.control(Control::Update(Intent::Automatic(false)));
+    assert!(!Preferences::load(app.settings_file.as_deref()).auto_update_check);
+    let _ = app.update(Message::Update(Event::Timer));
+    assert!(!app.updater.checking());
+    let _ = app.update(Message::Update(Event::Downloaded(Some(Arc::new(crate::updates::Staged::default())))));
+    assert!(!app.updater.ready());
+    let _ = app.control(Control::Update(Intent::Install));
+    assert!(app.book.idle().is_ok());
+    assert!(app.updater.can_check());
+    app.fixtures = true;
+    let _ = app.control(Control::Update(Intent::Check));
+    assert!(!app.updater.checking());
+}
+
 fn capture_example(app: &mut Trial, time: Instant, mode: Capture, w: u32, h: u32) {
     let ticket = app.book.begin_capture(mode, time).unwrap();
     let old = app.book.prepare_capture(ticket, time).unwrap();

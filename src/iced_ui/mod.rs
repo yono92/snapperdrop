@@ -8,6 +8,8 @@ use crate::{
 #[cfg(test)]
 mod tests;
 mod tray;
+#[cfg(windows)]
+mod updates;
 mod work;
 
 use crate::{
@@ -134,6 +136,8 @@ enum Control {
     Language(Locale),
     Record(Binding),
     ResetKey(Binding),
+    #[cfg(windows)]
+    Update(updates::Intent),
     Quit,
 }
 
@@ -177,6 +181,8 @@ struct Trial {
     binding: Option<(Binding, Shortcut)>,
     notice: &'static str,
     #[cfg(windows)]
+    updater: updates::Updater,
+    #[cfg(windows)]
     desktop: Option<native::desktop::Desktop>,
 }
 
@@ -198,6 +204,8 @@ enum Message {
     Finished(u64, Outcome),
     Selected(u64, Result<Arc<image::RgbaImage>, Code>),
     Completed(u64, work::ResultData),
+    #[cfg(windows)]
+    Update(updates::Event),
     Tick,
 }
 
@@ -307,6 +315,8 @@ impl Trial {
             recording: None,
             binding: None,
             notice: "",
+            #[cfg(windows)]
+            updater: updates::Updater::new(),
             fixtures: start.fixtures,
             #[cfg(windows)]
             desktop: start.desktop,
@@ -316,6 +326,9 @@ impl Trial {
             Action::Capture => state.capture(false),
             Action::Recent => state.show(Page::Main),
         };
+        #[cfg(windows)]
+        let task =
+            if state.desktop.is_some() { Task::batch([task, state.check_updates(false)]) } else { task };
         (state, Task::batch([task, events]))
     }
 
@@ -335,6 +348,15 @@ impl Trial {
             Event::Window(window::Event::Closed) => Some(Message::Closed(id)),
             _ => None,
         });
+        #[cfg(windows)]
+        let input = if self.desktop.is_some() && self.updater.portable && self.prefs.auto_update_check {
+            Subscription::batch([
+                input,
+                iced::time::every(Duration::from_secs(3600)).map(|_| Message::Update(updates::Event::Timer)),
+            ])
+        } else {
+            input
+        };
         if self.jobs.is_empty() && self.held.is_empty() {
             input
         } else {
@@ -467,6 +489,8 @@ impl Trial {
                 self.menu_open = open;
             }
             Control::Quit if self.book.begin_quit().is_ok() => return iced::exit(),
+            #[cfg(windows)]
+            Control::Update(intent) => return self.update_intent(intent),
             Control::Language(locale) if self.page == Page::Settings => {
                 self.recording = None;
                 self.prefs.locale = locale;
@@ -596,8 +620,15 @@ impl Trial {
             }
         }
         match message {
+            #[cfg(windows)]
+            Message::Update(event) => return self.update_event(event),
             Message::Ready(id) if id == current && self.card.phase == Phase::Opening => {
                 self.card.phase = Phase::Ready;
+                #[cfg(windows)]
+                if self.desktop.is_some() {
+                    static FIRST: std::sync::Once = std::sync::Once::new();
+                    FIRST.call_once(crate::updates::acknowledge);
+                }
                 let tray = self.pending_tray.take();
                 if let Some(action) = self.deferred.take() {
                     return self.invoke(action);

@@ -1,5 +1,9 @@
 # Platform status and release checks
 
+## Preview 4
+
+Portable Windows x64 builds check a signed update feed daily. Users can disable checks, check manually and choose when to download and restart. [Updates and recovery](UPDATES.md)
+
 ## Preview 3
 
 The Windows 11 x64 preview updates the selection overlay and adds a Settings button to both card sizes. All 87 desktop tests passed, including simulated tray clicks during capture processing and card creation. Direct clicks in the Windows notification area and live mixed-DPI display testing remain open. See the [verification record](VERIFICATION.md).
@@ -20,7 +24,7 @@ The Windows tests include simulated pointer events, real Windows hotkey registra
 - [ ] Test individual and grouped drops of 1, 3 and 5 images in Explorer and a browser file input. Verify decoded pixels, order, cancellation, retry and a delayed read near the 15-minute limit. Use synthetic images.
 - [ ] Test both languages after restarting, actual tray clicks, custom global shortcuts, a preoccupied shortcut and copying the last image with the card focused. Verify that another app's Copy still works.
 - [ ] Test masks, undo, restoration, clearing history, expiration and cleanup after a forced exit. Record idle and peak memory with five high-resolution images.
-- [ ] Validate signing, install, uninstall and recovery on a clean Windows machine. Keep updates manual until a signed distribution and rollback process is tested.
+- [ ] Validate Authenticode signing, install, uninstall and recovery on a clean Windows machine. Verify an in-app upgrade across two public releases.
 
 ## Porting plan
 

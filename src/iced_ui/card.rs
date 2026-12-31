@@ -102,6 +102,8 @@ pub(super) fn layout(state: &Trial) -> window::Settings {
     let mut settings = settings(state.thumbnails.len());
     if !state.fixtures {
         let height = match state.page {
+            #[cfg(windows)]
+            Page::Settings if state.updater.portable => 460.,
             Page::Settings => 384.,
             Page::History => 158. + 43. * state.jobs.len().max(1) as f32,
             Page::Folded => 56.,
@@ -539,8 +541,67 @@ fn content(state: &Trial) -> Column<'_, Message> {
             } else {
                 l.shortcut_help()
             };
+            body = body.push(container(text(help).size(12).style(subtle)).height(38));
+            #[cfg(windows)]
+            if state.updater.portable {
+                use super::updates::Intent;
+                let u = &state.updater;
+                let enabled = state.prefs.auto_update_check;
+                let automatic = iced::widget::checkbox(state.prefs.auto_update_check)
+                    .style(move |theme, status| {
+                        let p = palette(theme);
+                        let hover = matches!(status, iced::widget::checkbox::Status::Hovered { .. });
+                        iced::widget::checkbox::Style {
+                            background: (if enabled {
+                                p.accent
+                            } else if hover {
+                                p.hover
+                            } else {
+                                p.paper
+                            })
+                            .into(),
+                            icon_color: p.paper,
+                            text_color: Some(p.ink),
+                            border: border::rounded(4).width(1).color(if enabled {
+                                p.accent
+                            } else {
+                                p.muted
+                            }),
+                        }
+                    })
+                    .size(16)
+                    .text_size(13)
+                    .label(l.auto_check())
+                    .on_toggle(|on| {
+                        Message::Control(state.card.key, state.seq, Control::Update(Intent::Automatic(on)))
+                    });
+                let check = action(
+                    state,
+                    if u.checking() { l.checking() } else { l.check_update() },
+                    Control::Update(Intent::Check),
+                    false,
+                )
+                .width(161)
+                .on_press_maybe(u.can_check().then_some(Message::Control(
+                    state.card.key,
+                    state.seq,
+                    Control::Update(Intent::Check),
+                )));
+                let status = text(u.status(l)).size(12).style(subtle).width(Fill);
+                let mut details = row![status].spacing(6).align_y(Alignment::Center);
+                if u.ready() || u.can_download() {
+                    let (label, intent) = if u.ready() {
+                        (l.install_update(), Intent::Install)
+                    } else {
+                        (l.download(), Intent::Download)
+                    };
+                    details = details.push(action(state, label, Control::Update(intent), true).width(148));
+                }
+                body = body
+                    .push(row![automatic, Space::new().width(Fill), check].align_y(Alignment::Center))
+                    .push(container(details).center_y(36));
+            }
             body = body
-                .push(container(text(help).size(12).style(subtle)).height(38))
                 .push(
                     text(if !state.reachable() {
                         l.unreachable()
@@ -647,13 +708,17 @@ fn tray_menu(state: &Trial, menu: &tray::Popup) -> Element<'static, Message> {
             state.lang.unbound().to_owned()
         })
     };
+    #[cfg(windows)]
+    let badge = state.updater.badge(state.lang);
+    #[cfg(not(windows))]
+    let badge = None;
     container(column![
         container(header).padding([0, 6]).center_y(40),
         divider(),
         entry(Item::Capture, CAPTURE, state.lang.capture(), shortcut(0)),
         entry(Item::Recent, HISTORY, state.lang.recent(), shortcut(1)),
         divider(),
-        entry(Item::Settings, SETTINGS, state.lang.settings(), None),
+        entry(Item::Settings, SETTINGS, state.lang.settings(), badge),
         entry(Item::Quit, '\u{e7e8}', state.lang.quit(), None),
     ])
     .padding(iced::Padding { top: 6., ..iced::Padding::new(8.) })

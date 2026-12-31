@@ -28,6 +28,8 @@ Windows or another app may reserve a combination. A **!** means a global key is 
 
 ## Storage and privacy
 
+The portable app checks GitHub daily by default. Turn off **Check daily** in Settings to stop scheduled checks. GitHub receives ordinary HTTPS requests including your IP address, without screenshots or settings. The last attempt and public release metadata are kept in `updates.json` next to your settings. [Updates and recovery](UPDATES.md)
+
 SnapperDrop has no account, upload service or clipboard monitor. A website can start uploading as soon as you drop a file. The Copy command writes an image to the system clipboard. Other apps and operating system clipboard history or sync may retain copies.
 
 Originals and edited PNGs are regular, unencrypted files under `%TEMP%\SnapperDrop-006\transfers-v1`. Other programs running as the same user may read them. Masked pixels are replaced in the exported result. The original remains in local history until the group expires, is removed or the app quits.

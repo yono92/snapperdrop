@@ -8,6 +8,13 @@
 4. Verify that both READMEs, the start guide, Cargo version, release notes and tag agree. Publish the ZIP and checksum as a new GitHub prerelease only after approval. Download anonymously and verify the checksum and source commit. Keep older release files intact.
 5. If a release must be withdrawn, redirect downloads to the previous known-good version and document why. Save captures and quit from the tray before switching versions.
 
+## Portable update feed from Preview 4
+
+1. Package the Windows x64 ZIP and review its four files. On the original release account run `./scripts/sign-update.ps1 -PackageDirectory <output-folder>`. The non-exportable Windows CNG key stays in the user's key store. The script checks it against `src/updates/public-key.hex`. Never reinitialize a missing key on a new machine. If access is lost, existing clients will need a manual upgrade to a new trust anchor.
+2. Set `SNAPPER_VERIFY_PACKAGE` to the absolute output directory. Run `cargo test --locked verify_release_if_requested` and unset the variable. This checks the signature, archive, extraction, executable and rejection of tampering. Publish the ZIP, SHA256SUMS.txt and signed windows-x64.json under the matching release tag.
+3. After verifying the published files, copy the signed JSON unchanged to `updates/windows-x64.json` on main. This separate commit activates the update for older clients. Allow for GitHub caching. Set `SNAPPER_VERIFY_LIVE=1` and rerun the same test, then unset the variable. Verify a client on the previous version can update and restart. Never reuse a version number or sign a test payload with the release key.
+4. If a release is withdrawn, restore the previous signed feed and publish a higher version with the fix. Clients refuse downgrades. Publisher signing of Windows binaries is separate from update signing. MSIX does not use this feed.
+
 ## Windows distribution channels
 
 Use the Windows SDK tools on PATH and the [reviewed notices](#windows-preview-checklist). All commands below run locally. They do not publish, reserve a name or buy a certificate.
@@ -36,7 +43,7 @@ Use the timestamp URL supplied by the certificate authority. With either signing
 
 ## Windows Iced 시험판
 
-프로젝트 루트에서 `cargo test --locked`와 `cargo build --release --locked`를 실행한다. 실행 파일은 `target/release/snapperdrop.exe`다. 코드 서명이나 자동 업데이트 기능은 포함하지 않는다.
+프로젝트 루트에서 `cargo test --locked`와 `cargo build --release --locked`를 실행한다. 실행 파일은 `target/release/snapperdrop.exe`다. 미리보기 4부터 Windows ZIP 버전은 업데이트 안내의 서명을 검증한다. 실행 파일의 Windows 게시자 서명은 별도 절차다.
 
 1. 실행 파일의 대상과 의존성, 개인 경로 노출 여부를 확인한다. 캡처, 편집, 트레이, 드래그를 검증하고 미시험 항목을 기록한다.
 2. 실행 파일, 사용 안내와 해당 빌드의 라이선스 고지를 ZIP에 담는다. 압축을 풀어 원본과 대조한 뒤 ZIP의 SHA-256을 계산한다.

@@ -255,7 +255,32 @@ fn preview_card_states() {
                 assert_eq!(app.page, Page::Settings);
             }
             if page == Page::Settings {
-                assert!(matches!(click(&app, &renderer, 180., 350.), Message::Control(_, _, Control::Quit)));
+                let y = card::layout(&app).size.height - 34.;
+                assert!(matches!(click(&app, &renderer, 180., y), Message::Control(_, _, Control::Quit)));
+                #[cfg(windows)]
+                if app.updater.portable {
+                    use super::super::updates::Intent;
+                    assert!(matches!(
+                        click(&app, &renderer, 260., 327.),
+                        Message::Control(_, _, Control::Update(Intent::Check))
+                    ));
+                    assert!(matches!(
+                        click(&app, &renderer, 21., 327.),
+                        Message::Control(_, _, Control::Update(Intent::Automatic(false)))
+                    ));
+                    app.updater.preview_offer();
+                    render(&app, &mut renderer, &Theme::Dark, "update");
+                    assert!(matches!(
+                        click(&app, &renderer, 260., 369.),
+                        Message::Control(_, _, Control::Update(Intent::Download))
+                    ));
+                    app.updater.preview_ready();
+                    render(&app, &mut renderer, &Theme::Light, "restart");
+                    assert!(matches!(
+                        click(&app, &renderer, 260., 369.),
+                        Message::Control(_, _, Control::Update(Intent::Install))
+                    ));
+                }
                 for (x, lang) in [(48., Locale::System), (175., Locale::Korean), (292., Locale::English)] {
                     assert!(
                         matches!(click(&app, &renderer, x, 100.), Message::Control(_, _, Control::Language(choice)) if choice == lang)

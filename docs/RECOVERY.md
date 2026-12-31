@@ -6,7 +6,7 @@
 
 1. 카드가 숨겨졌다면 기본 단축키 `Ctrl + Shift + F10` 또는 트레이에서 ‘최근 캡처’를 선택하세요. 단축키 등록 상태는 트레이의 ‘설정’에서 확인합니다.
 2. 앱을 다시 실행해도 기존 앱이 열리면 필요한 사진을 먼저 저장하세요. 트레이에서 ‘종료’를 선택한 다음 원하는 버전을 실행하세요.
-3. ZIP을 다시 받을 때는 [릴리스 기록](https://github.com/yono92/snapperdrop/releases)에서 버전과 SHA-256을 확인하세요. 새 폴더에 압축을 풀고 `SnapperDrop.exe`를 실행하세요. 이 버전은 자동 업데이트를 지원하지 않습니다.
+3. ZIP을 다시 받을 때는 [릴리스 기록](https://github.com/yono92/snapperdrop/releases)에서 버전과 SHA-256을 확인하세요. 새 폴더에 압축을 풀고 `SnapperDrop.exe`를 실행하세요. 미리보기 4부터는 설정에서 새 버전을 확인할 수 있습니다. [업데이트 복구 방법](UPDATES.md#한국어)
 4. 단축키 옆에 !가 보이면 해당 조합을 클릭하고 다른 키를 입력하세요. 모든 설정을 초기화하려면 앱을 종료하고 `%LOCALAPPDATA%\SnapperDrop\settings.json`의 이름을 바꾼 뒤 다시 실행하세요.
 
 문제가 계속되면 캡처 내용과 사용자 경로를 제외하고 Windows 버전, 앱 버전과 재현 순서를 [이슈](https://github.com/yono92/snapperdrop/issues)에 남겨 주세요.

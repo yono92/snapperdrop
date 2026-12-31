@@ -12,11 +12,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.3/SnapperDrop-Windows-x64.zip"><img src="assets/download-ko.svg" width="332" alt="Windows 11 x64용 미리보기 3 다운로드 (ZIP)"></a>
+  <a href="https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.4/SnapperDrop-Windows-x64.zip"><img src="assets/download-ko.svg" width="332" alt="Windows 11 x64용 미리보기 4 다운로드 (ZIP)"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.3">미리보기 3 · SHA-256</a> &nbsp;·&nbsp;
+  <a href="https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.4">미리보기 4 · SHA-256</a> &nbsp;·&nbsp;
   <a href="https://github.com/yono92/snapperdrop/releases">모든 버전</a> &nbsp;·&nbsp;
   <a href="docs/PRIVACY.md">개인정보</a> &nbsp;·&nbsp;
   <a href="https://github.com/yono92/snapperdrop/issues/new/choose">문제 신고</a>
@@ -73,6 +73,8 @@
 
 ## 배포 상태
 
-코드 서명이 없어 Windows에서 경고가 표시될 수 있습니다. 자동 업데이트는 지원하지 않습니다. 필요한 사진을 저장하고 트레이에서 기존 앱을 종료한 뒤 새 폴더에 압축을 푸세요. 현재 실행 파일은 Windows 11 x64용입니다. macOS와 Linux는 아직 배포하지 않습니다.
+Windows 11 x64 ZIP 버전은 기본적으로 하루 한 번 GitHub에서 새 버전을 확인합니다. 설정에서 **매일 자동 확인**을 끄거나 **업데이트 확인**을 직접 누를 수 있습니다. 트레이 메뉴에 **새 버전**이 표시되면 설정에서 **업데이트 받기**를 누르세요. 필요한 캡처를 저장하고 **설치 후 재시작**을 선택하세요. 언어와 단축키는 유지되고 최근 목록은 비워집니다.
+
+미리보기 3까지는 한 번 직접 교체해야 합니다. 필요한 캡처를 저장하고 트레이에서 종료한 다음 쓰기 가능한 새 폴더에 압축을 푸세요. **SnapperDrop.exe** 이름을 유지하세요. 앱은 업데이트 안내의 전자서명과 파일을 검증합니다. 실행 파일에 Windows 게시자 서명이 없어 첫 실행 시 경고가 표시될 수 있습니다. [업데이트와 복구](docs/UPDATES.md#한국어)
 
 [빌드와 테스트](docs/DEVELOPMENT.md) · [검증 기록](docs/VERIFICATION.md) · [문제 신고](https://github.com/yono92/snapperdrop/issues)

@@ -12,11 +12,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.3/SnapperDrop-Windows-x64.zip"><img src="assets/download-en.svg" width="332" alt="Download Preview 3 for Windows 11 x64 (ZIP)"></a>
+  <a href="https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.4/SnapperDrop-Windows-x64.zip"><img src="assets/download-en.svg" width="332" alt="Download Preview 4 for Windows 11 x64 (ZIP)"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.3">Preview 3 · SHA-256</a> &nbsp;·&nbsp;
+  <a href="https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.4">Preview 4 · SHA-256</a> &nbsp;·&nbsp;
   <a href="https://github.com/yono92/snapperdrop/releases">All releases</a> &nbsp;·&nbsp;
   <a href="docs/GUIDE.md">User guide</a> &nbsp;·&nbsp;
   <a href="https://github.com/yono92/snapperdrop/issues/new/choose">Report a bug</a>
@@ -67,6 +67,8 @@ Click a shortcut and press the new combination. Press Esc to cancel or **Reset**
 
 ## Preview status
 
-This portable build is unsigned, so Windows may display a warning. It has no automatic updater. Save anything you need, quit from the tray and extract the next version to a new folder. Windows 11 x64 is the only runtime in this preview. macOS and Linux do not have runnable releases yet.
+The portable Windows 11 x64 preview checks GitHub daily by default. You can turn off **Check daily** or **Check for updates** manually in Settings. When the tray menu shows **Update available**, open Settings, choose **Download update**, save your captures, then choose **Install and restart**. Preferences carry over. Restarting clears recent captures.
+
+Preview 3 and earlier require one manual upgrade. Save your images, quit from the tray and extract the new ZIP into a writable folder. Keep the name **SnapperDrop.exe**. The app verifies a signed update feed and the downloaded files. The executable has no Authenticode signature, so Windows may warn on first launch. [Update details and recovery](docs/UPDATES.md)
 
 [Build and test](docs/DEVELOPMENT.md) · [Release checks and open work](docs/ROADMAP.md) · [Report a problem](https://github.com/yono92/snapperdrop/issues)

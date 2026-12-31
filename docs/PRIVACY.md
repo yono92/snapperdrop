@@ -1,6 +1,6 @@
 # 사진과 임시 파일은 어떻게 처리하나요?
 
-[English](GUIDE.md#storage-and-privacy) · Windows 미리보기 2 기준입니다. 운영체제별 확인 상태는 [검증 기록](VERIFICATION.md)에 있습니다.
+[English](GUIDE.md#storage-and-privacy) · Windows 미리보기 4 기준입니다. 운영체제별 확인 상태는 [검증 기록](VERIFICATION.md)에 있습니다.
 
 ## 촬영과 전달
 
@@ -38,10 +38,10 @@
 
 ## 언어 및 단축키
 
-`%LOCALAPPDATA%\SnapperDrop\settings.json`에는 언어와 세 단축키 설정만 저장합니다. 최근 캡처를 비워도 설정은 남습니다. 앱 종료 후 이 파일을 지우면 다음 실행에서 기본값을 사용합니다.
+`%LOCALAPPDATA%\SnapperDrop\settings.json`에는 언어, 단축키와 업데이트 자동 확인 설정을 저장합니다. 최근 캡처를 비워도 설정은 남습니다. 앱 종료 후 이 파일을 지우면 다음 실행에서 기본값을 사용합니다.
 
 ## 업데이트와 제거
 
-현재 Windows 앱은 업데이트를 자동으로 조회하거나 설치하지 않습니다. [GitHub Releases](https://github.com/yono92/snapperdrop/releases)에서 사용자가 직접 새 버전을 받습니다.
+Windows ZIP 버전은 기본적으로 하루 한 번 GitHub에서 서명된 버전 안내를 확인합니다. 설정의 ‘매일 자동 확인’을 끌 수 있습니다. 직접 확인하거나 업데이트를 받을 때도 GitHub에 IP 주소 등 일반 HTTPS 요청 정보가 전달됩니다. 캡처와 설정은 보내지 않습니다. 확인 시각과 공개 버전 정보는 설정 파일 옆 `updates.json`에 저장합니다. [업데이트와 복구](UPDATES.md#한국어)
 
 앱을 제거하기 전에 진행 중인 첨부를 마치고 필요한 PNG를 별도 폴더에 보관하세요. 전달한 파일이 있다면 유예 시간이 지난 후 앱을 다시 실행해 정리를 마치세요. 트레이에서 앱을 종료한 뒤 압축을 풀었던 폴더를 제거할 수 있습니다. 별도로 저장한 사진과 정리 조건에 맞지 않는 임시 파일은 남을 수 있습니다.

@@ -1,3 +1,5 @@
 # 합성 시험 이미지와 앱 아이콘은 바이트 그대로 보관한다.
 *.png binary
 *.ico binary
+# Keep the signed feed byte-for-byte identical to the release asset.
+updates/windows-x64.json -text

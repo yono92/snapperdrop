@@ -17,39 +17,43 @@ MP4 requires libx264 in the software path. Verify AAC, PNG, GIF, libvpx-vp9 and 
 
 ## Build a local Windows media test
 
-Use a trusted copy of the original [Gyan essentials archive](https://www.gyan.dev/ffmpeg/builds/) matching **both** pins below. A moving download URL may now serve a different release. Do not change the pins to make a download pass. The command has no network access. Run from the repository root with the release tool and Windows SDK on PATH.
+Start with the [offline encoder build](../scripts/ffmpeg/README.md). Use a fresh build directory. Keep the input and source archives beside each other. Both have to match the reviewed checksums. Windows packaging reads these files locally and never downloads an executable. A new compiler or codec revision needs a new review.
 
 ```powershell
 snapper-release pack windows-x64 --candidate
-snapper-release media-candidate windows-x64 <vendor-zip>
-snapper-release media-candidate windows-x64 <vendor-zip> --msix
+snapper-release media-candidate windows-x64 .\encoder\SnapperDrop-FFmpeg-9.1-windows-x64-input.zip
+snapper-release media-candidate windows-x64 .\encoder\SnapperDrop-FFmpeg-9.1-windows-x64-input.zip --msix
 .\scripts\test-windows-media.ps1 -Candidates artifacts\candidates\0.1.0-preview.9 -LibraryTests <matching-release-library-test-exe>
 ```
 
-Supply a release-mode library test executable built from the same app revision. The script unpacks into scratch space, checks hashes and runs six synthetic tests per format with the override removed and PATH restricted. It decodes both test impulses and checks the muted review for unintended audio. It exercises the media library beside the extracted encoder. Actual Windows app registration and Store certification are separate checks.
+Use the release-mode Rust library test executable from the same source revision. The smoke test checks hashes, removes alternate encoder paths and uses synthetic material only. It decodes AAC impulses from two inputs, checks for unwanted audio in the muted copy, and exercises MP4, WebM and trimming. Registration and Store certification require separate tests.
 
-| Evidence from the evaluated build | Value |
+## Matched build for trial 022
+
+| Item | Evidence |
 | --- | --- |
-| Vendor | Gyan FFmpeg 9.1 essentials, Windows x64, static |
-| ZIP | 119467219 bytes · `b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd` |
-| ffmpeg.exe | `ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07` |
-| Vendor-reported upstream revision | [74e4393595](https://github.com/FFmpeg/FFmpeg/commit/74e4393595) |
-| License in vendor README | GPL v3 · configuration includes `--enable-gpl`, `--enable-version3` and `--enable-libx264` |
-| Files added | `ffmpeg.exe`, `FFmpeg-GPLv3.txt`, `FFmpeg-README.txt`, `MEDIA.txt` |
+| Build | FFmpeg 9.1 for Windows x64 with GPL and version 3 features. Network protocols and nonfree mode disabled. CPU encoding only. |
+| Independent inputs | FFmpeg 9.1, x264 0.165.3223 revision 0480cb0, libvpx 1.17.0, Opus 1.6.1 and zlib 1.3.2 |
+| Encoder SHA-256 | `7b51b6d89f298cc582b7ae618c65fffba517fc922b06e8cc4e929db848b986c8` |
+| Input ZIP SHA-256 | `172c4755c15d9e06fa7224c182cf95e8af370c1c0f9f7900a96ef1e21c2872ee` |
+| Source ZIP SHA-256 | `c8d1b0961dcc5ab6a780bbdbb31d4f4b5e2c6902bceff796f4f00c88ff0546c8` |
+| Source filename | `SnapperDrop-FFmpeg-9.1-windows-x64-sources.zip` |
+| Included with executable | GPLv3 text, component notices, source filename and digest, usage restrictions |
 
-## Before any redistribution of the media build
+The five original archives were checked against the SHA-256 values in the corresponding Debian source control files. The [build script](../scripts/ffmpeg/build.sh) checks them again. Two separate build directories produced the same executable digest with this toolchain. The [kit assembler](../scripts/ffmpeg/assemble.py) retains the exact archives, scripts and toolchain notices. It also records the normalized configuration string for libvpx. This evidence is specific to this build.
 
-The hashes establish which bytes were tested. They do not establish distribution rights. The vendor README identifies an upstream commit. The complete corresponding source for this static binary, including covered dependencies and build scripts, has yet to be verified.
+The earlier [Gyan](https://www.gyan.dev/ffmpeg/builds/) essentials trial 021 used a different binary beginning with SHA-256 `ed8f66cb`. Its complete source is unverified. Keep that package local. Do not use the new source kit with the earlier binary.
 
-1. Review the actual build configuration, linked libraries and their terms against [FFmpeg licensing](https://ffmpeg.org/legal.html) and [FFmpeg license options](https://ffmpeg.org/doxygen/trunk/md_LICENSE.html). Keep the vendor notices and license texts. Do not describe this build as LGPL-only.
-2. For any proposed public download, identify and test a compliant source-delivery route under [GPLv3 section 6](https://raw.githubusercontent.com/FFmpeg/FFmpeg/master/COPYING.GPLv3). Collect the exact corresponding sources, patches and scripts, record their hashes, verify download access and document any modifications. If the vendor build cannot be matched, keep the external encoder or build from audited inputs. A link to the current upstream tree does not complete this check.
-3. Review separate program distribution, third-party notices, applicable codec rights and Store terms for the intended channels. Resolve the app's own licensing decision independently. The test tool grants no license for SnapperDrop.
-4. A public bundle would also need a reviewed update format covering every installed file, authenticated replacement and rollback, encoder security updates, package signing and end-to-end tests. Keep the current strict Windows ZIP validator in place.
+## Conditions before redistribution
+
+1. Review the linked libraries and their terms against [FFmpeg licensing](https://ffmpeg.org/legal.html) and [FFmpeg license options](https://ffmpeg.org/doxygen/trunk/md_LICENSE.html). Preserve notices and the full GPLv3 text. Review applicable codec rights, toolchain exceptions, the app's own distribution terms and channel requirements.
+2. For a proposed download under [GPLv3 section 6](https://raw.githubusercontent.com/FFmpeg/FFmpeg/master/COPYING.GPLv3), provide the matched source ZIP alongside the binary with equivalent access at no extra cost. Test both from a clean machine. Preserve the original files, notices, patches and build instructions. Recheck this for every revision. A source kit alone does not establish legal clearance.
+3. Keep public bundles out of the four-file updater until every installed file has authenticated replacement, rollback and encoder security maintenance. The release tool rejects Media input for a Store identity. Use the external-encoder route for the current Store draft.
 
 ## 한국어
 
-일반 Windows ZIP·Store MSIX, macOS, Linux ZIP·AppImage는 외부 FFmpeg를 사용합니다. DEB는 APT가 배포판의 FFmpeg를 함께 설치하도록 필수 의존성을 선언합니다. 화면 캡처만 사용할 때는 인코더가 필요하지 않습니다.
+일반 Windows ZIP·Store MSIX, macOS, Linux ZIP·AppImage는 외부 FFmpeg를 사용합니다. DEB는 배포판의 FFmpeg를 필수로 설치합니다.
 
-Windows **Media** 두 파일은 FFmpeg를 함께 넣어 시험하는 로컬 전용 패키지입니다. 앱과 같은 폴더에 실행 파일과 라이선스, 공급자 설명서를 둡니다. 절대 경로로 지정한 `SNAPPERDROP_FFMPEG`가 우선합니다. 이 패키지를 GitHub 릴리스·업데이트 피드·Store에 올리지 마세요.
+022 Windows Media 시험본은 5개 원본 소스에서 직접 빌드한 소프트웨어 인코더를 사용합니다. 네트워크 프로토콜과 외부 GPU SDK는 꺼져 있습니다. 대응 소스 ZIP에는 같은 원본, 빌드·패키징 스크립트와 고지문이 있습니다. 두 빌드의 실행 파일 SHA-256이 일치했습니다. 기존 021 Gyan 동봉판에는 이 소스를 사용할 수 없습니다.
 
-해당 빌드는 공급자 문서상 GPL v3입니다. 배포 전에는 정적 링크에 포함된 라이브러리, 대응 소스와 빌드 스크립트, 소스 제공 방법, 코덱과 각 배포 채널의 조건을 검토해야 합니다. 지금 단계에서는 일반 배포본과 동봉 시험본을 분리합니다.
+공개 전에는 대응 소스의 동등한 다운로드 접근성, 고지문, 개별 라이브러리 및 코덱과 채널 조건, 업데이트·복구 방식을 검토하세요. 이번 GitHub·Store 검토본은 외부 인코더 방식으로 유지합니다.

@@ -71,7 +71,7 @@ try {
         $dir = Join-Path $work $format
         if ((Get-FileHash -LiteralPath "$dir\SnapperDrop.exe").Hash -ne $app) { throw 'App mismatch' }
         if ((Get-FileHash -LiteralPath "$dir\ffmpeg.exe").Hash -ne
-            'ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07') {
+            '7b51b6d89f298cc582b7ae618c65fffba517fc922b06e8cc4e929db848b986c8') {
             throw 'Encoder mismatch'
         }
         foreach ($file in 'MEDIA.txt','FFmpeg-GPLv3.txt','FFmpeg-README.txt','THIRD-PARTY-NOTICES.txt') {

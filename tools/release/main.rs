@@ -29,7 +29,7 @@ snapper-release msix windows-x64 NOTICES|--candidate [--identity PARTNER_JSON]
 snapper-release inspect CHANNEL DIRECTORY
 snapper-release sign CHANNEL DIRECTORY
 snapper-release assemble DIRECTORY
-snapper-release media-candidate windows-x64 FFMPEG_VENDOR_ZIP [--msix]
+snapper-release media-candidate windows-x64 FFMPEG_INPUT_ZIP [--msix]
 snapper-release check-key
 snapper-release init-key (unpinned initial setup only)
 Channels: windows-x64, macos-arm64, macos-x64, linux-x64";

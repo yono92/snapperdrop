@@ -1,14 +1,16 @@
 //! Local evaluation only. A media package can never enter the four-file updater.
-//! Use the unchanged, separately obtained vendor archive. This command has no network client.
+//! Require the exact offline build and its matching source kit. This command has no network client.
 use super::*;
 use crate::archive;
 use std::io::Read;
 use zip::ZipArchive;
 
-const VENDOR: &str = "ffmpeg-9.1-essentials_build";
-const ARCHIVE_SHA: &str = "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd";
-const ENCODER_SHA: &str = "ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07";
-const VENDOR_BYTES: u64 = 119_467_219;
+const VENDOR: &str = "snapperdrop-ffmpeg-9.1";
+const ARCHIVE_SHA: &str = "172c4755c15d9e06fa7224c182cf95e8af370c1c0f9f7900a96ef1e21c2872ee";
+const ENCODER_SHA: &str = "7b51b6d89f298cc582b7ae618c65fffba517fc922b06e8cc4e929db848b986c8";
+const VENDOR_BYTES: u64 = 12_721_056;
+const SOURCE: &str = "SnapperDrop-FFmpeg-9.1-windows-x64-sources.zip";
+const SOURCE_SHA: &str = "c8d1b0961dcc5ab6a780bbdbb31d4f4b5e2c6902bceff796f4f00c88ff0546c8";
 pub(super) const EXTRAS: &[&str] = &[
     "ffmpeg.exe",
     "FFmpeg-GPLv3.txt",
@@ -26,13 +28,25 @@ fn read_limited(path: &Path, max: u64) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
+fn require_source(input: &Path) -> Result<()> {
+    let source = read_limited(&input.with_file_name(SOURCE), 32 * 1024 * 1024)
+        .map_err(|_| io::Error::other(format!("Expected adjacent {SOURCE}")))?;
+    if archive::digest(&source) != SOURCE_SHA {
+        return Err(io::Error::other(
+            "FFmpeg corresponding source checksum mismatch",
+        ));
+    }
+    Ok(())
+}
+
 fn vendor_files(input: &Path, stage: &Path) -> Result<()> {
     let bytes = read_limited(input, VENDOR_BYTES)?;
     if bytes.len() as u64 != VENDOR_BYTES || archive::digest(&bytes) != ARCHIVE_SHA {
         return Err(io::Error::other(
-            "Expected the pinned Gyan FFmpeg 9.1 essentials ZIP",
+            "Expected the pinned SnapperDrop FFmpeg 9.1 input ZIP",
         ));
     }
+    require_source(input)?;
     let mut zip = ZipArchive::new(Cursor::new(bytes))?;
     // Map three known entries to fixed names. Never extract a caller-supplied path.
     for (inner, dest) in [
@@ -58,12 +72,12 @@ fn vendor_files(input: &Path, stage: &Path) -> Result<()> {
         stage.join(EXTRAS[3]),
         format!(
             "{TEST} Local evaluation only. Do not redistribute or submit to the Store.\n\
-        SnapperDrop {VERSION} launches the separate FFmpeg 9.1 essentials program from Gyan.\n\
+        SnapperDrop {VERSION} launches the separate FFmpeg 9.1 software encoder.\n\
         No additional installation is needed. SNAPPERDROP_FFMPEG overrides this copy.\n\
         License: GPL version 3. See FFmpeg-GPLv3.txt and FFmpeg-README.txt.\n\
-        Vendor: https://www.gyan.dev/ffmpeg/builds/\n\
-        Original archive SHA-256: {ARCHIVE_SHA}\nFFmpeg executable SHA-256: {ENCODER_SHA}\n\
-        The corresponding-source package has not been verified for public distribution.\n\n\
+        Matching source archive: {SOURCE}\nSource SHA-256: {SOURCE_SHA}\n\
+        Build input SHA-256: {ARCHIVE_SHA}\nFFmpeg executable SHA-256: {ENCODER_SHA}\n\
+        Keep the matching source archive. Review licensing and distribution terms before release.\n\n\
         로컬 시험 전용입니다. 외부 재배포 및 Store 제출용이 아닙니다.\n\
         FFmpeg가 포함돼 있습니다. 별도 설치 없이 녹화를 시험하세요.\n\
         SNAPPERDROP_FFMPEG 환경 변수를 설정했다면 해당 파일을 먼저 사용합니다.\n"
@@ -92,7 +106,7 @@ pub(crate) fn bundle(input: &Path, msix: bool) -> Result<()> {
         .open(root.join(NOTICE))?;
     writeln!(
         notices,
-        "\nFFmpeg 9.1 essentials (GPLv3) - see MEDIA.txt, FFmpeg-GPLv3.txt and FFmpeg-README.txt."
+        "\nFFmpeg 9.1 (GPLv3) - see MEDIA.txt, FFmpeg-GPLv3.txt and FFmpeg-README.txt."
     )?;
     drop(notices);
     if msix {
@@ -144,6 +158,18 @@ mod tests {
         fs::write(&zip, b"not a vendor archive").unwrap();
         assert!(vendor_files(&zip, dir.path()).is_err());
         assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn requires_matching_adjacent_source() {
+        let dir = tempfile::tempdir().unwrap();
+        let input = dir.path().join("input.zip");
+        assert!(require_source(&input).is_err());
+        fs::write(dir.path().join(SOURCE), b"unrelated sources").unwrap();
+        assert_eq!(
+            require_source(&input).unwrap_err().to_string(),
+            "FFmpeg corresponding source checksum mismatch"
+        );
     }
 
     #[test]

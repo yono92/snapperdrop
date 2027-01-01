@@ -3,7 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       mac_tests_only:
-        description: Run Mac checks without packaging or uploading applications
+        description: Run only the selected macOS hosts
+        type: boolean
+        default: false
+      mac_candidates:
+        description: Also build and verify temporary Mac ZIPs in Mac-only mode
         type: boolean
         default: false
       mac_test_arch:
@@ -97,18 +101,62 @@ jobs:
           fi
           "$encoder" -version
           echo "SNAPPERDROP_FFMPEG=$encoder" >> "$GITHUB_ENV"
+      - name: Encode and decode a private two-color Mac window
+        if: runner.os == 'macOS'
+        timeout-minutes: 2
+        run: |
+          xcrun clang -fobjc-arc -fblocks -mmacosx-version-min=13.0 tests/macos-window.m \
+            -framework AppKit -framework ApplicationServices -framework Carbon -framework CoreVideo \
+            -framework CoreMedia -framework CoreGraphics -framework ScreenCaptureKit \
+            -o "$RUNNER_TEMP/window-check"
+          "$RUNNER_TEMP/window-check" | "$SNAPPERDROP_FFMPEG" -v error -nostdin -f rawvideo \
+            -pixel_format rgba -video_size 320x180 -framerate 30 -i - -c:v libx264 -pix_fmt yuv420p "$RUNNER_TEMP/window.mp4"
+          "$SNAPPERDROP_FFMPEG" -v error -nostdin -xerror -i "$RUNNER_TEMP/window.mp4" \
+            -vf scale=1:1 -pix_fmt rgb24 -f rawvideo "$RUNNER_TEMP/window.rgb"
+          python3 - "$RUNNER_TEMP/window.rgb" <<'PY'
+          import pathlib, sys
+          data = pathlib.Path(sys.argv[1]).read_bytes()
+          assert len(data) == 60 * 3
+          for i in range(60):
+              red, green, blue = data[i*3:i*3+3]
+              assert red < 60 and (green > 190 and blue < 60 if i < 30 else blue > 190 and green < 60)
+          print("Decoded 60 green/blue frames in order")
+          PY
       - name: Verify synthetic recording and media on macOS
         if: runner.os == 'macOS'
         timeout-minutes: 5
         run: |
           cargo test --locked --all-features --lib storage::video::tests -- --include-ignored --test-threads=1 --skip continuous_half_hour --skip rate_quality_matrix
       - name: Package local test build
-        if: ${{ !inputs.mac_tests_only }}
+        if: ${{ !inputs.mac_tests_only || inputs.mac_candidates }}
         run: cargo run --locked --features release-tools --bin snapper-release -- pack ${{ env.CHANNEL }} --candidate
+      - name: Verify the extracted Mac app and its protocol
+        if: runner.os == 'macOS' && (!inputs.mac_tests_only || inputs.mac_candidates)
+        run: |
+          cd artifacts/candidates/*/"$CHANNEL"
+          shasum -a 256 --check SHA256SUMS.txt
+          ditto -x -k SnapperDrop-*.zip "$RUNNER_TEMP/unpacked"
+          cd "$RUNNER_TEMP/unpacked"
+          codesign --verify --deep --strict SnapperDrop.app
+          plutil -lint SnapperDrop.app/Contents/Info.plist
+          lipo -verify_arch "$(uname -m)" SnapperDrop.app/Contents/MacOS/SnapperDrop
+          python3 - <<'PY'
+          import json, subprocess
+          commands = [
+              dict(id=1, method='initialize', params=dict(protocolVersion='2025-06-18', capabilities={}, clientInfo=dict(name='qa',version='1'))),
+              dict(method='notifications/initialized'),
+              dict(id=2, method='tools/list', params={}),
+          ]
+          pipe = ''.join(json.dumps(dict(jsonrpc='2.0', **cmd))+'\n' for cmd in commands)
+          p = subprocess.run(['SnapperDrop.app/Contents/MacOS/SnapperDrop','--mcp'],
+                             input=pipe, text=True, capture_output=True, check=True, timeout=20)
+          tools = json.loads(p.stdout.splitlines()[-1])['result']['tools']
+          assert len(tools) == 6 and any(t['name']=='request_video_review' for t in tools)
+          PY
       - uses: actions/upload-artifact@v4
-        if: ${{ !inputs.mac_tests_only }}
+        if: ${{ !inputs.mac_tests_only || inputs.mac_candidates }}
         with:
           name: test-${{ env.CHANNEL }}
           path: artifacts/candidates/*/${{ env.CHANNEL }}/*
           if-no-files-found: error
-          retention-days: 7
+          retention-days: ${{ inputs.mac_tests_only && 1 || 7 }}

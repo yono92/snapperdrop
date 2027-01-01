@@ -19,11 +19,18 @@ fn executable() -> Option<PathBuf> {
         .ok()
         .and_then(|p| p.parent().map(|d| d.join(name)));
     let path = std::env::var_os("PATH").unwrap_or_default();
+    // Finder-launched apps often inherit a minimal PATH. Only probe the
+    // usual absolute Homebrew locations after the user's explicit choices.
+    #[cfg(target_os = "macos")]
+    let extra = ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"].map(PathBuf::from);
+    #[cfg(not(target_os = "macos"))]
+    let extra: [PathBuf; 0] = [];
     std::env::var_os("SNAPPERDROP_FFMPEG")
         .map(PathBuf::from)
         .into_iter()
         .chain(bundled)
         .chain(std::env::split_paths(&path).map(|p| p.join(name)))
+        .chain(extra)
         .find(|p| p.is_absolute() && p.is_file())
 }
 pub(crate) fn available() -> bool {

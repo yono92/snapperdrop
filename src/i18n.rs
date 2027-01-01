@@ -274,6 +274,12 @@ messages! {
     quit_app, "SnapperDrop 종료", "Quit SnapperDrop";
 }
 
+#[cfg(unix)]
+messages! {
+    desktop_capture_labels;
+    video_screen, "전체 화면", "Screen";
+}
+
 #[cfg(target_os = "macos")]
 messages! {
     mac_permission_labels;
@@ -294,7 +300,6 @@ messages! {
     wayland_labels;
     system_picker, "시스템 선택기 · 전체 화면 포함 가능", "System picker · may capture all screens";
     portal_area, "포털에서 이 캡처 방식을 지원하지 않습니다.", "The portal does not support this capture mode.";
-    video_screen, "전체 화면", "Screen";
     desktop_screen, "전체 화면 캡처 (모든 모니터)", "Capture entire desktop (all displays)";
     choose_monitor, "전체 화면 · 모니터 클릭", "Full screen · Click a monitor";
     portal_copy, "복사 실패. wl-clipboard 설치를 확인하세요.", "Copy failed. Check that wl-clipboard is installed.";

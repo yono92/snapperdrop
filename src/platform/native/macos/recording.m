@@ -98,19 +98,26 @@ static bool sd_stereo(const AudioBufferList *list, size_t frames, int16_t *out) 
         self.failed=YES; return;
     }
     if(!count)return;
-    struct { AudioBufferList list; AudioBuffer extra; } buffers={0};
-    CMBlockBufferRef block=NULL;
-    size_t needed=0;
-    OSStatus status=CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer(sample,&needed,&buffers.list,
-        sizeof(buffers),NULL,NULL,kCMSampleBufferFlag_AudioBufferList_Assure16ByteAlignment,&block);
+    // Give Core Media one correctly sized buffer per plane. Some SDKs
+    // reject a single oversized AudioBufferList for interleaved stereo.
+    const bool planar=(fmt->mFormatFlags & kAudioFormatFlagIsNonInterleaved)!=0;
+    const UInt32 planes=planar ? 2 : 1, channels=2/planes;
+    const UInt32 bytes=(UInt32)count*channels*sizeof(float);
+    if(fmt->mBytesPerFrame!=channels*sizeof(float)){self.failed=YES;return;}
+    __attribute__((objc_precise_lifetime)) NSMutableData *layout=[NSMutableData dataWithLength:offsetof(AudioBufferList,mBuffers)+planes*sizeof(AudioBuffer)];
+    __attribute__((objc_precise_lifetime)) NSMutableData *samples=[NSMutableData dataWithLength:(NSUInteger)bytes*planes];
+    AudioBufferList *list=layout.mutableBytes;
+    list->mNumberBuffers=planes;
+    for(UInt32 i=0;i<planes;i++){
+        list->mBuffers[i]=(AudioBuffer){channels,bytes,(uint8_t *)samples.mutableBytes+i*bytes};
+    }
+    OSStatus status=CMSampleBufferCopyPCMDataIntoAudioBufferList(sample,0,(int32_t)count,list);
     NSMutableData *pcm=[NSMutableData dataWithLength:(NSUInteger)count*4];
-    bool valid=status==noErr && needed<=sizeof(buffers) && sd_stereo(&buffers.list,(size_t)count,pcm.mutableBytes);
+    bool valid=status==noErr && sd_stereo(list,(size_t)count,pcm.mutableBytes);
 #ifdef SD_TEST_SAMPLE
-    fprintf(stderr,"PCM status %d, required %zu, buffers %u, channels %u, bytes %u, valid %d\n",
-        (int)status,needed,buffers.list.mNumberBuffers,buffers.list.mBuffers[0].mNumberChannels,
-        buffers.list.mBuffers[0].mDataByteSize,valid);
+    fprintf(stderr,"PCM status %d, planes %u, channels %u, bytes %u, valid %d\n",
+        (int)status,planes,channels,bytes,valid);
 #endif
-    if(block)CFRelease(block);
     double pts=CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sample));
     if(!valid || !isfinite(pts)){self.failed=YES; return;}
     if(!self.pcm)self.pcm=[NSMutableData data];

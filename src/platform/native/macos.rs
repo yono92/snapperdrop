@@ -1,11 +1,13 @@
 //! Register AppKit objects and begin drags on the Iced window thread.
 mod keys;
+mod recording;
+pub(crate) use recording::video;
 use super::{
     unix::{self, Events},
     CaptureTarget, Signal,
 };
 use crate::{
-    app::core::Transfer,
+    app::core::Delivery as Transfer,
     domain::{Code, Outcome},
     i18n::Language,
     preferences::Preferences,

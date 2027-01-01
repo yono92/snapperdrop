@@ -228,13 +228,15 @@ pub(super) fn send(list: &[u8]) -> Result<Outcome> {
                 if let Some(to) = target {
                     if down {
                         src.message(to, a.XdndPosition, [0, xy, CURRENT_TIME, a.XdndActionCopy])?;
-                    } else if accepted {
+                    } else if accepted && !requested_uris {
                         src.message(to, a.XdndDrop, [0, CURRENT_TIME, 0, 0])?;
                         dropped = true;
                         deadline = Instant::now() + Duration::from_secs(10);
                     } else if requested_uris {
-                        // GTK file managers can require URIs before accepting a copy.
-                        // Offer again only after button-up so a hover reveals no path.
+                        // Firefox accepts the drag even when its preflight URI request
+                        // was refused. It caches that empty response until a fresh Enter.
+                        // Renew the offer on release for both Firefox and GTK.
+                        accepted = false;
                         src.message(to, a.XdndLeave, [0; 4])?;
                         src.message(to, a.XdndEnter, [to.version << 24, a.UriList, 0, 0])?;
                         src.message(to, a.XdndPosition, [0, xy, CURRENT_TIME, a.XdndActionCopy])?;

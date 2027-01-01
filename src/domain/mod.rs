@@ -37,6 +37,8 @@ pub enum Code {
     CaptureFailed,
     ClipboardFailed,
     WindowFailed,
+    VideoEncoder,
+    VideoAudio,
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq)]
@@ -75,6 +77,7 @@ pub struct Selection {
 // 이후 Book::drag가 IPC와 동일한 규칙으로 소속과 순서를 다시 검증한다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DragTarget {
+    Video,
     Photo(usize),
     Bundle,
 }
@@ -89,7 +92,7 @@ impl DragTarget {
             Self::Bundle if job.photos.len() >= 2 && job.result.is_none() => {
                 (Kind::Bundle, job.photos.iter().map(|p| p.id.clone()).collect())
             }
-            Self::Bundle => return Err(Code::InvalidSelection),
+            Self::Bundle | Self::Video => return Err(Code::InvalidSelection),
         };
         Ok(Selection { job_id: job.id.clone(), revision: job.revision, kind, photo_ids })
     }

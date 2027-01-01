@@ -17,6 +17,7 @@ pub(super) struct Server(Mutex<()>);
 impl Tool {
     fn definition(self) -> Definition {
         let action = match self {
+            Self::Video=>"Ask the user to share a selected range of a completed SnapperDrop video. Never starts recording.",
             Self::Region => "Ask the user to select a screen region in SnapperDrop.",
             Self::Window => "Ask the user to select a window in SnapperDrop.",
             Self::Screen => "Ask for a screen capture in SnapperDrop. Scope depends on the operating system and may include all displays on Wayland.",
@@ -24,7 +25,12 @@ impl Tool {
             Self::Group => "Request the newest unexpired group in order (up to five images). Requires recent and group access.",
         };
         let schema = json!({"type":"object","properties":{},"additionalProperties":false});
-        Definition::new(self.name(), format!("{action} Returns PNG only after the user reviews and shares. The user controls the final selection."), schema.as_object().unwrap().clone())
+        let kind = if self == Self::Video {
+            "an embedded MP4 or timestamped PNGs"
+        } else {
+            "PNG"
+        };
+        Definition::new(self.name(), format!("{action} Returns {kind} only after the user reviews and shares. The user controls the final selection."), schema.as_object().unwrap().clone())
     }
 }
 
@@ -78,6 +84,27 @@ impl ServerHandler for Server {
             Err(Failure::Busy)
         };
         Ok(match result {
+            Ok(items) if tool == Tool::Video => {
+                use rmcp::model::ResourceContents;
+                let mut blocks = Vec::new();
+                for bytes in items {
+                    if bytes.starts_with(b"SDVF") {
+                        let ms = u32::from_be_bytes(bytes[4..8].try_into().unwrap());
+                        blocks.push(ContentBlock::text(format!("Frame at {ms} ms")));
+                        blocks.push(ContentBlock::image(STANDARD.encode(&bytes[8..]), "image/png"));
+                    } else {
+                        static ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+                        let id = ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        let blob = ResourceContents::blob(
+                            STANDARD.encode(bytes),
+                            format!("snapperdrop://review/{id}"),
+                        )
+                        .with_mime_type("video/mp4");
+                        blocks.push(ContentBlock::resource(blob));
+                    }
+                }
+                CallToolResult::success(blocks)
+            }
             Ok(images) => CallToolResult::success(
                 images
                     .into_iter()

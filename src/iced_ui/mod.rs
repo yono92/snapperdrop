@@ -14,6 +14,7 @@ mod tray;
 mod tools;
 mod updates;
 mod work;
+mod video;
 
 use crate::{
     app::core::{self, Library, Transfer},
@@ -118,6 +119,7 @@ impl CardWindow {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Page {
     Main,
+    Video,
     Ai,
     AiRequest,
     Tools,
@@ -136,6 +138,7 @@ enum Page {
 
 #[derive(Clone)]
 enum Control {
+    Video(video::Intent),
     Ai(ai::Intent),
     Menu(bool),
     Tool(tools::Action),
@@ -170,6 +173,7 @@ struct Startup {
 }
 
 struct Trial {
+    video:video::State,
     mcp: Option<ai::Pending>,
     mcp_failed: bool,
     tools: tools::State,
@@ -197,7 +201,7 @@ struct Trial {
     pending_tray: Option<(i32, i32)>,
     #[cfg(unix)]
     pending_settings: bool,
-    keys: [bool; 2],
+    keys: [bool; 4],
     prefs: Preferences,
     settings_file: Option<PathBuf>,
     lang: Language,
@@ -212,7 +216,9 @@ struct Trial {
 
 #[derive(Clone)]
 enum Message {
+    Video(video::Event),
     AiRequest(Result<crate::mcp::Request, ()>),
+    AiClip(u64,Result<Arc<crate::storage::video::Review>,Code>),
     AiPreview(u64, Result<Arc<ai::Preview>, Code>),
     PinDrag(window::Id),
     Text(u64, Result<String, Code>),
@@ -310,6 +316,7 @@ impl Trial {
         let (tray, keys) = start.desktop.as_ref().map(|d| (d.tray, d.keys)).unwrap_or_default();
 
         let mut state = Self {
+            video:video::State::default(),
             mcp: None,
             mcp_failed: false,
             tools: tools::State::default(),
@@ -409,6 +416,9 @@ impl Trial {
         let input = if self.desktop.is_some() && self.prefs.mcp_enabled && !self.mcp_failed {
             Subscription::batch([input, Subscription::run(crate::mcp::listen).map(Message::AiRequest)])
         } else { input };
+        if self.video.session.is_some(){
+            return Subscription::batch([input,iced::time::every(Duration::from_millis(150)).map(|_|Message::Tick)]);
+        }
         if !recovering && self.mcp.is_none() && self.jobs.is_empty() && self.held.is_empty() {
             input
         } else {
@@ -480,6 +490,9 @@ impl Trial {
     }
 
     fn display(&mut self, page: Page) -> Task<Message> {
+        if self.page==Page::Video && page!=Page::Video && self.video.session.is_none(){
+            self.video.reset_options();
+        }
         if self.card.phase == Phase::Closing {
             self.deferred = Some(Action::Recent);
             return Task::none();
@@ -543,6 +556,7 @@ impl Trial {
     }
 
     fn invoke(&mut self, action: Action) -> Task<Message> {
+        if self.video.busy()||self.card.active.is_some(){return Task::none();}
         if self.fixtures || self.book.idle().is_err() {
             return Task::none();
         }
@@ -571,6 +585,12 @@ impl Trial {
     }
 
     fn control(&mut self, intent: Control) -> Task<Message> {
+        if self.card.active.is_some() && self.page==Page::Video{return Task::none();}
+        if let Control::Video(action)=intent{return self.video_intent(action);}
+        if self.video.busy(){
+            if matches!(intent,Control::Quit|Control::Page(Page::Main)){return self.video_close(matches!(intent,Control::Quit));}
+            return Task::none();
+        }
         if self.book.idle().is_err() {
             return Task::none();
         }
@@ -674,6 +694,20 @@ impl Trial {
     }
 
     fn handle_signal(&mut self, signal: Signal) -> Task<Message> {
+        if let Signal::Video(pause)=signal{return self.video_key(pause);}
+        if self.page==Page::Video&&self.card.active.is_some(){return Task::none();}
+        if self.video.busy(){
+            return match signal{
+                #[cfg(unix)]
+                Signal::Quit=>self.video_close(true),
+                #[cfg(unix)]
+                Signal::Invoke(Action::Recent)|Signal::Hotkey(Action::Recent)|Signal::Settings=>self.video_reveal(),
+                #[cfg(windows)]
+                Signal::Tray{..}=>window::gain_focus(self.card.key.id),
+                _=>Task::none(),
+            };
+        }
+
         if self.mcp.is_some() && matches!(signal, Signal::Invoke(_) | Signal::Hotkey(_)) {
             return Task::none();
         }
@@ -713,6 +747,7 @@ impl Trial {
             Signal::TrayUnavailable => self.tray = false,
             #[cfg(target_os = "linux")]
             Signal::PortalKeys(keys) => self.keys = keys,
+            Signal::Video(_) => unreachable!(),
             Signal::TrayReady => {
                 self.tray = true;
                 #[cfg(windows)]
@@ -730,7 +765,7 @@ impl Trial {
                 }
                 self.tray = false;
                 self.pending_tray = None;
-                self.keys = [false; 2];
+                self.keys = [false; 4];
                 self.binding = None;
                 self.recording = None;
                 self.status = self.lang.tray_failed();
@@ -746,6 +781,7 @@ impl Trial {
     }
 
     fn start(&mut self, target: Target) -> Result<Task<Message>, Code> {
+        if target==Target::Video {return self.video_drag();}
         let job = self.job.as_ref().ok_or(Code::StaleJob)?;
         let selection = target.selection(job)?;
         let transfer = Transfer::reserve(&mut self.book, selection, Instant::now())?;
@@ -756,12 +792,14 @@ impl Trial {
         }
         self.card.active = Some(id);
         self.status = self.lang.drag_hint();
-        Ok(native::start(self.card.key.id, transfer).map(move |result| Message::Finished(id, result)))
+        Ok(native::start(self.card.key.id, core::Delivery::Photos(transfer)).map(move |result| Message::Finished(id, result)))
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
         let message = match message {
+            Message::Video(event)=>return self.video_event(event),
             Message::AiRequest(request) => return self.mcp_request(request),
+            Message::AiClip(id,result)=>return self.mcp_clip(id,result),
             Message::AiPreview(id, result) => return self.mcp_preview(id, result),
             other => other,
         };
@@ -852,7 +890,7 @@ impl Trial {
             }
             Message::Press(key, seq, target)
                 if seq == self.seq
-                    && self.page == Page::Main
+                    && ((self.page==Page::Main && target!=Target::Video)||(self.page==Page::Video && target==Target::Video && !self.video.busy()))
                     && !self.menu_open
                     && self.book.idle().is_ok() =>
             {
@@ -900,7 +938,7 @@ impl Trial {
                     native::cancel_drag();
                     return Task::none();
                 }
-                if self.book.idle().is_err() {
+                if self.book.idle().is_err() || self.card.active.is_some() {
                     return Task::none();
                 }
                 if self.menu_open {
@@ -916,6 +954,15 @@ impl Trial {
                 #[cfg(windows)]
                 if let Some(task) = self.integration_key(&key, modifiers) {
                     return task;
+                }
+                if self.page==Page::Video && self.video.session.is_some(){
+                    use keyboard::key::Named;
+                    return match key {
+                        keyboard::Key::Named(Named::Escape)=>self.video_close(false),
+                        keyboard::Key::Named(Named::Space)=>self.video_key(true),
+                        keyboard::Key::Named(Named::Enter)=>self.video_key(false),
+                        _=>Task::none(),
+                    };
                 }
                 if self.page == Page::Main
                     && !self.fixtures
@@ -963,7 +1010,7 @@ impl Trial {
                 }
             }
             Message::Finished(id, outcome) if self.card.active == Some(id) => {
-                if self.book.finish_drag(id, outcome, now).is_none() {
+                if self.page!=Page::Video && self.book.finish_drag(id, outcome, now).is_none() {
                     return Task::none();
                 }
                 self.status = match outcome {
@@ -1058,6 +1105,7 @@ impl Trial {
     }
 
     fn tick(&mut self, now: Instant) -> Task<Message> {
+        if let Some(task)=self.video_tick(){return task;}
         if self.mcp_expired(now) {
             self.dismiss_mcp(crate::mcp::Failure::Expired);
             self.status = self.lang.ai_expired();
@@ -1082,7 +1130,7 @@ impl Trial {
                     .job
                     .as_ref()
                     .is_some_and(|j| self.book.snapshot(now).active_job_id.as_ref() == Some(&j.id));
-                return self.show(if same_job { self.page } else { Page::Main });
+                return self.show(if same_job || self.page==Page::Video { self.page } else { Page::Main });
             }
             self.refresh();
             self.thumbnails.clear();
@@ -1115,6 +1163,7 @@ impl Trial {
     }
 
     fn close(&mut self) -> Task<Message> {
+        if self.video.busy(){return self.video_close(false);}
         if self.work.is_some() || self.card.phase == Phase::Dormant {
             return Task::none();
         }
@@ -1155,12 +1204,14 @@ impl Trial {
                 .and_then(|d| d.service.label(i))
                 .unwrap_or_else(|| self.lang.unbound().into());
         }
-        self.prefs.get(which).label()
+        let key=self.prefs.get(which);
+        if key==Shortcut::NONE {self.lang.unbound().to_owned()}else{key.label()}
     }
 }
 
 impl Drop for Trial {
     fn drop(&mut self) {
+        if let Some(session)=&self.video.session{session.stop();}
         let now = Instant::now();
         core::release(&self.root, self.book.close(now), now);
     }

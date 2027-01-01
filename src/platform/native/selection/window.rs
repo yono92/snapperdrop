@@ -22,9 +22,16 @@ enum Hit {
 }
 
 fn shell(class: &[u16]) -> bool {
-    ["Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Progman", "WorkerW", "#32768", "tooltips_class32"]
-        .iter()
-        .any(|name| class.iter().copied().eq(name.encode_utf16()))
+    [
+        "Shell_TrayWnd",
+        "Shell_SecondaryTrayWnd",
+        "Progman",
+        "WorkerW",
+        "#32768",
+        "tooltips_class32",
+    ]
+    .iter()
+    .any(|name| class.iter().copied().eq(name.encode_utf16()))
 }
 
 fn inspect(hwnd: HWND, point: Option<Pt>) -> Hit {
@@ -43,7 +50,12 @@ fn inspect(hwnd: HWND, point: Option<Pt>) -> Hit {
         if GetWindowRect(hwnd, &mut r) == 0 {
             return Hit::Skip;
         }
-        let rect = |r: RECT| BoxPx { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+        let rect = |r: RECT| BoxPx {
+            left: r.left,
+            top: r.top,
+            right: r.right,
+            bottom: r.bottom,
+        };
         if point.is_some_and(|p| !rect(r).contains(p)) {
             return Hit::Skip;
         }
@@ -84,7 +96,12 @@ fn inspect(hwnd: HWND, point: Option<Pt>) -> Hit {
         {
             return Hit::Blocked;
         }
-        Hit::App(Window { handle: hwnd as isize, process: pid, thread, rect })
+        Hit::App(Window {
+            handle: hwnd as isize,
+            process: pid,
+            thread,
+            rect,
+        })
     }
 }
 
@@ -114,6 +131,19 @@ pub(super) fn at(point: Pt) -> Option<Window> {
 }
 
 impl Window {
+    pub fn follow(self) -> Result<Self, Code> {
+        if let Hit::App(next) = inspect(self.handle as HWND, None) {
+            let size = |r: BoxPx| (r.right - r.left, r.bottom - r.top);
+            if next.process == self.process
+                && next.thread == self.thread
+                && size(next.rect) == size(self.rect)
+            {
+                return Ok(next);
+            }
+        }
+        Err(Code::WindowFailed)
+    }
+
     pub fn verify(self) -> Result<(), Code> {
         match inspect(self.handle as HWND, None) {
             Hit::App(w) if w == self => Ok(()),
@@ -180,6 +210,26 @@ mod tests {
                 assert_eq!(target.rect.right - target.rect.left, 240);
                 let worker = std::thread::spawn(move || {
                     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+                    if crate::storage::video::available() {
+                        let stream = super::super::frame::Stream::start(target,true)?;
+                        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+                        let mut frame = None;
+                        for _ in 0..120 {
+                            if let Some(pixels) = stream.next()? {
+                                frame = Some(pixels);
+                            }
+                            if std::time::Instant::now() > deadline {
+                                break;
+                            }
+                            std::thread::sleep(std::time::Duration::from_millis(4));
+                        }
+                        let frame = frame.ok_or(Code::CaptureFailed)?;
+                        assert_eq!(frame.dimensions(), (240, 160));
+                        assert_eq!(
+                            frame.get_pixel(140, 80).0,
+                            super::super::frame::read(target)?.get_pixel(140, 80).0
+                        );
+                    }
                     super::super::frame::read(target)
                 });
                 while !worker.is_finished() {
@@ -209,7 +259,13 @@ mod tests {
     }
     #[test]
     fn desktop_and_taskbars_are_not_window_targets() {
-        for class in ["Progman", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "WorkerW", "#32768"] {
+        for class in [
+            "Progman",
+            "Shell_TrayWnd",
+            "Shell_SecondaryTrayWnd",
+            "WorkerW",
+            "#32768",
+        ] {
             assert!(shell(&class.encode_utf16().collect::<Vec<_>>()));
         }
         assert!(!shell(&"Notepad".encode_utf16().collect::<Vec<_>>()));

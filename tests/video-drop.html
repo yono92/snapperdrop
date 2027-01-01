@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'">
+<title>SnapperDropProbe</title>
+<style>
+  body { margin: 0; background: #142345; color: white; font: 18px system-ui, sans-serif; }
+  main { margin: 54px; padding: 38px; border: 2px dashed #6a9eaa; border-radius: 18px }
+  strong { color: #68e6c2; font-size: 16px; letter-spacing: .06em }
+  pre { font: 14px monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: #c4dadf }
+</style>
+<main>
+  <strong>SNAPPERDROP · LOCAL FILE TEST</strong>
+  <h1>Drop one MP4 here</h1>
+  <p>The browser compares the file with a local SHA-256 digest.</p>
+  <pre>No file is uploaded.</pre>
+</main>
+<script>
+  const finish = (title, label, detail) => {
+    document.title = title
+    document.querySelector("h1").textContent = label
+    document.querySelector("pre").textContent = detail
+  }
+  window.ondragenter = event => event.preventDefault()
+  window.ondragover = event => {
+    event.preventDefault()
+    event.dataTransfer.dropEffect = "copy"
+  }
+  window.ondrop = async event => {
+    event.preventDefault()
+    const files = event.dataTransfer.files
+    if (files.length !== 1 || !files[0].name.endsWith(".mp4")) {
+      return finish("CountFailed", "Expected a single MP4", `Received ${files.length} files`)
+    }
+    const file = files[0]
+    try {
+      const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer())
+      const hash = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, "0")).join("")
+      const ok = hash === location.hash.slice(1)
+      finish(ok ? "SnapperVerified" : "DigestFailed", ok ? "File contents match" : "Digest mismatch",
+        `${file.name} · ${file.size} bytes\n\nSHA-256\n${hash}`)
+    } catch {
+      finish("ReadFailed", "Could not read the file", "")
+    }
+  }
+</script>
+</html>

@@ -2,6 +2,7 @@
 mod integration;
 mod style;
 mod ai;
+mod video;
 use super::{tray, Binding, Control, Locale, Message, Page, Preferences, Size, Target, Trial, LIMIT};
 use iced::{
     border, mouse,
@@ -112,13 +113,23 @@ pub(super) fn layout(state: &Trial) -> window::Settings {
         let height = match state.page {
             #[cfg(windows)]
             Page::Integration => 516.,
-            Page::Settings if state.updater.portable => 500.,
-            Page::Settings => 424.,
-            Page::Ai => 426.,
+            Page::Settings if state.updater.portable => 578.,
+            Page::Settings => 502.,
+            Page::Ai => 466.,
             Page::AiRequest if state.mcp.as_ref().is_some_and(|p| {
                 matches!(p.stage, super::ai::Stage::Ask)
             }) => 280.,
             Page::AiRequest => 426.,
+            Page::Video => if let Some(session)=&state.video.session{
+                if session.stage()==crate::storage::video::Stage::Ready{226.}else{192.}
+            }
+                else if state.video.setup||state.video.movie.is_none(){
+                    let selected=state.video.system||state.video.mic;
+                    let effects=state.video.clicks || state.video.cursor || state.video.navigation;
+                    460.+if selected{86.}else{0.}+if effects{136.}else{0.}
+                        +if state.video.effects && effects{250.}else{0.}
+                        +if state.status.is_empty(){0.}else{40.}
+                }else{492.},
             Page::Tools => 512.,
             Page::History => 158. + 43. * state.jobs.len().max(1) as f32,
             #[cfg(target_os = "linux")]
@@ -348,7 +359,7 @@ fn toolbar(state: &Trial) -> Element<'_, Message> {
             actions = actions.push(text(state.lang.full()).size(12).style(subtle));
         }
     } else {
-        actions = actions.push(Space::new().width(Fill)).push(item(
+        actions = actions.push(item(EDIT,state.lang.video(),Control::Video(super::video::Intent::Open),Kind::Soft)).push(Space::new().width(Fill)).push(item(
             CAPTURE,
             state.lang.capture(),
             Control::Capture(false),
@@ -362,7 +373,7 @@ fn main_card(state: &Trial) -> Element<'_, Message> {
     let content: Element<'_, Message> = if state.thumbnails.is_empty() {
         let label = if state.status.is_empty() { state.lang.select_screen() } else { state.status };
         let keys = match state.keys {
-            [true, true] => {
+            [true, true, ..] => {
                 state.lang.keys(state.shortcut_label(Binding::Capture), state.shortcut_label(Binding::Recent))
             }
             _ if state.system_shortcuts() => state.lang.launcher().to_owned(),
@@ -428,13 +439,15 @@ fn content(state: &Trial) -> Column<'_, Message> {
     let count = state.thumbnails.len();
     let mut body = column![header(state)].spacing(8);
     match state.page {
+        Page::Video => return body.push(video::panel(state)),
         Page::Ai => return body.push(ai::panel(state)),
         Page::AiRequest => return body.push(ai::review(state)),
         Page::Tools => {
             use super::tools::Action;
             let lang = state.lang;
             let item = |label, intent| action(state, label, Control::Tool(intent), false).width(Fill);
-            body = body.push(text(lang.tools()).size(15).font(BOLD));
+            body = body.push(text(lang.tools()).size(15).font(BOLD))
+                .push(action(state,lang.video(),Control::Video(super::video::Intent::Open),true).width(Fill));
             if !state.status.is_empty() {
                 body = body.push(text(state.status).size(12).style(subtle));
             }
@@ -580,10 +593,12 @@ fn content(state: &Trial) -> Column<'_, Message> {
                     Binding::Capture => l.capture(),
                     Binding::Recent => l.recent(),
                     Binding::Copy => l.copy_key(),
+                    Binding::Video=>l.video_key(),
+                    Binding::Pause=>l.video_pause_key(),
                 };
                 let recording = state.recording == Some(which);
                 let key = state.prefs.get(which);
-                let missing = which.index().is_some_and(|i| !state.keys[i]);
+                let missing = key!=crate::preferences::Shortcut::NONE && which.index().is_some_and(|i| !state.keys[i]);
                 let label = if recording {
                     l.record().to_string()
                 } else if missing && !state.system_shortcuts() {
@@ -619,7 +634,7 @@ fn content(state: &Trial) -> Column<'_, Message> {
                 state.notice
             } else if state.system_shortcuts() {
                 l.portal_keys()
-            } else if state.keys.contains(&false) {
+            } else if state.keys[..2].contains(&false) {
                 l.busy_key()
             } else {
                 l.shortcut_help()
@@ -846,6 +861,7 @@ fn tray_menu(state: &Trial, menu: &tray::Popup) -> Element<'static, Message> {
         entry(Item::Recent, HISTORY, state.lang.recent(), shortcut(1)),
         divider(),
         entry(Item::Settings, SETTINGS, state.lang.settings(), badge),
+        entry(Item::Video, EDIT, state.lang.video(),None),
         entry(Item::Quit, '\u{e7e8}', state.lang.quit(), None),
     ])
     .padding(iced::Padding { top: 6., ..iced::Padding::new(8.) })
@@ -864,7 +880,7 @@ pub(super) fn view(state: &Trial, id: window::Id) -> Element<'_, Message> {
         return container(column![row![handle,close].align_y(Alignment::Center),preview])
             .padding([0,4]).width(Fill).height(Fill).style(frame).into();
     }
-    if id == state.card.key.id && matches!(state.page, Page::Tools | Page::Ai | Page::AiRequest) {
+    if id == state.card.key.id && matches!(state.page, Page::Tools | Page::Video | Page::Ai | Page::AiRequest) {
         let tools = container(content(state)).padding([0,PAD as u16]).width(Fill);
         return container(iced::widget::scrollable(tools).height(Fill))
             .width(Fill).height(Fill).style(frame).into();

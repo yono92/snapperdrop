@@ -19,15 +19,17 @@ pub(crate) enum Tool {
     Screen,
     Latest,
     Group,
+    Video,
 }
 
 impl Tool {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::Region,
         Self::Window,
         Self::Screen,
         Self::Latest,
         Self::Group,
+        Self::Video,
     ];
 
     pub(crate) fn name(self) -> &'static str {
@@ -37,6 +39,7 @@ impl Tool {
             Self::Screen => "capture_screen",
             Self::Latest => "get_latest_capture",
             Self::Group => "get_capture_group",
+            Self::Video => "request_video_review",
         }
     }
 
@@ -45,7 +48,7 @@ impl Tool {
     }
 
     pub(crate) fn allowed(self, p: &crate::preferences::Preferences) -> bool {
-        p.mcp_enabled && (!self.recent() || p.mcp_recent) && (self != Self::Group || p.mcp_groups)
+        p.mcp_enabled && (self!=Self::Video||p.mcp_video) && (!self.recent() || p.mcp_recent) && (self != Self::Group || p.mcp_groups)
     }
 }
 
@@ -78,11 +81,11 @@ impl Failure {
         match self {
             Self::Offline => "Open SnapperDrop on this desktop and enable Settings > AI integration (MCP). Check that the configured executable matches the running app.",
             Self::Busy => "SnapperDrop is busy. Let the user finish the current action.",
-            Self::Denied => "This tool is disabled in SnapperDrop. No image was shared.",
+            Self::Denied => "This tool is disabled in SnapperDrop. No media was shared.",
             Self::Cancelled => "Sharing was cancelled. Do not retry without a new user request.",
-            Self::Unavailable => "No image available for sharing. Ask the user to check SnapperDrop.",
-            Self::Expired => "This request expired. No image was shared.",
-            Self::TooLarge => "The images exceed the 8 MiB limit. Ask for a smaller selection.",
+            Self::Unavailable => "No media available for sharing. Ask the user to check SnapperDrop.",
+            Self::Expired => "This request expired. No media was shared.",
+            Self::TooLarge => "The media exceeds the 8 MiB limit. Ask for a smaller selection.",
         }
     }
 }

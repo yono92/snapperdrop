@@ -1,4 +1,5 @@
 mod bundle;
+pub(crate) mod video;
 pub(crate) mod exports;
 pub(crate) mod scroll;
 #[cfg(any(windows, target_os = "linux"))]

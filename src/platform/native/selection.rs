@@ -5,6 +5,14 @@ mod motion;
 mod paint;
 mod picker;
 mod window;
+mod video;
+pub(crate) use video::video;
+pub(crate) fn exclude(window:&dyn iced::window::Window,enable:bool)->bool{
+    let Ok(handle)=window.window_handle() else{return false};
+    let iced::window::raw_window_handle::RawWindowHandle::Win32(raw)=handle.as_raw() else{return false};
+    // SAFETY: this is our current Iced control window, used only within window::run.
+    unsafe{SetWindowDisplayAffinity(raw.hwnd.get() as HWND,if enable{WDA_EXCLUDEFROMCAPTURE}else{WDA_NONE})!=0}
+}
 pub(crate) use frame::Runtime;
 
 use crate::{

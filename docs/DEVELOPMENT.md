@@ -15,13 +15,27 @@ cargo build --release --locked
 
 Quit other versions from the tray before testing. The default action opens the most recent card. Use `--capture` to open the picker or `--recent` to show the card. Debug builds accept `--fixtures=3` for a synthetic drag test.
 
-For the complete suite, use a Windows desktop with graphics support. The ignored tests draw synthetic cards in both languages, capture two overlapping test windows and temporarily register Ctrl + Alt + Shift + F5 and F6. They do not read user applications. Run them serially.
+For the complete suite, use a Windows desktop with graphics support and the [local FFmpeg dependencies](RECORDING.md#local-requirements). The ignored tests draw synthetic cards in both languages, capture two overlapping test windows and temporarily register Ctrl + Alt + Shift + F5 and F6. They do not read user applications. Run them serially.
 
 ```powershell
 cargo test --locked --all-features -- --include-ignored --test-threads=1
 ```
 
 The renderer writes images under `artifacts/009-windows/{en,ko}` and `artifacts/010-windows/{en,ko}`. Keep user screenshots out of fixtures. See [platform checks and next steps](ROADMAP.md) and the [release checklist](RELEASE.md).
+
+## Recording tests
+
+Set `SNAPPERDROP_FFMPEG` to the absolute path of a trusted FFmpeg executable if it is outside PATH. The synthetic tests use generated frames and two PCM impulses. They never open a microphone or capture desktop audio. Run these commands with a fresh output directory if you want to keep the samples. Reusing a directory replaces test files with the same names.
+
+```powershell
+$env:SNAPPERDROP_VIDEO_SAMPLE = (New-Item -ItemType Directory -Path "artifacts/recording-$([guid]::NewGuid())").FullName
+cargo test --locked --release --lib storage::video::tests -- --include-ignored --test-threads=1 --nocapture
+cargo test --locked --features card-preview --lib preview_video_story -- --ignored --test-threads=1
+cargo test --locked --test mcp_stdio
+ffprobe -v error -show_entries stream=codec_name,width,height,avg_frame_rate,duration,nb_frames "$env:SNAPPERDROP_VIDEO_SAMPLE/pause-1080p.mp4"
+```
+
+The last command requires ffprobe on PATH. The 1080p pattern changes color after a five-second pause. Ten black or white squares in the top left encode the input sequence number from least to most significant bit. Repeated numbers expose duplicated frames even when the MP4 reports 30 FPS. See [test results](../specs/019-screen-recording/results.md).
 
 ## Release tooling
 

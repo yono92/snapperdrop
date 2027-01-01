@@ -59,10 +59,12 @@ pub(super) fn read_png(path: &Path) -> Result<RgbaImage, Code> {
     reader.decode().map(|pixels| pixels.into_rgba8()).map_err(|_| Code::CaptureFailed)
 }
 
-pub(super) fn menu(lang: crate::i18n::Language) -> [(&'static str, Signal); 4] {
+pub(super) fn menu(lang: crate::i18n::Language) -> [(&'static str, Signal); 6] {
     [
         (lang.capture(), Signal::Invoke(Action::Capture)),
         (lang.recent(), Signal::Invoke(Action::Recent)),
+        (lang.video_key(), Signal::Video(false)),
+        (lang.video_pause_key(), Signal::Video(true)),
         (lang.settings(), Signal::Settings),
         (lang.quit_app(), Signal::Quit),
     ]

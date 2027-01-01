@@ -48,21 +48,26 @@ struct PrintKey {
 
 impl PrintKey {
     fn change(&mut self, window: HWND, ticket: u64, enable: bool) -> PrintResult {
-        // SAFETY: This thread owns the window and all registrations. IDs 1..4
+        // SAFETY: This thread owns the window and all registrations. IDs 1..8
         // stay reserved for the configurable shortcuts. Ignore stale WM_HOTKEYs.
         unsafe {
             let release_failed = self.active.is_some_and(|id| UnregisterHotKey(window, id) == 0);
             if !release_failed {
                 self.active = None;
                 if enable {
-                    self.generation = self.generation % (0xbfff - 4) + 1;
-                    let id = self.generation + 4;
+                    self.generation = self.generation % (0xbfff - 8) + 1;
+                    let id = self.generation + 8;
                     if RegisterHotKey(window, id, MOD_NOREPEAT, VK_SNAPSHOT as u32) != 0 {
                         self.active = Some(id);
                     }
                 }
             }
-            PrintResult { ticket, enable, active: self.active, release_failed }
+            PrintResult {
+                ticket,
+                enable,
+                active: self.active,
+                release_failed,
+            }
         }
     }
 
@@ -77,13 +82,15 @@ pub struct Desktop {
     address: isize,
     worker: Option<thread::JoinHandle<()>>,
     pub tray: bool,
-    pub keys: [bool; 2],
+    pub keys: [bool; 4],
     pub print: Option<i32>,
 }
 
 impl Desktop {
     pub fn set_print(&self, ticket: u64, enable: bool) -> bool {
-        let Ok(mut slot) = self.request.lock() else { return false };
+        let Ok(mut slot) = self.request.lock() else {
+            return false;
+        };
         if slot.print.is_some() {
             return false;
         }
@@ -97,8 +104,13 @@ impl Desktop {
     }
 
     pub fn rebind(&self, index: usize, key: Shortcut) -> bool {
-        let Ok(mut slot) = self.request.lock() else { return false };
-        if index >= 2 || slot.binding.is_some() || !key.valid(true) {
+        let Ok(mut slot) = self.request.lock() else {
+            return false;
+        };
+        if index >= 4
+            || slot.binding.is_some()
+            || (!key.valid(true) && !(index >= 2 && key == Shortcut::NONE))
+        {
             return false;
         }
         slot.binding = Some((index, key));
@@ -133,7 +145,7 @@ impl Drop for Owner {
     }
 }
 
-type Ready = (isize, bool, [bool; 2], Option<i32>);
+type Ready = (isize, bool, [bool; 4], Option<i32>);
 type Reply = mpsc::SyncSender<Result<Option<Ready>, Code>>;
 
 pub fn connect(
@@ -157,7 +169,17 @@ pub fn connect(
         let _ = worker.join();
         return Ok(None);
     };
-    Ok(Some((Desktop { address, request, worker: Some(worker), tray, keys, print }, stream)))
+    Ok(Some((
+        Desktop {
+            address,
+            request,
+            worker: Some(worker),
+            tray,
+            keys,
+            print,
+        },
+        stream,
+    )))
 }
 
 fn listen_tray(events: &UnboundedSender<Signal>) {
@@ -171,13 +193,18 @@ fn listen_tray(events: &UnboundedSender<Signal>) {
             ..
         } = event
         {
-            let _ = output.unbounded_send(Signal::Tray { x: position.x as i32, y: position.y as i32 });
+            let _ = output.unbounded_send(Signal::Tray {
+                x: position.x as i32,
+                y: position.y as i32,
+            });
         }
     }));
 }
 
 fn register_tray() -> Option<TrayIcon> {
-    let pixels = image::load_from_memory(include_bytes!("../../../icons/tray.png")).ok()?.into_rgba8();
+    let pixels = image::load_from_memory(include_bytes!("../../../icons/tray.png"))
+        .ok()?
+        .into_rgba8();
     let (w, h) = pixels.dimensions();
     let icon = Icon::from_rgba(pixels.into_raw(), w, h).ok()?;
     let tray = TrayIconBuilder::new()
@@ -216,7 +243,11 @@ fn bind(window: HWND, id: i32, shortcut: Shortcut) -> bool {
 
 // Use a spare ID first so a conflict never discards the working binding.
 fn replace(window: HWND, id: &mut i32, active: bool, shortcut: Shortcut) -> bool {
-    let next = if *id <= 2 { *id + 2 } else { *id - 2 };
+    if shortcut == Shortcut::NONE {
+        // SAFETY: this thread owns only the registered ID being removed.
+        return !active || unsafe { UnregisterHotKey(window, *id) != 0 };
+    }
+    let next = if *id <= 4 { *id + 4 } else { *id - 4 };
     if !bind(window, next, shortcut) {
         return false;
     }
@@ -285,14 +316,17 @@ fn serve(
         if icon.is_none() {
             SetTimer(window, RETRY_TRAY, 2000, None);
         }
-        let mut ids = [1, 2];
-        let mut keys = [bind(window, 1, prefs.capture), bind(window, 2, prefs.recent)];
+        let mut ids = [1, 2, 3, 4];
+        let mut keys = std::array::from_fn(|i| bind(window, ids[i], prefs.global()[i]));
         let mut print = PrintKey::default();
         if prefs.print_screen_enabled {
             print.change(window, 0, true);
         }
         let mut normal = false;
-        if reply.send(Ok(Some((window as isize, icon.is_some(), keys, print.active)))).is_ok() {
+        if reply
+            .send(Ok(Some((window as isize, icon.is_some(), keys, print.active))))
+            .is_ok()
+        {
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
                 if msg.hwnd == window {
@@ -311,6 +345,8 @@ fn serve(
                             Signal::Hotkey(Action::Capture)
                         }
                         (WM_HOTKEY, id) if keys[1] && id == ids[1] as usize => Signal::Hotkey(Action::Recent),
+                        (WM_HOTKEY, id) if keys[2] && id == ids[2] as usize => Signal::Video(false),
+                        (WM_HOTKEY, id) if keys[3] && id == ids[3] as usize => Signal::Video(true),
                         (WM_HOTKEY, id) if print.matches(id, msg.lParam) => Signal::PrintScreen(id as i32),
                         (PRINT, _) => {
                             let Some((ticket, enable)) = request.lock().ok().and_then(|mut r| r.print.take())
@@ -325,7 +361,9 @@ fn serve(
                                 continue;
                             };
                             let ok = replace(window, &mut ids[i], keys[i], key);
-                            keys[i] |= ok;
+                            if ok {
+                                keys[i] = key != Shortcut::NONE;
+                            }
                             Signal::Rebound(ok)
                         }
                         (STOP, _) => {
@@ -362,7 +400,10 @@ mod tests {
     use super::*;
     #[test]
     fn only_current_unmodified_snapshot_is_delivered() {
-        let key = PrintKey { active: Some(8), generation: 4 };
+        let key = PrintKey {
+            active: Some(8),
+            generation: 4,
+        };
         let msg = (VK_SNAPSHOT as isize) << 16;
         assert!(key.matches(8, msg));
         for modifier in [MOD_WIN, MOD_ALT, MOD_SHIFT, MOD_CONTROL] {
@@ -395,8 +436,15 @@ mod tests {
     #[test]
     #[ignore = "Temporarily registers Ctrl+Alt+Shift+F5/F6 on the test thread"]
     fn conflicting_hotkey_keeps_the_previous_registration() {
-        let a = Shortcut { alt: true, key: Key::Function(5), ..Preferences::default().capture };
-        let b = Shortcut { key: Key::Function(6), ..a };
+        let a = Shortcut {
+            alt: true,
+            key: Key::Function(5),
+            ..Preferences::default().capture
+        };
+        let b = Shortcut {
+            key: Key::Function(6),
+            ..a
+        };
         let mut id = 1;
         let window = null_mut();
         // With no HWND, Windows binds the test thread. The loop is not running.

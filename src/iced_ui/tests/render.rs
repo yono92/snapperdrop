@@ -44,6 +44,67 @@ fn preview_mcp_panels() {
     }
 }
 
+#[test]
+#[ignore="Renders synthetic video controls and checks local approval only"]
+fn preview_video_story(){
+    use crate::storage::video::{self as media,Options,Stage,Session};
+    use crate::mcp::{Request,Tool};
+    let runtime=iced::executor::Default::new().unwrap();
+    let mut renderer=runtime.block_on(<Renderer as Headless>::new(native::FONT,Pixels(16.),None)).unwrap();
+    for lang in [Language::Korean,Language::English]{
+        let (root,mut app)=desktop();
+        app.lang=lang;
+        app.prefs.mcp_enabled=true;
+        app.prefs.mcp_video=true;
+        let _=app.show(Page::Video);
+        app.video.clicks=true;
+        app.video.navigation=true;
+        app.video.cursor=true;
+        app.video.effects=true;
+        render(&app,&mut renderer,&Theme::Light,"video-effects");
+        app.video.reset_options();
+        let session=Session::new(23,Options::default());
+        app.video.session=Some(session.clone());
+        session.change(Stage::Ready);
+        let _=app.show(Page::Video);
+        render(&app,&mut renderer,&Theme::Light,"video-ready");
+        session.change(Stage::Live);
+        render(&app,&mut renderer,&Theme::Dark,"video-live");
+        session.change(Stage::Saving);
+        let movie=media::example(root.path());
+        let _=app.update(Message::Video(video::Event::Done(23,Ok(movie.clone()))));
+        assert_eq!(app.video.end,3000);
+        render(&app,&mut renderer,&Theme::Light,"video-saved");
+        let saved=frame(&app,&mut renderer,&Theme::Light);
+        assert_ne!(saved.get_pixel(284,356),saved.get_pixel(453,356),"poster must be visible");
+        assert!(matches!(click(&app,&renderer,150.,170.),Message::Press(_,_,Target::Video)));
+        let (request,mut reply)=Request::new(Tool::Video);
+        let id=request.id;
+        let _=app.mcp_request(Ok(request));
+        let _=app.mcp_intent(ai::Intent::Send(id));
+        assert!(reply.try_recv().is_err());
+        let _=app.mcp_intent(ai::Intent::PrepareVideo(id,true));
+        let preview=media::share(&movie,0,3000,true,false).unwrap();
+        let _=app.mcp_clip(id,Ok(preview.clone()));
+        render(&app,&mut renderer,&Theme::Light,"video-review");
+        let review=frame(&app,&mut renderer,&Theme::Light);
+        assert_ne!(review.get_pixel(284,649),review.get_pixel(453,649),"MCP preview must be visible");
+        let _=app.mcp_intent(ai::Intent::Send(id+1));
+        assert!(reply.try_recv().is_err());
+        let _=app.mcp_intent(ai::Intent::Send(id));
+        assert_eq!(reply.try_recv().unwrap().unwrap(),preview.payload());
+        assert!(app.mcp.is_none());
+        assert_eq!(app.page,Page::Video);
+        let (request,mut stale)=Request::new(Tool::Video);
+        let id=request.id;
+        let _=app.mcp_request(Ok(request));
+        let _=app.mcp_intent(ai::Intent::PrepareVideo(id,true));
+        let _=app.mcp_clip(id,Ok(preview));
+        app.video.start=1500;
+        let _=app.mcp_intent(ai::Intent::Send(id));
+        assert!(stale.try_recv().unwrap().is_err());
+    }
+}
 fn frame_at(app: &Trial, renderer: &mut Renderer, theme: &Theme, scale: f32) -> image::RgbaImage {
     let (id, size) = target(app);
     let area = Rectangle::with_size(size);
@@ -176,7 +237,7 @@ fn preview_tray_menu() {
         app.lang = locale.language();
         app.prefs.locale = locale;
         let id = open_tray(&mut app);
-        app.keys = [true; 2];
+        app.keys = [true; 4];
         let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join(format!("artifacts/010-{}", std::env::consts::OS))
             .join(if app.lang == Language::English { "en" } else { "ko" });
@@ -186,12 +247,12 @@ fn preview_tray_menu() {
             assert!(logo_visible(&image, 14, 12, 26));
             image.save(out.join(format!("{name}.png"))).unwrap();
         }
-        app.keys = [true, false];
+        app.keys = [true, false, false, false];
         app.prefs.capture.key = crate::preferences::Key::Function(7);
         let _ = app.update(menu_key(id, keyboard::key::Named::ArrowDown));
         frame(&app, &mut renderer, &Theme::Dark).save(out.join("fallback.png")).unwrap();
         for (y, action) in
-            [(75., Item::Capture), (111., Item::Recent), (160., Item::Settings), (196., Item::Quit)]
+            [(75., Item::Capture), (111., Item::Recent), (160., Item::Settings), (196., Item::Video), (236., Item::Quit)]
         {
             for x in [20., 80., 251.] {
                 assert!(matches!(click(&app, &renderer, x, y), Message::TrayAction(target, item)
@@ -232,7 +293,7 @@ fn preview_card_states() {
         let (_root, mut app) = desktop();
         app.lang = locale.language();
         app.prefs.locale = locale;
-        app.keys = [true; 2];
+        app.keys = [true; 4];
         render(&app, &mut renderer, &Theme::Light, "empty");
         capture_example(&mut app, Instant::now(), Capture::New {}, 160, 100);
         app.thumbnails[0] = pattern(0);
@@ -260,6 +321,7 @@ fn preview_card_states() {
         for (page, name) in [
             (Page::Settings, "settings"),
             (Page::Tools, "tools"),
+            (Page::Video, "video"),
             (Page::History, "history"),
             (Page::Folded, "folded"),
             (Page::Forget, "forget"),
@@ -289,23 +351,23 @@ fn preview_card_states() {
                 if app.updater.portable {
                     use super::super::updates::Intent;
                     assert!(matches!(
-                        click(&app, &renderer, 260., 327.),
+                        click(&app, &renderer, 260., 405.),
                         Message::Control(_, _, Control::Update(Intent::Check))
                     ));
                     assert!(matches!(
-                        click(&app, &renderer, 21., 327.),
+                        click(&app, &renderer, 21., 405.),
                         Message::Control(_, _, Control::Update(Intent::Automatic(false)))
                     ));
                     app.updater.preview_offer();
                     render(&app, &mut renderer, &Theme::Dark, "update");
                     assert!(matches!(
-                        click(&app, &renderer, 260., 369.),
+                        click(&app, &renderer, 260., 447.),
                         Message::Control(_, _, Control::Update(Intent::Download))
                     ));
                     app.updater.preview_ready();
                     render(&app, &mut renderer, &Theme::Light, "restart");
                     assert!(matches!(
-                        click(&app, &renderer, 260., 369.),
+                        click(&app, &renderer, 260., 447.),
                         Message::Control(_, _, Control::Update(Intent::Install))
                     ));
                 }

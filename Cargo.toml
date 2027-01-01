@@ -43,13 +43,13 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["NSEven
 objc2-foundation = { version = "0.3", default-features = false, features = ["NSArray", "NSLocale", "NSString"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-ashpd = { version = "=0.14.3", features = ["screenshot", "global_shortcuts"] }
+ashpd = { version = "=0.14.3", features = ["screenshot", "global_shortcuts", "screencast"] }
 ksni = "0.4"
 percent-encoding = "2"
 raw-window-handle = "0.6"
 wayland-backend = { version = "0.3", features = ["client_system", "dlopen"] }
 wayland-client = "0.31"
-x11rb = { version = "0.13", features = ["image", "randr", "shape", "xkb"] }
+x11rb = { version = "0.13", features = ["image", "randr", "shape", "xkb", "composite"] }
 rustix = { version = "1", features = ["event"] }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
@@ -62,7 +62,7 @@ sha2 = { version = "0.10", optional = true }
 zip = { version = "8", default-features = false, features = ["deflate"], optional = true }
 xcap = { version = "=0.11.0", default-features = false }
 windows-sys = { version = "=0.61.2", features = [
-    "Win32_System_Pipes",
+    "Win32_System_Pipes","Win32_System_StationsAndDesktops",
     "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi",
     "Win32_Security", "Win32_System_LibraryLoader", "Win32_System_Threading",
     "Win32_Networking_WinHttp", "Win32_Security_Cryptography",
@@ -70,6 +70,7 @@ windows-sys = { version = "=0.61.2", features = [
     "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging",
 ] }
 windows = { version = "0.62", features = [
+    "Win32_UI_Accessibility", "Win32_Media_Audio", "Win32_UI_Shell_PropertiesSystem", "Win32_Devices_FunctionDiscovery", "Win32_System_Com_StructuredStorage", "Win32_System_Variant",
     "ApplicationModel_Activation", "Win32_System_Com", "Win32_UI_Shell", "Win32_Storage_FileSystem",
     "Graphics_Capture", "Graphics_DirectX_Direct3D11",
     "Win32_Graphics_Direct3D11", "Win32_Graphics_Direct3D", "Win32_Graphics_Dwm",
@@ -77,6 +78,9 @@ windows = { version = "0.62", features = [
     "Win32_System_WinRT_Graphics_Capture", "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_WindowsAndMessaging",
 ] }
+
+[target.'cfg(windows)'.dev-dependencies]
+windows = { version = "0.62", features = ["Win32_System_Ole", "Win32_System_SystemServices"] }
 
 [features]
 card-preview = ["iced/advanced"]

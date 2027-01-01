@@ -1,6 +1,11 @@
 name: Desktop verification
 on:
   workflow_dispatch:
+    inputs:
+      mac_tests_only:
+        description: Run Mac checks without packaging or uploading applications
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -10,18 +15,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            channel: windows-x64
-          - os: ubuntu-22.04
-            channel: linux-x64
-          - os: macos-latest
-            channel: macos-arm64
-            target: aarch64-apple-darwin
-          - os: macos-15-intel
-            channel: macos-x64
-            target: x86_64-apple-darwin
+        os: ${{ fromJSON(inputs.mac_tests_only && '["macos-latest","macos-15-intel"]' || '["windows-latest","ubuntu-22.04","macos-latest","macos-15-intel"]') }}
     runs-on: ${{ matrix.os }}
+    env:
+      APPLE_TARGET: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin' || 'x86_64-apple-darwin' }}
+      CHANNEL: ${{ matrix.os == 'windows-latest' && 'windows-x64' || matrix.os == 'ubuntu-22.04' && 'linux-x64' || matrix.os == 'macos-latest' && 'macos-arm64' || 'macos-x64' }}
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
     timeout-minutes: 60
     defaults:
       run:
@@ -44,26 +44,40 @@ jobs:
           rustup override set stable-x86_64-pc-windows-gnu
           rustup component add rust-docs
           echo 'C:\msys64\mingw64\bin' >> "$GITHUB_PATH"
+      - name: Check ScreenCaptureKit adapter against the host SDK
+        if: runner.os == 'macOS'
+        run: xcrun clang -fobjc-arc -fblocks -fsyntax-only src/platform/native/macos/recording.m
       - name: Add Apple target
         if: runner.os == 'macOS'
-        run: rustup target add ${{ matrix.target }}
+        run: rustup target add ${{ env.APPLE_TARGET }}
       - name: Run host tests
         run: cargo test --locked --all-features
       - name: Check Apple target
         if: runner.os == 'macOS'
         run: |
-          rustc -vV | grep -Fx "host: ${{ matrix.target }}"
+          rustc -vV | grep -Fx "host: ${{ env.APPLE_TARGET }}"
       - name: Open a synthetic capture card on the native Mac
         if: runner.os == 'macOS'
         timeout-minutes: 10
         env:
           SNAPPERDROP_FIXTURE_SMOKE: "1"
         run: cargo run --locked --all-features --bin snapperdrop -- --fixtures=3
+      - name: Verify synthetic recording and media on macOS
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          if ! command -v ffmpeg >/dev/null; then brew install ffmpeg; fi
+          export SNAPPERDROP_FFMPEG="$(command -v ffmpeg)"
+          ffmpeg -version
+          cargo test --locked --all-features --lib storage::video::tests -- --include-ignored --test-threads=1 --skip continuous_half_hour --skip rate_quality_matrix
       - name: Package local test build
-        run: cargo run --locked --features release-tools --bin snapper-release -- pack ${{ matrix.channel }} --candidate
+        if: ${{ !inputs.mac_tests_only }}
+        run: cargo run --locked --features release-tools --bin snapper-release -- pack ${{ env.CHANNEL }} --candidate
       - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.mac_tests_only }}
         with:
-          name: test-${{ matrix.channel }}
-          path: artifacts/candidates/*/${{ matrix.channel }}/*
+          name: test-${{ env.CHANNEL }}
+          path: artifacts/candidates/*/${{ env.CHANNEL }}/*
           if-no-files-found: error
           retention-days: 7

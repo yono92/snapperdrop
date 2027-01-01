@@ -1,4 +1,5 @@
-use super::{Action, CaptureTarget, Code, Events, Labels, Preferences, Signal};
+mod recording;
+use super::{CaptureTarget, Code, Events, Labels, Preferences, Signal};
 use ashpd::{
     desktop::{
         global_shortcuts::{GlobalShortcuts, NewShortcut, Shortcut},
@@ -8,6 +9,7 @@ use ashpd::{
     Error, PortalError,
 };
 use iced::futures::StreamExt;
+pub(crate) use recording::video;
 use std::{ffi::OsString, os::unix::ffi::OsStringExt, path::PathBuf};
 use tokio::sync::mpsc;
 
@@ -45,12 +47,16 @@ fn explicit_target(
         CaptureTarget::Screen => AvailableTargets::SCREEN,
         CaptureTarget::DesktopPicker => return Err(Code::InvalidSelection),
     };
-    (version >= 3 && supported.contains(requested)).then_some(requested).ok_or(Code::AreaUnavailable)
+    (version >= 3 && supported.contains(requested))
+        .then_some(requested)
+        .ok_or(Code::AreaUnavailable)
 }
 
 async fn request(target: CaptureTarget) -> Result<PathBuf, Code> {
     // Don't leave a cached portal connection tied to this short-lived worker runtime.
-    let bus = ashpd::zbus::Connection::session().await.map_err(|_| Code::AreaUnavailable)?;
+    let bus = ashpd::zbus::Connection::session()
+        .await
+        .map_err(|_| Code::AreaUnavailable)?;
     let proxy = ScreenshotProxy::with_connection(bus).await.map_err(|e| match e {
         Error::Zbus(_) => Code::AreaUnavailable,
         _ => fault(e),
@@ -60,11 +66,22 @@ async fn request(target: CaptureTarget) -> Result<PathBuf, Code> {
     let options = if target == CaptureTarget::DesktopPicker && proxy.version() >= 2 {
         ScreenshotOptions::default().set_interactive(true)
     } else {
-        if proxy.version() < 3 { return Err(Code::AreaUnavailable); }
-        let requested = explicit_target(proxy.version(), proxy.available_targets().await.map_err(fault)?, target)?;
+        if proxy.version() < 3 {
+            return Err(Code::AreaUnavailable);
+        }
+        let requested = explicit_target(
+            proxy.version(),
+            proxy.available_targets().await.map_err(fault)?,
+            target,
+        )?;
         ScreenshotOptions::default().set_target(requested)
     };
-    let response = proxy.screenshot(None, options).await.map_err(fault)?.response().map_err(fault)?;
+    let response = proxy
+        .screenshot(None, options)
+        .await
+        .map_err(fault)?
+        .response()
+        .map_err(fault)?;
     local_path(response.uri().as_str())
 }
 
@@ -73,10 +90,10 @@ pub(super) fn capture(target: CaptureTarget) -> Result<image::RgbaImage, Code> {
     super::unix::read_png(&path)
 }
 
-const IDS: [&str; 2] = ["capture", "recent"];
+const IDS: [&str; 4] = ["capture", "recent", "record-video", "pause-video"];
 
 fn publish(shortcuts: &[Shortcut], labels: &Labels, tx: &Events) {
-    let mut names = [String::new(), String::new()];
+    let mut names: [String; 4] = Default::default();
     for shortcut in shortcuts {
         if let Some(i) = IDS.iter().position(|&id| id == shortcut.id()) {
             names[i] = shortcut.trigger_description().trim().to_owned();
@@ -121,16 +138,36 @@ async fn session(
         .and_then(|s| s.as_str().map(str::to_owned))
         .ok_or(Error::NoResponse)?;
     let lang = prefs.locale.language();
-    let shortcuts = [prefs.capture, prefs.recent]
+    let shortcuts = prefs
+        .global()
         .into_iter()
         .enumerate()
         .map(|(i, key)| {
-            let trigger =
-                key.label().replace("Ctrl+", "CTRL+").replace("Shift+", "SHIFT+").replace("Alt+", "ALT+");
-            NewShortcut::new(IDS[i], [lang.capture(), lang.recent()][i]).preferred_trigger(trigger.as_str())
+            let trigger = key
+                .label()
+                .replace("Ctrl+", "CTRL+")
+                .replace("Shift+", "SHIFT+")
+                .replace("Alt+", "ALT+");
+            let shortcut = NewShortcut::new(
+                IDS[i],
+                [
+                    lang.capture(),
+                    lang.recent(),
+                    lang.video_key(),
+                    lang.video_pause_key(),
+                ][i],
+            );
+            if i < 2 {
+                shortcut.preferred_trigger(trigger.as_str())
+            } else {
+                shortcut
+            }
         })
         .collect::<Vec<_>>();
-    let answer = portal.bind_shortcuts(&session, &shortcuts, None, Default::default()).await?.response()?;
+    let answer = portal
+        .bind_shortcuts(&session, &shortcuts, None, Default::default())
+        .await?
+        .response()?;
     publish(answer.shortcuts(), labels, tx);
     loop {
         tokio::select! {
@@ -138,7 +175,7 @@ async fn session(
                 let Some(event) = event else { break; };
                 if event.session_handle().as_str() != path { continue; }
                 if let Some(i) = IDS.iter().position(|&s| s == event.shortcut_id()) {
-                    let _ = tx.unbounded_send(Signal::Hotkey([Action::Capture, Action::Recent][i]));
+                    let _ = tx.unbounded_send(Signal::shortcut(i));
                 }
             }
             event = changed.next() => {
@@ -188,8 +225,14 @@ mod tests {
         ] {
             assert!(local_path(uri).is_err());
         }
-        assert_eq!(local_path("file:///tmp/a%20b.png").unwrap(), PathBuf::from("/tmp/a b.png"));
+        assert_eq!(
+            local_path("file:///tmp/a%20b.png").unwrap(),
+            PathBuf::from("/tmp/a b.png")
+        );
         assert_eq!(fault(Error::Response(ResponseError::Cancelled)), Code::Cancelled);
-        assert_eq!(fault(Error::Portal(PortalError::NotAllowed(String::new()))), Code::PermissionDenied);
+        assert_eq!(
+            fault(Error::Portal(PortalError::NotAllowed(String::new()))),
+            Code::PermissionDenied
+        );
     }
 }

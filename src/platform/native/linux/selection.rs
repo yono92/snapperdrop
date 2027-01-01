@@ -227,7 +227,65 @@ fn pick(conn: &RustConnection, screen: &Screen, target: CaptureTarget) -> Result
     }
 }
 
+pub(crate) fn video(lang:crate::i18n::Language,target:CaptureTarget,session:&crate::storage::video::Session,dir:&std::path::Path)->Result<std::sync::Arc<crate::storage::video::Movie>,Code>{
+    use x11rb::protocol::composite::ConnectionExt as _;
+    if super::wayland(){return super::portal::video(lang,target,session,dir);}
+    let (conn,index)=x11rb::connect(None).map_err(unavailable)?;
+    let screen=&conn.setup().roots[index];
+    let root=screen.root;
+    let layout=||conn.randr_get_screen_resources_current(root).map_err(unavailable)?.reply().map(|v|(v.timestamp,v.config_timestamp,v.outputs)).map_err(unavailable);
+    let before=layout()?;
+    let (source,bounds)=pick(&conn,screen,target)?;
+    conn.ungrab_keyboard(CURRENT_TIME).map_err(unavailable)?;
+    conn.ungrab_pointer(CURRENT_TIME).map_err(unavailable)?;
+    conn.flush().map_err(unavailable)?;
+    if u64::from(bounds.width)*u64::from(bounds.height)>9_000_000{return Err(Code::InvalidSelection);}
+    if target==CaptureTarget::Area{
+        let monitors=conn.randr_get_monitors(root,true).map_err(unavailable)?.reply().map_err(unavailable)?;
+        if !monitors.monitors.iter().any(|m|bounds.x>=m.x&&bounds.y>=m.y&&i32::from(bounds.x)+i32::from(bounds.width)<=i32::from(m.x)+i32::from(m.width)
+            &&i32::from(bounds.y)+i32::from(bounds.height)<=i32::from(m.y)+i32::from(m.height)){return Err(Code::InvalidSelection);}
+    }
+    let (drawable,visual)=if target==CaptureTarget::Window{
+        conn.composite_query_version(0,4).map_err(unavailable)?.reply().map_err(unavailable)?;
+        let attrs=conn.get_window_attributes(source).map_err(unavailable)?.reply().map_err(unavailable)?;
+        let pixmap=conn.generate_id().map_err(unavailable)?;
+        conn.composite_name_window_pixmap(source,pixmap).map_err(unavailable)?.check().map_err(unavailable)?;
+        conn.change_window_attributes(source,&ChangeWindowAttributesAux::new().event_mask(EventMask::STRUCTURE_NOTIFY)).map_err(unavailable)?.check().map_err(unavailable)?;
+        (pixmap,Some(attrs.visual))
+    }else{(source,None)};
+    use crate::storage::video::effects::{Overlay,Pointer};
+    let mut overlay=Overlay::default();
+    session.capture(dir,|live|{
+        if before!=layout()?{return Err(Code::DisplayChanged);}
+        while let Some(event)=conn.poll_for_event().map_err(unavailable)?{
+            match event{
+                Event::DestroyNotify(_)|Event::UnmapNotify(_)|Event::ReparentNotify(_)=>return Err(Code::WindowFailed),
+                Event::ConfigureNotify(ev) if (ev.width,ev.height)!=(bounds.width,bounds.height)=>return Err(Code::WindowFailed),
+                _=>{}
+            }
+        }
+        if !live{overlay=Overlay::default();return Ok(None);}
+        let mut frame=read_visual(&conn,screen,drawable,bounds,visual)?;
+        if before!=layout()?{return Err(Code::DisplayChanged);}
+        if session.options.clicks || session.options.cursor {
+            let p=conn.query_pointer(source).map_err(unavailable)?.reply().map_err(unavailable)?;
+            let inside=p.same_screen && (source==root || conn.query_pointer(root).map_err(unavailable)?.reply().map_err(unavailable)?.child==source);
+            let pointer=inside.then_some(Pointer{
+                x:i32::from(p.win_x)-i32::from(bounds.x),
+                y:i32::from(p.win_y)-i32::from(bounds.y),
+                left:p.mask.contains(KeyButMask::BUTTON1),
+                right:p.mask.contains(KeyButMask::BUTTON3),
+            });
+            overlay.draw(&mut frame,&session.options,session.elapsed(),pointer,None);
+        }
+        Ok(Some(frame))
+    })
+}
+
 fn read(conn: &RustConnection, screen: &Screen, source: Window, r: Rectangle) -> Result<RgbaImage, Code> {
+    read_visual(conn,screen,source,r,None)
+}
+fn read_visual(conn: &RustConnection, screen: &Screen, source: Window, r: Rectangle,override_visual:Option<Visualid>) -> Result<RgbaImage, Code> {
     if u64::from(r.width) * u64::from(r.height) > 128 * 1024 * 1024 {
         return Err(Code::InvalidSelection);
     }
@@ -237,8 +295,21 @@ fn read(conn: &RustConnection, screen: &Screen, source: Window, r: Rectangle) ->
         .allowed_depths
         .iter()
         .flat_map(|depth| &depth.visuals)
-        .find(|v| v.visual_id == visual && v.class == VisualClass::TRUE_COLOR)
+        .find(|v| v.visual_id == override_visual.unwrap_or(visual) && v.class == VisualClass::TRUE_COLOR)
         .ok_or(Code::CaptureFailed)?;
+    // Avoid decoding 32-bit XRGB through a variable-depth pixel accessor for every
+    // pixel of every frame. Keep the generic branch for uncommon visuals and stride.
+    if raw.bits_per_pixel()==x11rb::image::BitsPerPixel::B32
+        && raw.byte_order()==x11rb::image::ImageOrder::LsbFirst
+        && (info.red_mask,info.green_mask,info.blue_mask)==(0xff0000,0xff00,0xff)
+        && raw.data().len()==usize::from(r.width)*usize::from(r.height)*4 {
+        let mut pixels=raw.data().to_vec();
+        for p in pixels.chunks_exact_mut(4){
+            let [b,g,r,_]=[p[0],p[1],p[2],p[3]];
+            p.copy_from_slice(&[r,g,b,255]);
+        }
+        return RgbaImage::from_raw(r.width.into(),r.height.into(),pixels).ok_or(Code::CaptureFailed);
+    }
     let layout = PixelLayout::from_visual_type(*info).map_err(|_| Code::CaptureFailed)?;
     Ok(RgbaImage::from_fn(r.width.into(), r.height.into(), |x, y| {
         let (r, g, b) = layout.decode(raw.get_pixel(x as u16, y as u16));

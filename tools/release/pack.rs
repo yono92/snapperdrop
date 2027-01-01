@@ -198,6 +198,7 @@ fn macos(root: &Path, dest: &Path, candidate: bool) -> Result<()> {
             r#"<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
 <key>CFBundleName</key><string>SnapperDrop</string>
+<key>NSMicrophoneUsageDescription</key><string>Record the microphone only when you select it for a screen recording.</string>
 <key>CFBundleDisplayName</key><string>SnapperDrop</string>
 <key>CFBundleIdentifier</key><string>io.github.yono92.SnapperDrop</string>
 <key>CFBundlePackageType</key><string>APPL</string>

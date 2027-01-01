@@ -1,19 +1,26 @@
-use crate::{app::core::Transfer, domain::Outcome};
+use crate::{app::core::Delivery as Transfer, domain::Outcome};
 use drag::{DragItem, DragMode, DragResult, Image, Options};
 use std::sync::mpsc;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
 
 // 디버그 카드는 기본 모니터에서만 연다. Iced의 논리 좌표로 작업 표시줄을 제외한다.
 pub(crate) fn primary_work_size(screen: iced::Size) -> iced::Size {
-    use windows::Win32::{Foundation::RECT, UI::WindowsAndMessaging::{
-        GetSystemMetrics, SystemParametersInfoW, SM_CXSCREEN, SPI_GETWORKAREA,
-        SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
-    }};
+    use windows::Win32::{
+        Foundation::RECT,
+        UI::WindowsAndMessaging::{
+            GetSystemMetrics, SystemParametersInfoW, SM_CXSCREEN, SPI_GETWORKAREA,
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+        },
+    };
     let mut work = RECT::default();
     // SAFETY: SPI_GETWORKAREA에 쓰기 가능한 RECT를 전달하고 호출 중에만 빌린다.
     let result = unsafe {
-        SystemParametersInfoW(SPI_GETWORKAREA, 0, Some(std::ptr::from_mut(&mut work).cast()),
-            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS::default())
+        SystemParametersInfoW(
+            SPI_GETWORKAREA,
+            0,
+            Some(std::ptr::from_mut(&mut work).cast()),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS::default(),
+        )
     };
     // SAFETY: 기본 화면의 폭을 읽으며 포인터 인자가 없다.
     let width = unsafe { GetSystemMetrics(SM_CXSCREEN) };
@@ -47,10 +54,83 @@ pub(super) fn start(window: &dyn iced::window::Window, transfer: Transfer) -> Ou
                 DragResult::Cancel => Outcome::Cancelled,
             });
         },
-        Options { mode: DragMode::Copy, ..Default::default() },
+        Options {
+            mode: DragMode::Copy,
+            ..Default::default()
+        },
     );
     if result.is_err() {
         return Outcome::Failed;
     }
     recv.try_recv().unwrap_or(Outcome::Failed)
+}
+
+#[cfg(all(test, feature = "card-preview"))]
+#[test]
+#[ignore = "Windows Shell folder integration. Uses a generated MP4 in a private temp folder only."]
+fn shell_folder_accepts_video_and_cancel_preserves_source() {
+    use windows::{
+        core::HSTRING,
+        Win32::{
+            Foundation::POINTL,
+            System::{
+                Com::IDataObject,
+                Ole::{IDropTarget, OleInitialize, OleUninitialize, DROPEFFECT_COPY},
+                SystemServices::{MK_CONTROL, MK_LBUTTON},
+            },
+            UI::Shell::{
+                BHID_DataObject, BHID_SFUIObject, IShellItem, IShellItemArray, SHCreateItemFromParsingName,
+                SHCreateShellItemArrayFromShellItem,
+            },
+        },
+    };
+    let src = tempfile::tempdir().unwrap();
+    let dst = tempfile::tempdir().unwrap();
+    let movie = crate::storage::video::example(src.path());
+    let transfer = Transfer::Video(movie.clone());
+    let (paths, _) = transfer.delivery().unwrap();
+    assert_eq!(paths.as_slice(), std::slice::from_ref(&movie.path));
+    let expected = std::fs::read(&paths[0]).unwrap();
+    let output = dst.path().join(paths[0].file_name().unwrap());
+    struct Apartment;
+    impl Drop for Apartment {
+        fn drop(&mut self) {
+            // SAFETY: dropped after all Shell objects on the initializing test thread.
+            unsafe {
+                OleUninitialize();
+            }
+        }
+    }
+    // SAFETY: the only source and destination are the newly created test directories.
+    // This uses the same Shell data format as drag::start_drag, without UI input.
+    unsafe {
+        OleInitialize(None).unwrap();
+        let _guard = Apartment;
+        let item: IShellItem =
+            SHCreateItemFromParsingName(&HSTRING::from(paths[0].as_os_str()), None).unwrap();
+        let list: IShellItemArray = SHCreateShellItemArrayFromShellItem(&item).unwrap();
+        let data: IDataObject = list.BindToHandler(None, &BHID_DataObject).unwrap();
+        let folder: IShellItem =
+            SHCreateItemFromParsingName(&HSTRING::from(dst.path().as_os_str()), None).unwrap();
+        let target: IDropTarget = folder.BindToHandler(None, &BHID_SFUIObject).unwrap();
+        let pt = POINTL::default();
+        let mut effect = DROPEFFECT_COPY;
+        target
+            .DragEnter(&data, MK_LBUTTON | MK_CONTROL, pt, &mut effect)
+            .unwrap();
+        target.DragLeave().unwrap();
+        assert!(!output.exists());
+        movie.verify().unwrap();
+        effect = DROPEFFECT_COPY;
+        target
+            .DragEnter(&data, MK_LBUTTON | MK_CONTROL, pt, &mut effect)
+            .unwrap();
+        target.DragOver(MK_LBUTTON | MK_CONTROL, pt, &mut effect).unwrap();
+        assert_eq!(effect, DROPEFFECT_COPY);
+        target.Drop(&data, MK_CONTROL, pt, &mut effect).unwrap();
+        assert_eq!(effect, DROPEFFECT_COPY);
+    }
+    assert_eq!(std::fs::read(output).unwrap(), expected);
+    assert_eq!(dst.path().read_dir().unwrap().count(), 1);
+    movie.verify().unwrap();
 }

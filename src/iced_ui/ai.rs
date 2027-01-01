@@ -35,6 +35,10 @@ pub(super) enum Intent {
     Enabled(bool),
     Recent(bool),
     Groups(bool),
+    Video(bool),
+    Sound(u64, bool),
+    PrepareVideo(u64, bool),
+    Play(u64),
     Copy(Client),
     Start(u64),
     Send(u64),
@@ -85,6 +89,11 @@ impl Preview {
 
 pub(super) enum Stage {
     Ask,
+    VideoAsk(bool),
+    VideoReview(
+        Arc<crate::storage::video::Review>,
+        Vec<iced::widget::image::Handle>,
+    ),
     Selecting(u64),
     Preparing,
     Review(Arc<Preview>, Vec<iced::widget::image::Handle>),
@@ -94,12 +103,21 @@ pub(super) struct Pending {
     pub request: Request,
     pub stage: Stage,
     source: Option<(String, u32)>,
+    video: Option<(Arc<crate::storage::video::Movie>, u32, u32)>,
 }
 
 impl Pending {
     fn valid(&self, app: &Trial, now: Instant) -> bool {
         self.request.live(now)
             && self.request.tool.allowed(&app.prefs)
+            && self.video.as_ref().is_none_or(|(file, a, b)| {
+                app.video
+                    .movie
+                    .as_ref()
+                    .is_some_and(|current| Arc::ptr_eq(current, file))
+                    && (*a, *b) == (app.video.start, app.video.end)
+                    && file.verify().is_ok()
+            })
             && self.source.as_ref().is_none_or(|(id, revision)| {
                 app.book
                     .snapshot(now)
@@ -126,6 +144,7 @@ impl Trial {
             return Task::none();
         }
         if self.mcp.is_some()
+            || self.video.busy()
             || self.work.is_some()
             || self.book.idle().is_err()
             || self.card.active.is_some()
@@ -137,7 +156,8 @@ impl Trial {
             || self.tools.pin.is_some()
             || !(self.card.phase == Phase::Dormant
                 || (self.card.phase == Phase::Ready
-                    && matches!(self.page, Page::Main | Page::Folded | Page::Settings | Page::Ai)))
+                    && (matches!(self.page, Page::Main | Page::Folded | Page::Settings | Page::Ai)
+                        || (tool == Tool::Video && self.page == Page::Video))))
         {
             req.respond(Err(Failure::Busy));
             return Task::none();
@@ -147,7 +167,20 @@ impl Trial {
             request: req,
             stage: Stage::Ask,
             source: None,
+            video: None,
         };
+        if tool == Tool::Video {
+            // A request only targets an MP4 and range already visible to the user.
+            let Some(movie) = self.video.movie.clone().filter(|movie| {
+                self.page == Page::Video && !self.video.setup && !movie.gif && movie.verify().is_ok()
+            }) else {
+                pending.request.respond(Err(Failure::Unavailable));
+                return Task::none();
+            };
+            pending.video = Some((movie, self.video.start, self.video.end));
+            pending.stage = Stage::VideoAsk(false);
+            self.notice = "";
+        }
         let mut prep = Task::none();
         if tool.recent() {
             let snapshot = self.book.snapshot(now);
@@ -254,6 +287,46 @@ impl Trial {
         }
     }
 
+    pub(super) fn mcp_clip(
+        &mut self,
+        id: u64,
+        result: Result<Arc<crate::storage::video::Review>, Code>,
+    ) -> Task<Message> {
+        let Some(p) = self
+            .mcp
+            .as_mut()
+            .filter(|p| p.request.id == id && p.video.is_some() && matches!(p.stage, Stage::Preparing))
+        else {
+            return Task::none();
+        };
+        if !p.request.live(Instant::now()) {
+            return self.show(Page::Video);
+        }
+        match result {
+            Ok(review) => {
+                let Ok(handles) = review
+                    .frames
+                    .iter()
+                    .map(|(_, data)| video::still(data))
+                    .collect::<Result<Vec<_>, _>>()
+                else {
+                    self.dismiss_mcp(Failure::Unavailable);
+                    self.status = self.lang.ai_failed();
+                    return self.show(Page::Video);
+                };
+                p.stage = Stage::VideoReview(review, handles);
+            }
+            Err(code) => {
+                self.notice = if code == Code::CompositionTooLarge {
+                    self.lang.video_limit()
+                } else {
+                    self.lang.ai_failed()
+                };
+                p.stage = Stage::VideoAsk(false);
+            }
+        }
+        Task::none()
+    }
     pub(super) fn mcp_intent(&mut self, action: Intent) -> Task<Message> {
         use Intent::*;
         if self.page == Page::Ai && !self.fixtures {
@@ -264,8 +337,10 @@ impl Trial {
                     if !value {
                         next.mcp_recent = false;
                         next.mcp_groups = false;
+                        next.mcp_video = false;
                     }
                 }
+                Video(value) if next.mcp_enabled => next.mcp_video = value,
                 Recent(value) if next.mcp_enabled => {
                     next.mcp_recent = value;
                     if !value {
@@ -302,7 +377,39 @@ impl Trial {
         }
         let id = p.request.id;
         match action {
-            Cancel(key) if id == key => return self.show(Page::Main),
+            Cancel(key) if id == key => {
+                return self.show(if p.video.is_some() {
+                    Page::Video
+                } else {
+                    Page::Main
+                })
+            }
+            Sound(key, on) if key == id && matches!(p.stage, Stage::VideoAsk(_)) => {
+                self.mcp.as_mut().unwrap().stage = Stage::VideoAsk(on);
+            }
+            PrepareVideo(key, clip) if key == id => {
+                let Stage::VideoAsk(sound) = p.stage else {
+                    return Task::none();
+                };
+                let Some((movie, from, to)) = p.video.clone() else {
+                    return Task::none();
+                };
+                self.mcp.as_mut().unwrap().stage = Stage::Preparing;
+                self.notice = "";
+                return work::background(
+                    move || crate::storage::video::share(&movie, from, to, clip, sound),
+                    move |r| Message::AiClip(id, r),
+                );
+            }
+            Play(key) if key == id => {
+                if let Stage::VideoReview(review, _) = &p.stage {
+                    if let Some(clip) = &review.clip {
+                        if crate::storage::video::play(clip).is_err() {
+                            self.notice = self.lang.video_missing();
+                        }
+                    }
+                }
+            }
             Start(key) if id == key && matches!(p.stage, Stage::Ask) && !p.request.tool.recent() => {
                 let target = match p.request.tool {
                     Tool::Window => native::CaptureTarget::Window,
@@ -318,6 +425,14 @@ impl Trial {
                 return self.show(Page::Main);
             }
             Send(key) if id == key => {
+                if let Stage::VideoReview(review, _) = &p.stage {
+                    if review.clip.as_ref().is_some_and(|c| c.verify().is_err()) {
+                        return self.show(Page::Video);
+                    }
+                    p.request.respond(Ok(review.payload()));
+                    self.mcp = None;
+                    return self.show(Page::Video);
+                }
                 if let Stage::Review(data, _) = &p.stage {
                     let images = data.images.iter().map(|png| png.to_vec()).collect();
                     p.request.respond(Ok(images));

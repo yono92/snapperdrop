@@ -40,7 +40,9 @@ use macos as host;
 #[cfg(windows)]
 pub(crate) use selection::select;
 #[cfg(windows)]
-pub(crate) use selection::record;
+pub(crate) use selection::{record,video};
+#[cfg(unix)]
+pub(crate) use host::video;
 #[cfg(target_os = "linux")]
 pub(crate) use linux::record;
 
@@ -70,6 +72,7 @@ pub(crate) fn base() -> Result<std::path::PathBuf, Code> {
 pub enum Signal {
     Invoke(Action),
     Hotkey(Action),
+    Video(bool),
     #[cfg(windows)]
     PrintScreen(i32),
     #[cfg(windows)]
@@ -81,7 +84,7 @@ pub enum Signal {
     #[cfg(target_os = "linux")]
     TrayUnavailable,
     #[cfg(target_os = "linux")]
-    PortalKeys([bool; 2]),
+    PortalKeys([bool; 4]),
     TrayReady,
     #[cfg(any(windows, test))]
     Tray {
@@ -97,7 +100,14 @@ pub(crate) use tray::{position_card, position_tray_menu};
 #[cfg(windows)]
 pub(crate) use windows::primary_work_size;
 
-use crate::{app::core::Transfer, domain::Outcome};
+use crate::{app::core::Delivery as Transfer, domain::Outcome};
+
+#[cfg(unix)]
+impl Signal {
+    fn shortcut(index:usize)->Self{
+        [Self::Hotkey(Action::Capture),Self::Hotkey(Action::Recent),Self::Video(false),Self::Video(true)][index]
+    }
+}
 use iced::{window, Task};
 
 pub fn start(id: window::Id, transfer: Transfer) -> Task<Outcome> {

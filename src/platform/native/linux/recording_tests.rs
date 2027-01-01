@@ -1,0 +1,207 @@
+//! Only use XTest on an isolated server with an explicit opt-in and a private cookie.
+use super::*;
+use crate::storage::video::{self, Options, Session, Stage};
+use std::time::{Duration, Instant};
+use x11rb::{
+    connection::Connection,
+    protocol::{xproto::*, xtest::ConnectionExt as _},
+    CURRENT_TIME,
+};
+
+fn isolated() {
+    assert_eq!(std::env::var("SNAPPERDROP_XVFB").as_deref(), Ok("isolated"));
+    assert!(!wayland());
+    assert!(std::env::var("DISPLAY")
+        .is_ok_and(|s| s.starts_with(':') && s[1..].parse::<u32>().is_ok_and(|n| n >= 100)));
+    assert!(std::env::var_os("XAUTHORITY").is_some());
+}
+
+#[test]
+#[ignore = "Recording AT-01 and AT-10. Isolated X11 display and local FFmpeg only."]
+fn isolated_x11_video_pointer_and_pause() {
+    use x11rb::protocol::composite::{ConnectionExt as _, Redirect};
+    isolated();
+    let (conn, screen) = x11rb::connect(None).unwrap();
+    let root = conn.setup().roots[screen].root;
+    let win = conn.generate_id().unwrap();
+    conn.create_window(
+        0,
+        win,
+        root,
+        0,
+        0,
+        480,
+        270,
+        0,
+        WindowClass::INPUT_OUTPUT,
+        0,
+        &CreateWindowAux::new()
+            .override_redirect(1)
+            .background_pixel(0x183258),
+    )
+    .unwrap()
+    .check()
+    .unwrap();
+    conn.map_window(win).unwrap().check().unwrap();
+    conn.composite_query_version(0, 4).unwrap().reply().unwrap();
+    conn.composite_redirect_window(win, Redirect::AUTOMATIC)
+        .unwrap()
+        .check()
+        .unwrap();
+    let input = |kind, key, x, y| {
+        conn.xtest_fake_input(kind, key, CURRENT_TIME, root, x, y, 0)
+            .unwrap()
+            .check()
+            .unwrap()
+    };
+    let motion = |x, y| input(MOTION_NOTIFY_EVENT, 0, x, y);
+    let tap = |button| {
+        input(BUTTON_PRESS_EVENT, button, 0, 0);
+        std::thread::sleep(Duration::from_millis(112));
+        input(BUTTON_RELEASE_EVENT, button, 0, 0);
+    };
+    for (id, target) in [CaptureTarget::Area, CaptureTarget::Window, CaptureTarget::Screen]
+        .into_iter()
+        .enumerate()
+    {
+        let out = tempfile::tempdir().unwrap();
+        let dir = out.path().to_owned();
+        let session = Session::new(
+            id as u64,
+            Options {
+                clicks: true,
+                cursor: true,
+                ..Default::default()
+            },
+        );
+        let worker = session.clone();
+        let (send, recv) = std::sync::mpsc::channel();
+        let join = std::thread::spawn(move || {
+            let result = selection::video(crate::i18n::Language::English, target, &worker, &dir);
+            send.send(result).unwrap();
+        });
+        std::thread::sleep(Duration::from_millis(350));
+        motion(32, 30);
+        input(BUTTON_PRESS_EVENT, 1, 0, 0);
+        if target == CaptureTarget::Area {
+            motion(432, 250);
+        }
+        input(BUTTON_RELEASE_EVENT, 1, 0, 0);
+        let start = Instant::now();
+        while session.stage() == Stage::Selecting {
+            if let Ok(Err(code)) = recv.try_recv() {
+                panic!("picker failed {code:?}");
+            }
+            assert!(start.elapsed() < Duration::from_secs(5));
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        motion(140, 140);
+        assert!(session.change(Stage::Live));
+        std::thread::sleep(Duration::from_millis(480));
+        tap(1);
+        std::thread::sleep(Duration::from_millis(100));
+        tap(1);
+        std::thread::sleep(Duration::from_millis(450));
+        motion(260, 140);
+        tap(3);
+        std::thread::sleep(Duration::from_millis(400));
+        assert!(session.change(Stage::Paused));
+        motion(350, 90);
+        tap(1);
+        std::thread::sleep(Duration::from_millis(250));
+        motion(65, 65);
+        assert!(session.change(Stage::Live));
+        std::thread::sleep(Duration::from_millis(500));
+        session.stop();
+        let movie = recv.recv_timeout(Duration::from_secs(12)).unwrap().unwrap();
+        join.join().unwrap();
+        assert!(!movie.interrupted && !movie.sound);
+        assert!((2.0..2.6).contains(&movie.duration.as_secs_f64()));
+        let green = |p: &image::Rgb<u8>| p[1].saturating_sub(p[0]) > 65 && p[1] > 120;
+        let orange = |p: &image::Rgb<u8>| p[0].saturating_sub(p[1]) > 50 && p[0] > 125;
+        let sample = |ms| {
+            image::load_from_memory(&video::preview(&movie, Duration::from_millis(ms)).unwrap())
+                .unwrap()
+                .into_rgb8()
+        };
+        // XTest and the capture worker have independent clocks. Check the pulse
+        // interval, including a quiet baseline, rather than a single frame boundary.
+        let before = sample(300);
+        let last = sample(2190);
+        if let Some(path) = std::env::var_os("SNAPPERDROP_VIDEO_SAMPLE") {
+            let name = ["area", "window", "display"][id];
+            std::fs::copy(
+                &movie.path,
+                std::path::Path::new(&path).join(format!("{name}.mp4")),
+            )
+            .unwrap();
+        }
+        let baseline = before.pixels().filter(|p| green(p)).count();
+        assert!([800, 900, 1000, 1100]
+            .iter()
+            .any(|&ms| sample(ms).pixels().filter(|p| green(p)).count() > baseline + 20));
+        assert!([1400, 1500, 1600, 1650]
+            .iter()
+            .any(|&ms| sample(ms).pixels().any(orange)));
+        assert!(!last.pixels().any(orange));
+    }
+}
+
+#[test]
+#[ignore = "Requires private Xvfb display, a ready local drop target and a generated video"]
+fn isolated_drop_into_local_app() {
+    if std::env::var("SNAPPERDROP_DROP_RECEIVER").as_deref() != Ok("ready") {
+        return;
+    }
+    isolated();
+    let file =
+        std::path::PathBuf::from(std::env::var_os("SNAPPERDROP_VIDEO_SAMPLE").unwrap()).join("area.mp4");
+    assert!(file.is_file());
+    let payload = uri_list(&[file]);
+    let (conn, screen) = x11rb::connect(None).unwrap();
+    let root = conn.setup().roots[screen].root;
+    let input = |kind, key, x, y| {
+        conn.xtest_fake_input(kind, key, CURRENT_TIME, root, x, y, 0)
+            .unwrap()
+            .check()
+            .unwrap()
+    };
+    // Press over the empty root, then travel into the receiver's content area.
+    input(MOTION_NOTIFY_EVENT, 0, 5, 5);
+    input(BUTTON_PRESS_EVENT, 1, 0, 0);
+    xdnd::arm();
+    let worker = std::thread::spawn(move || xdnd::send(&payload).unwrap());
+    for x in (80..720).step_by(25) {
+        input(MOTION_NOTIFY_EVENT, 0, x, 420);
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    std::thread::sleep(Duration::from_millis(250));
+    input(BUTTON_RELEASE_EVENT, 1, 0, 0);
+    let result = worker.join().unwrap();
+    assert!(matches!(result, Outcome::Dropped), "drop {result:?}");
+}
+
+#[test]
+#[ignore = "Requires an isolated Wayland session with an empty session bus"]
+fn isolated_wayland_video_never_falls_back_to_desktop() {
+    assert_eq!(std::env::var("SNAPPERDROP_WAYLAND").as_deref(), Ok("isolated"));
+    assert!(wayland());
+    let temp = tempfile::tempdir().unwrap();
+    for target in [CaptureTarget::Area, CaptureTarget::Window, CaptureTarget::Screen] {
+        let session = Session::new(
+            1,
+            Options {
+                cursor: true,
+                ..Default::default()
+            },
+        );
+        let result = selection::video(crate::i18n::Language::English, target, &session, temp.path());
+        assert!(
+            matches!(result, Err(Code::AreaUnavailable)),
+            "unexpected portal response {:?}",
+            result.err()
+        );
+        assert_eq!(session.stage(), Stage::Selecting);
+        assert_eq!(temp.path().read_dir().unwrap().count(), 0);
+    }
+}

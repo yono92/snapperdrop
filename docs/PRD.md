@@ -18,6 +18,12 @@ macOS와 Linux에서는 영역·창·전체 화면 캡처, 단축키, 메뉴, �
 
 [현재 사용법](../README.md) · [기술 설계](ARCHITECTURE.md) · [이전 웹 UI](https://github.com/yono92/snapperdrop/tree/legacy/tauri)
 
+## 개발판 화면 녹화
+
+[019 · 화면 녹화와 MP4 드래그 앤 드롭](../specs/019-screen-recording/spec.md) · [English](../specs/019-screen-recording/spec.en.md)
+
+개발판에 녹화·MP4 전달·소리·구간 저장·GIF 변환과 사용자 승인 기반 영상 공유를 추가했다. [지원 범위와 남은 시험](../specs/019-screen-recording/results.md)을 확인한다. 기존 [5초 GIF 녹화](../specs/018-capture-tools/spec.md)는 독립적으로 유지한다.
+
 ## 미리보기 6
 
 캡처 직후 트레이 메뉴를 열 때 늦게 도착한 카드 이벤트를 처리한다. Linux X11에서 파일 관리자가 복사를 수락하기 전에 경로를 요구하면 버튼을 놓은 뒤에만 다시 전달을 제안한다. [검증 기록](VERIFICATION.md)

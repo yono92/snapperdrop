@@ -9,7 +9,7 @@ use iced::futures::channel::mpsc::{unbounded, UnboundedReceiver};
 
 pub(crate) struct Desktop {
     pub tray: bool,
-    pub keys: [bool; 2],
+    pub keys: [bool; 4],
     events: Events,
     bindings: Option<Bindings>,
     pub service: host::Service,
@@ -39,7 +39,7 @@ pub(crate) fn connect(
     let service = host::Service::new(prefs, events.clone())?;
     let bindings = if service.system_shortcuts() { None } else { Bindings::open(events.clone()) };
     let keys = std::array::from_fn(|i| {
-        bindings.as_ref().is_some_and(|keys| keys.replace(i, [prefs.capture, prefs.recent][i]))
+        bindings.as_ref().is_some_and(|keys| prefs.global()[i]!=Shortcut::NONE && keys.replace(i, prefs.global()[i]))
     });
     Ok(Some((Desktop { keys, tray: false, events, bindings, service, _instance: owner }, stream)))
 }

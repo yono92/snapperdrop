@@ -72,7 +72,10 @@ fn device() -> Result<(ID3D11Device, ID3D11DeviceContext, IDirect3DDevice), Code
         .map_err(failed)?;
         let dev = dev.ok_or(Code::CaptureFailed)?;
         let dxgi: IDXGIDevice = dev.cast().map_err(failed)?;
-        let direct = CreateDirect3D11DeviceFromDXGIDevice(&dxgi).map_err(failed)?.cast().map_err(failed)?;
+        let direct = CreateDirect3D11DeviceFromDXGIDevice(&dxgi)
+            .map_err(failed)?
+            .cast()
+            .map_err(failed)?;
         Ok((dev, ctx.ok_or(Code::CaptureFailed)?, direct))
     }
 }
@@ -89,10 +92,15 @@ fn rgba<'a>(mut rows: impl Iterator<Item = &'a [u8]>, size: SizeInt32) -> Result
     }
     let (w, h) = (size.Width as usize, size.Height as usize);
     let mut pixels = Vec::new();
-    pixels.try_reserve_exact(w * h * 4).map_err(|_| Code::StorageFailed)?;
+    pixels
+        .try_reserve_exact(w * h * 4)
+        .map_err(|_| Code::StorageFailed)?;
     let mut visible = false;
     for _ in 0..h {
-        let line = rows.next().filter(|row| row.len() >= w * 4).ok_or(Code::CaptureFailed)?;
+        let line = rows
+            .next()
+            .filter(|row| row.len() >= w * 4)
+            .ok_or(Code::CaptureFailed)?;
         for pixel in line[..w * 4].chunks_exact(4) {
             let a = pixel[3];
             let channel = |v: u8| match a {
@@ -138,11 +146,13 @@ fn copy(
         desc.MiscFlags = 0;
         desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
         let mut staging = None;
-        dev.CreateTexture2D(&desc, None, Some(&mut staging)).map_err(failed)?;
+        dev.CreateTexture2D(&desc, None, Some(&mut staging))
+            .map_err(failed)?;
         let staging = staging.ok_or(Code::CaptureFailed)?;
         ctx.CopyResource(&staging, &texture);
         let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
-        ctx.Map(&staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped)).map_err(failed)?;
+        ctx.Map(&staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped))
+            .map_err(failed)?;
         let pitch = mapped.RowPitch as usize;
         let result = match pitch.checked_mul(desc.Height as usize) {
             Some(len)
@@ -163,6 +173,68 @@ fn copy(
         };
         ctx.Unmap(&staging, 0);
         result
+    }
+}
+
+pub(super) struct Stream {
+    session: GraphicsCaptureSession,
+    pool: Direct3D11CaptureFramePool,
+    size: SizeInt32,
+    dev: ID3D11Device,
+    ctx: ID3D11DeviceContext,
+    _runtime: Runtime,
+}
+impl Stream {
+    pub fn start(target: Window, cursor: bool) -> Result<Self, Code> {
+        target.verify()?;
+        // SAFETY: the window belongs to the verified target. WinRT objects are
+        // released before the apartment guard on the video worker.
+        unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.map_err(failed)?;
+        let runtime = Runtime(std::marker::PhantomData);
+        let (dev, ctx, direct) = device()?;
+        let interop: IGraphicsCaptureItemInterop = factory::<GraphicsCaptureItem, _>().map_err(failed)?;
+        let item: GraphicsCaptureItem =
+            unsafe { interop.CreateForWindow(HWND(target.handle as *mut _)) }.map_err(failed)?;
+        let size = item.Size().map_err(failed)?;
+        if !valid_size(size) || i64::from(size.Width) * i64::from(size.Height) > 9_000_000 {
+            return Err(Code::InvalidSelection);
+        }
+        let pool = Direct3D11CaptureFramePool::CreateFreeThreaded(
+            &direct,
+            DirectXPixelFormat::B8G8R8A8UIntNormalized,
+            2,
+            size,
+        )
+        .map_err(failed)?;
+        let session = pool.CreateCaptureSession(&item).map_err(failed)?;
+        if !cursor {session.SetIsCursorCaptureEnabled(false).map_err(failed)?;}
+        session.StartCapture().map_err(failed)?;
+        Ok(Self {
+            session,
+            pool,
+            size,
+            dev,
+            ctx,
+            _runtime: runtime,
+        })
+    }
+    pub fn next(&self) -> Result<Option<RgbaImage>, Code> {
+        match self.pool.TryGetNextFrame() {
+            Ok(frame) => {
+                let result = copy(&self.dev, &self.ctx, &frame, self.size);
+                let _ = frame.Close();
+                result.map(Some)
+            }
+            Err(e) if e.code() == E_ACCESSDENIED => Err(Code::PermissionDenied),
+            Err(e) if e.code().0 == 0 => Ok(None),
+            Err(e) => Err(failed(e)),
+        }
+    }
+}
+impl Drop for Stream {
+    fn drop(&mut self) {
+        let _ = self.session.Close();
+        let _ = self.pool.Close();
     }
 }
 
@@ -226,11 +298,17 @@ mod tests {
     fn frame_excludes_row_padding_and_checks_empty_or_invalid_buffers() {
         let size = SizeInt32 { Width: 1, Height: 2 };
         let bytes = [1, 2, 3, 255, 11, 22, 33, 44, 32, 0, 128, 128, 99, 99, 99, 99];
-        assert_eq!(rgba(bytes.chunks_exact(8), size).unwrap().as_raw(), &[3, 2, 1, 255, 255, 0, 64, 128]);
+        assert_eq!(
+            rgba(bytes.chunks_exact(8), size).unwrap().as_raw(),
+            &[3, 2, 1, 255, 255, 0, 64, 128]
+        );
         assert!(rgba(bytes.chunks_exact(3), size).is_err());
         assert!(rgba(bytes[..9].chunks_exact(8), size).is_err());
         assert!(rgba([0; 16].chunks_exact(8), size).is_err());
         assert!(!valid_size(SizeInt32 { Width: 0, Height: 1 }));
-        assert!(!valid_size(SizeInt32 { Width: 8192, Height: 8192 }));
+        assert!(!valid_size(SizeInt32 {
+            Width: 8192,
+            Height: 8192
+        }));
     }
 }

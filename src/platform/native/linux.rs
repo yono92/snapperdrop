@@ -2,9 +2,12 @@
 mod keys;
 mod portal;
 pub(crate) use keys::Bindings;
+pub(crate) use selection::video;
 mod selection;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod recording_tests;
 pub(crate) mod wayland;
 mod xdnd;
 
@@ -13,7 +16,7 @@ use super::{
     Action, CaptureTarget, Signal,
 };
 use crate::{
-    app::core::Transfer,
+    app::core::Delivery as Transfer,
     domain::{Code, Outcome},
     i18n::Language,
     preferences::Preferences,
@@ -90,7 +93,7 @@ pub(super) fn copy_image(image: image::RgbaImage) -> Result<(), Code> {
     }
 }
 
-type Labels = Arc<Mutex<[String; 2]>>;
+type Labels = Arc<Mutex<[String; 4]>>;
 
 pub(crate) struct Service {
     lang: watch::Sender<Language>,

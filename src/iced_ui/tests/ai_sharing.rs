@@ -25,6 +25,9 @@ fn mcp_settings_opt_in_is_persistent_and_revocable() {
         ask(&mut app, Tool::Latest).1.try_recv().unwrap(),
         Err(Failure::Denied)
     );
+    assert_eq!(ask(&mut app,Tool::Video).1.try_recv().unwrap(),Err(Failure::Denied));
+    let _ = app.mcp_intent(Intent::Video(true));
+    assert_eq!(ask(&mut app,Tool::Video).1.try_recv().unwrap(),Err(Failure::Unavailable));
     let _ = app.mcp_intent(Intent::Recent(true));
     assert_eq!(
         ask(&mut app, Tool::Group).1.try_recv().unwrap(),
@@ -34,7 +37,7 @@ fn mcp_settings_opt_in_is_persistent_and_revocable() {
     assert!(Tool::Group.allowed(&Preferences::load(app.settings_file.as_deref())));
     let _ = app.mcp_intent(Intent::Enabled(false));
     let saved = Preferences::load(app.settings_file.as_deref());
-    assert!(!saved.mcp_enabled && !saved.mcp_recent && !saved.mcp_groups);
+    assert!(!saved.mcp_enabled && !saved.mcp_recent && !saved.mcp_groups && !saved.mcp_video);
 }
 
 #[test]

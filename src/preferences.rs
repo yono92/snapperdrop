@@ -43,6 +43,12 @@ pub struct Shortcut {
 }
 
 impl Shortcut {
+    pub const NONE: Self = Self {
+        primary: false,
+        alt: false,
+        shift: false,
+        key: Key::Function(0),
+    };
     pub fn valid(self, global: bool) -> bool {
         if !self.primary && !self.alt {
             return false;
@@ -59,10 +65,18 @@ impl Shortcut {
     pub fn label(self) -> String {
         let mut s = String::new();
         if self.primary {
-            s.push_str(if cfg!(target_os = "macos") { "Cmd+" } else { "Ctrl+" });
+            s.push_str(if cfg!(target_os = "macos") {
+                "Cmd+"
+            } else {
+                "Ctrl+"
+            });
         }
         if self.alt {
-            s.push_str(if cfg!(target_os = "macos") { "Option+" } else { "Alt+" });
+            s.push_str(if cfg!(target_os = "macos") {
+                "Option+"
+            } else {
+                "Alt+"
+            });
         }
         if self.shift {
             s.push_str("Shift+");
@@ -91,6 +105,12 @@ pub struct Preferences {
     pub capture: Shortcut,
     pub recent: Shortcut,
     pub copy: Shortcut,
+    pub video_key: Shortcut,
+    pub pause_key: Shortcut,
+    pub video_fps: crate::storage::video::Rate,
+    pub video_quality: crate::storage::video::Rate,
+    pub(crate) video_style: crate::storage::video::effects::Style,
+    pub mcp_video: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -98,22 +118,31 @@ pub enum Binding {
     Capture,
     Recent,
     Copy,
+    Video,
+    Pause,
 }
 
 impl Binding {
-    pub const ALL: [Self; 3] = [Self::Capture, Self::Recent, Self::Copy];
+    pub const ALL: [Self; 5] = [Self::Capture, Self::Recent, Self::Copy, Self::Video, Self::Pause];
     pub fn index(self) -> Option<usize> {
         match self {
             Self::Capture => Some(0),
             Self::Recent => Some(1),
             Self::Copy => None,
+            Self::Video => Some(2),
+            Self::Pause => Some(3),
         }
     }
 }
 
 impl Default for Preferences {
     fn default() -> Self {
-        let capture = Shortcut { primary: true, alt: false, shift: true, key: Key::Function(9) };
+        let capture = Shortcut {
+            primary: true,
+            alt: false,
+            shift: true,
+            key: Key::Function(9),
+        };
         Self {
             locale: Locale::System,
             auto_update_check: true,
@@ -121,13 +150,26 @@ impl Default for Preferences {
             mcp_enabled: false,
             mcp_recent: false,
             mcp_groups: false,
+            video_key: Shortcut::NONE,
+            pause_key: Shortcut::NONE,
+            video_fps: Default::default(),
+            video_quality: Default::default(),
+            video_style: Default::default(),
+            mcp_video: false,
             #[cfg(windows)]
             print_screen_enabled: false,
             #[cfg(windows)]
             start_in_tray: true,
             capture,
-            recent: Shortcut { key: Key::Function(10), ..capture },
-            copy: Shortcut { key: Key::Character('C'), shift: false, ..capture },
+            recent: Shortcut {
+                key: Key::Function(10),
+                ..capture
+            },
+            copy: Shortcut {
+                key: Key::Character('C'),
+                shift: false,
+                ..capture
+            },
         }
     }
 }
@@ -138,6 +180,8 @@ impl Preferences {
             Binding::Capture => self.capture,
             Binding::Recent => self.recent,
             Binding::Copy => self.copy,
+            Binding::Video => self.video_key,
+            Binding::Pause => self.pause_key,
         }
     }
 
@@ -146,11 +190,26 @@ impl Preferences {
             Binding::Capture => self.capture = key,
             Binding::Recent => self.recent = key,
             Binding::Copy => self.copy = key,
+            Binding::Video => self.video_key = key,
+            Binding::Pause => self.pause_key = key,
         }
         self.valid().then_some(self)
     }
 
+    pub fn global(self) -> [Shortcut; 4] {
+        [self.capture, self.recent, self.video_key, self.pause_key]
+    }
+
     fn valid(&self) -> bool {
+        for key in [self.video_key, self.pause_key] {
+            if key != Shortcut::NONE
+                && (!key.valid(true)
+                    || [self.capture, self.recent, self.copy].contains(&key)
+                    || self.video_key == self.pause_key)
+            {
+                return false;
+            }
+        }
         self.capture.valid(true)
             && self.recent.valid(true)
             && self.copy.valid(false)
@@ -169,7 +228,8 @@ impl Preferences {
             .map(PathBuf::from)
             .filter(|p| p.is_absolute())
             .or_else(|| std::env::var_os("HOME").map(|p| PathBuf::from(p).join(".config")))?;
-        base.is_absolute().then(|| base.join("SnapperDrop").join("settings.json"))
+        base.is_absolute()
+            .then(|| base.join("SnapperDrop").join("settings.json"))
     }
 
     pub fn load(path: Option<&Path>) -> Self {
@@ -204,8 +264,11 @@ mod tests {
     fn preview4_preferences_migrate_without_enabling_new_keys() {
         let root = tempfile::tempdir().unwrap();
         let path = root.path().join("settings.json");
-        let mut prefs =
-            Preferences { locale: Locale::English, auto_update_check: false, ..Default::default() };
+        let mut prefs = Preferences {
+            locale: Locale::English,
+            auto_update_check: false,
+            ..Default::default()
+        };
         prefs.capture.key = Key::Function(7);
         let mut old = serde_json::to_value(prefs).unwrap();
         old.as_object_mut().unwrap().remove("print_screen_enabled");
@@ -252,7 +315,16 @@ mod tests {
         for key in [Key::Function(0), Key::Function(12), Key::Character(' ')] {
             assert!(!Shortcut { key, ..p.capture }.valid(true));
         }
-        assert!(!Shortcut { key: Key::Function(4), alt: true, ..p.capture }.valid(true));
-        assert!(Shortcut { key: Key::Character('R'), ..p.capture }.valid(true));
+        assert!(!Shortcut {
+            key: Key::Function(4),
+            alt: true,
+            ..p.capture
+        }
+        .valid(true));
+        assert!(Shortcut {
+            key: Key::Character('R'),
+            ..p.capture
+        }
+        .valid(true));
     }
 }

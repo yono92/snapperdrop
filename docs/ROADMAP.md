@@ -1,5 +1,11 @@
 # Platform status and release checks
 
+## Screen recording in development
+
+[019 · Screen recording and MP4 drag and drop](../specs/019-screen-recording/spec.en.md) · [한국어](../specs/019-screen-recording/spec.md) · [Acceptance tests](../specs/019-screen-recording/tasks.md)
+
+[Recording guide](RECORDING.md) · [Implementation and outstanding checks](../specs/019-screen-recording/results.md). Development builds include MP4 recording, trimming, GIF export and optional video review through MCP. Availability varies by desktop. No platform has passed every recording release check.
+
 ## Preview 6
 
 Windows 11 x64 and Linux x64 (experimental) have separate signed update feeds. The Windows tray handles a pending Recent action during menu creation. On Linux, the card offers region, window and full screen capture. X11 file drags support GTK targets that ask to inspect a file list before accepting a copy. [Verification and outstanding checks](VERIFICATION.md)

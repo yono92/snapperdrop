@@ -40,7 +40,7 @@ fn stdio_mode_discovers_tools_and_rejects_caller_paths() {
     writeln!(input, "{ready}\n{list}").unwrap();
     let result = receive();
     let tools = result["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 5);
+    assert_eq!(tools.len(), 6);
     assert!(tools
         .iter()
         .all(|t| t["inputSchema"]["additionalProperties"] == false));

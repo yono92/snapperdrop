@@ -12,6 +12,12 @@ Automatic archiving starts off. If enabled, future captures are copied as unencr
 
 Recording starts when you finish selecting a region. Notifications and other content that appear there during the next five seconds (GIF) or six seconds (scrolling) may be included. Esc cancels. A pin shows a preview above other windows. When you choose OCR, the app supplies the last image to a locally installed Tesseract process and copies the result to the system clipboard. Clipboard history and sync settings may retain or share that text. Choosing the separate Wayland system picker can include all displays.
 
+### MP4 recording in development builds
+
+[Recordings and exported clips](RECORDING.md) persist in Captures independently of photo history. The local FFmpeg process receives the selected video and, if enabled, system audio or microphone input. System audio can include unrelated apps. Optional pointer and shortcut effects remain visible in exported pixels. The shortcut feature checks focus and control roles, excludes text fields and samples only supported gestures. It does not redact text visible in the recording. File playback uses the OS player, which may retain recent items. Temporary unencrypted video, PCM audio and review files can survive a crash or a failed cleanup.
+
+A separate video-sharing switch allows a local MCP request for the selected range of a visible MP4. Confirm the exact content before sending. The client receives a copy as an MP4 or timestamped frames. Sound is excluded unless explicitly included for this clip. Already delivered data cannot be recalled. Neither cancelling nor clearing history removes your saved recordings.
+
 ### Optional local MCP integration
 
 In builds with [AI integration](MCP.md), the local listener and both history permissions start off. A local process in your session can request an image while the listener is enabled. SnapperDrop cannot verify the final AI service. Choose **Share once** only for a request you initiated. The previewed PNGs go to that process, which may upload or retain them. Cancelling returns no image. New MCP captures bypass the app’s recent list, clipboard and automatic archive. The operating system or portal can retain separate copies. Copying a connection entry places your executable path on the clipboard.
@@ -53,6 +59,12 @@ SnapperDrop은 캡처에 포함된 개인정보를 미리보기, 편집, 복사�
 기본적으로 자동 보관은 꺼져 있습니다. 켜면 이후에 찍는 **가리기 전 원본**을 설정 파일 옆 `Captures` 폴더에 암호화하지 않은 PNG로 복사합니다. GIF 녹화 파일은 이 설정과 무관하게 같은 폴더에 암호화 없이 저장합니다. 최근 기록 삭제, 가리기, 만료, 보관 해제, 앱 종료 후에도 남습니다. 보관 폴더에서 직접 삭제하고 앱 제거 전에도 확인하세요.
 
 영역 선택 직후 GIF는 5초, 스크롤 캡처는 6초 동안 해당 영역에 표시되는 알림 등 다른 내용도 포함할 수 있습니다. Esc로 취소할 수 있습니다. 고정한 미리보기는 다른 창 위에 보입니다. 문자 인식을 누르면 마지막 사진을 PC에 설치된 Tesseract로 전달하고 결과를 클립보드에 복사합니다. 운영체제 설정에 따라 텍스트가 보관되거나 동기화될 수 있습니다. Wayland에서 별도의 시스템 선택기를 요청하면 모든 모니터가 포함될 수 있습니다.
+
+### 개발판 MP4 녹화
+
+[영상과 내보낸 파일](RECORDING.md#한국어)은 사진 기록과 별도로 Captures에 남습니다. 로컬 FFmpeg가 선택한 화면과 사용자가 켠 음원을 처리합니다. 시스템 소리에 다른 앱의 소리가 포함될 수 있습니다. 클릭·커서·단축키 표시를 켜면 그 효과가 영상에 남습니다. 단축키 표시는 포커스와 컨트롤 종류를 확인하고 입력란을 제외하며 허용한 조합만 확인합니다. 화면에 보이는 글자는 자동으로 가려지지 않습니다. 기본 재생 앱에서 최근 열어 본 파일을 기억할 수 있습니다. 비정상 종료나 정리 실패 시 암호화되지 않은 임시 영상, PCM 소리, 검토 파일이 남을 수 있습니다.
+
+영상 공유를 별도로 켜면 현재 MP4에서 고른 구간을 로컬 MCP로 요청할 수 있습니다. 검토 후 승인한 MP4 또는 시각이 표시된 프레임을 보냅니다. 소리는 이번 전송에 직접 포함한 경우만 보냅니다. 받은 앱이 외부 서비스에 전송하거나 저장할 수 있고 이미 전달한 데이터는 회수할 수 없습니다. 공유 취소나 기록 삭제로 영구 저장된 영상은 지워지지 않습니다.
 
 ### 선택 기능인 로컬 MCP 연동
 

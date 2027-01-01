@@ -368,6 +368,7 @@ fn close_waits_for_the_right_attempt_and_rejects_new_input() {
     assert!(!card.complete(11));
 }
 
+mod recording;
 fn desktop() -> (tempfile::TempDir, Trial) {
     let root = tempfile::tempdir().unwrap();
     let (mut app, _) = Trial::prepare(

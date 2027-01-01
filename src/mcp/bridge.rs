@@ -59,7 +59,7 @@ impl Request {
 }
 
 // v1 request is a single operation byte. Reply starts with a count or a high-bit
-// error code. Each PNG is length-prefixed. An ACK keeps Windows from discarding
+// error code. Each media item is length-prefixed. An ACK keeps Windows from discarding
 // pending pipe writes on disconnect. No path, title or caller-supplied text crosses.
 pub(super) async fn exchange(mut pipe: impl AsyncRead + AsyncWrite + Unpin, tool: Tool) -> io::Result<Reply> {
     pipe.write_u8(tool as u8).await?;
@@ -70,7 +70,7 @@ pub(super) async fn exchange(mut pipe: impl AsyncRead + AsyncWrite + Unpin, tool
             .copied()
             .unwrap_or(Failure::Unavailable))
     } else {
-        let max = if tool == Tool::Group {
+        let max = if matches!(tool, Tool::Group | Tool::Video) {
             crate::domain::LIMIT
         } else {
             1
@@ -88,7 +88,15 @@ pub(super) async fn exchange(mut pipe: impl AsyncRead + AsyncWrite + Unpin, tool
             budget -= len;
             let mut png = vec![0; len];
             pipe.read_exact(&mut png).await?;
-            if !png.starts_with(b"\x89PNG\r\n\x1a\n") {
+            // For the video operation only, allow either one MP4 or a sequence
+            // of timestamped PNGs. A photo operation can never return a clip.
+            let valid = if tool == Tool::Video {
+                (header == 1 && png.get(4..8) == Some(b"ftyp"))
+                    || (png.starts_with(b"SDVF") && png[8..].starts_with(b"\x89PNG\r\n\x1a\n"))
+            } else {
+                png.starts_with(b"\x89PNG\r\n\x1a\n")
+            };
+            if !valid {
                 return Err(io::ErrorKind::InvalidData.into());
             }
             images.push(png);

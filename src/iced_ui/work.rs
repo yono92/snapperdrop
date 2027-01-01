@@ -81,6 +81,7 @@ impl Trial {
         if !self.book.selecting(id) || self.card.phase != Phase::Dormant {
             return Task::none();
         }
+        if self.video.session.as_ref().is_some_and(|s|s.id==id){return self.video_select();}
         #[cfg(any(windows, target_os = "linux"))]
         if let Some(output) = self.tools.series.take() {
             return background(

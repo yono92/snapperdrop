@@ -5,7 +5,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 // The endpoint is scoped to this test binary's PID. No real desktop instance,
 // clipboard, screen or AI service participates.
 #[tokio::test]
-async fn local_mcp_handshake_and_two_consecutive_desktop_requests() {
+async fn local_mcp_handshake_and_consecutive_photo_and_video_requests() {
     use base64::{engine::general_purpose::STANDARD, Engine};
     use rmcp::ServiceExt;
     use serde_json::json;
@@ -19,7 +19,7 @@ async fn local_mcp_handshake_and_two_consecutive_desktop_requests() {
         running.waiting().await.unwrap();
     });
     let desktop = async {
-        for _ in 0..2 {
+        for _ in 0..4 {
             let stream = listener.accept().await.unwrap();
             bridge::serve(stream, &mut tx).await.unwrap();
             listener.reset();
@@ -37,6 +37,15 @@ async fn local_mcp_handshake_and_two_consecutive_desktop_requests() {
         let req = rx.next().await.unwrap().unwrap();
         assert_eq!(req.tool, Tool::Latest);
         assert!(req.respond(Ok(vec![png.clone()])));
+        let req = rx.next().await.unwrap().unwrap();
+        assert_eq!(req.tool, Tool::Video);
+        assert!(req.respond(Ok(vec![
+            [b"SDVF".as_slice(), &1234u32.to_be_bytes(), &png].concat()
+        ])));
+        let req = rx.next().await.unwrap().unwrap();
+        assert_eq!(req.tool, Tool::Video);
+        assert!(req.respond(Ok(vec![b"\x00\x00\x00\x0cftypisom".to_vec()])));
+        assert!(!req.respond(Err(Failure::Cancelled)));
     };
     let calls = async {
         for (id, method, params) in [
@@ -57,6 +66,16 @@ async fn local_mcp_handshake_and_two_consecutive_desktop_requests() {
                 "tools/call",
                 json!({"name":"get_latest_capture","arguments":{}}),
             ),
+            (
+                6,
+                "tools/call",
+                json!({"name":"request_video_review","arguments":{}}),
+            ),
+            (
+                7,
+                "tools/call",
+                json!({"name":"request_video_review","arguments":{}}),
+            ),
         ] {
             let msg = json!({"jsonrpc":"2.0","id":id,"method":method,"params":params});
             client.write_all(format!("{msg}\n").as_bytes()).await.unwrap();
@@ -73,7 +92,7 @@ async fn local_mcp_handshake_and_two_consecutive_desktop_requests() {
                         .await
                         .unwrap();
                 }
-                2 => assert_eq!(result["tools"].as_array().unwrap().len(), 5),
+                2 => assert_eq!(result["tools"].as_array().unwrap().len(), 6),
                 3 => assert!(response["error"].is_object()),
                 4 => assert_eq!(result["isError"], true),
                 5 => {
@@ -82,6 +101,19 @@ async fn local_mcp_handshake_and_two_consecutive_desktop_requests() {
                     let bytes = STANDARD.decode(image["data"].as_str().unwrap()).unwrap();
                     assert_eq!(bytes, png);
                     assert_eq!(image::load_from_memory(&bytes).unwrap().to_rgba8(), test_image);
+                }
+                6 => {
+                    assert_eq!(result["content"][0]["text"], "Frame at 1234 ms");
+                    assert_eq!(result["content"][1]["mimeType"], "image/png");
+                }
+                7 => {
+                    let resource = &result["content"][0]["resource"];
+                    assert_eq!(resource["mimeType"], "video/mp4");
+                    assert!(resource["uri"].as_str().unwrap().starts_with("snapperdrop://"));
+                    assert_eq!(
+                        STANDARD.decode(resource["blob"].as_str().unwrap()).unwrap(),
+                        b"\x00\x00\x00\x0cftypisom"
+                    );
                 }
                 _ => unreachable!(),
             }

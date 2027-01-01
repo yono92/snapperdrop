@@ -13,11 +13,19 @@ pub(super) fn pressed(key: &keyboard::Key, mods: keyboard::Modifiers) -> Option<
             Key::Character(s.as_bytes()[0].to_ascii_uppercase().into())
         }
         Input::Named(k) => Key::Function(
-            [F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11].iter().position(|f| *f == k)? as u8 + 1,
+            [F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11]
+                .iter()
+                .position(|f| *f == k)? as u8
+                + 1,
         ),
         _ => return None,
     };
-    Some(Shortcut { primary: mods.command(), alt: mods.alt(), shift: mods.shift(), key })
+    Some(Shortcut {
+        primary: mods.command(),
+        alt: mods.alt(),
+        shift: mods.shift(),
+        key,
+    })
 }
 
 impl Trial {
@@ -48,7 +56,9 @@ impl Trial {
     }
 
     pub(super) fn change_key(&mut self, which: Binding, key: Shortcut) {
-        if !key.valid(which.index().is_some()) {
+        if !key.valid(which.index().is_some())
+            && !(matches!(which, Binding::Video | Binding::Pause) && key == Shortcut::NONE)
+        {
             self.notice = self.lang.invalid_key();
             return;
         }
@@ -73,15 +83,30 @@ impl Trial {
     }
 
     pub(super) fn finish_binding(&mut self, ok: bool) {
-        let Some((which, key)) = self.binding.take() else { return };
+        let Some((which, key)) = self.binding.take() else {
+            return;
+        };
         if !ok {
             self.notice = self.lang.busy_key();
             return;
         }
         if let (Some(index), Some(next)) = (which.index(), self.prefs.changed(which, key)) {
-            self.keys[index] = true;
+            if matches!(which, Binding::Video | Binding::Pause)
+                && next.save(self.settings_file.as_deref()).is_err()
+            {
+                if let Some(owner) = &self.desktop {
+                    owner.rebind(index, self.prefs.get(which));
+                }
+                self.notice = self.lang.video_key_failed();
+                return;
+            }
+            self.keys[index] = key != Shortcut::NONE;
             self.prefs = next;
-            self.save_preferences();
+            if matches!(which, Binding::Video | Binding::Pause) {
+                self.notice = self.lang.saved();
+            } else {
+                self.save_preferences();
+            }
         }
     }
 }

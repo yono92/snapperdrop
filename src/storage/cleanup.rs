@@ -62,7 +62,7 @@ pub(super) struct Stamp {
 }
 
 impl Stamp {
-    fn read(meta: Metadata) -> Option<Self> {
+    pub(super) fn read(meta: Metadata) -> Option<Self> {
         #[cfg(unix)]
         use std::os::unix::fs::MetadataExt;
         Some(Self {

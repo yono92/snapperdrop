@@ -2,17 +2,18 @@
 use super::{card, Action, Control, Message, Page, Phase, Trial};
 use iced::{keyboard::key::Named, window, Size, Task};
 
-pub(super) const SIZE: Size = Size::new(276., 224.);
+pub(super) const SIZE: Size = Size::new(276., 264.);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Item {
     Capture,
     Recent,
     Settings,
+    Video,
     Quit,
 }
 
-const ITEMS: [Item; 4] = [Item::Capture, Item::Recent, Item::Settings, Item::Quit];
+const ITEMS: [Item; 5] = [Item::Capture, Item::Recent, Item::Settings, Item::Video, Item::Quit];
 
 enum State {
     Opening,
@@ -155,6 +156,7 @@ impl Trial {
             Item::Capture => self.invoke(Action::Capture),
             Item::Recent => self.invoke(Action::Recent),
             Item::Settings => self.show(Page::Settings).chain(window::gain_focus(self.card.key.id)),
+            Item::Video=>self.video_key(false),
             Item::Quit => self.control(Control::Quit),
         }
     }

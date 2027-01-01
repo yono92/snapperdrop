@@ -31,6 +31,16 @@ pub fn release(root: &Path, retired: Vec<(Arc<Store>, Vec<Duration>)>, now: Inst
     cleanup::sweep(root);
 }
 
+pub enum Delivery {
+    Photos(Transfer),
+    Video(Arc<crate::storage::video::Movie>),
+}
+impl Delivery {
+    pub fn delivery(self)->Result<(Vec<PathBuf>,Vec<u8>),Code>{
+        match self {Self::Photos(transfer)=>transfer.delivery(),Self::Video(movie)=>movie.delivery()}
+    }
+}
+
 pub struct Transfer {
     pub id: u64,
     files: Arc<Store>,

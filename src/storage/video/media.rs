@@ -38,7 +38,7 @@ fn executable() -> Option<PathBuf> {
 pub(crate) fn available() -> bool {
     executable().is_some()
 }
-fn command() -> Result<Command, Code> {
+pub(super) fn command() -> Result<Command, Code> {
     let mut cmd = Command::new(executable().ok_or(Code::VideoEncoder)?);
     #[cfg(windows)]
     {

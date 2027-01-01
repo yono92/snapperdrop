@@ -807,3 +807,99 @@ fn encoder_auto_probe_and_record() {
     assert_eq!(movie.codec, *session.options.encoder.get().unwrap());
     eprintln!("Round trip encoder {}", movie.codec);
 }
+
+#[test]
+#[ignore = "Synthetic 20 s MP4 and WebM, decode and inspect the entire trim"]
+fn webm_trim_has_no_frames_from_outside_the_range() {
+    let dir = tempfile::tempdir().unwrap();
+    for format in [Format::Mp4, Format::WebM] {
+        let opt = Options {
+            format,
+            ..Default::default()
+        };
+        let mut encoder = media::Encoder::start(dir.path(), (160, 90), &opt).unwrap();
+        let fps = u64::from(opt.rate.fps());
+        for (second, color) in [
+            (0, [230, 10, 10, 255]),
+            (5, [10, 230, 10, 255]),
+            (12, [10, 10, 230, 255]),
+        ] {
+            encoder
+                .push(second * fps, RgbaImage::from_pixel(160, 90, Rgba(color)))
+                .unwrap();
+        }
+        encoder.fill(20 * fps).unwrap();
+        let source = encoder
+            .finish(20 * fps, false, false, Default::default())
+            .unwrap();
+        let clip = edit(
+            &source,
+            Duration::from_secs(5),
+            Duration::from_secs(12),
+            Format::WebM,
+            Rate::Standard,
+        )
+        .unwrap();
+        assert!(!clip.sound);
+        let output = media::command()
+            .unwrap()
+            .arg("-i")
+            .arg(&clip.path)
+            .args([
+                "-vf",
+                "scale=2:2",
+                "-pix_fmt",
+                "rgb24",
+                "-f",
+                "rawvideo",
+                "pipe:1",
+            ])
+            .stdout(std::process::Stdio::piped())
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        assert_eq!(output.stdout.len() as u64, 7 * fps * 12);
+        for px in output.stdout.chunks_exact(3) {
+            assert!(px[0] < 50 && px[1] > 180 && px[2] < 50, "Outside range: {px:?}");
+        }
+        source.verify().unwrap();
+        eprintln!("{format:?} to WebM: {} green frames", output.stdout.len() / 12);
+    }
+}
+
+#[test]
+#[ignore = "Compare verified local encoders using the same generated 1080p frames"]
+fn compare_encoder_throughput() {
+    let dir = tempfile::tempdir().unwrap();
+    for mode in [Mode::Software, Mode::Auto] {
+        let session = Session::new(
+            1,
+            Options {
+                mode,
+                ..Default::default()
+            },
+        );
+        session.prepare(dir.path()).unwrap();
+        let now = Instant::now();
+        let mut enc = media::Encoder::start(dir.path(), (1920, 1080), &session.options).unwrap();
+        let mut frame = RgbaImage::from_pixel(1920, 1080, Rgba([12, 60, 220, 255]));
+        for slot in 0..90 {
+            for y in 220..700 {
+                for x in 12 * slot..12 * slot + 90 {
+                    frame.put_pixel(x, y, Rgba([220, 127, 30, 255]));
+                }
+            }
+            enc.push(slot.into(), frame.clone()).unwrap();
+        }
+        let movie = enc.finish(90, false, false, Default::default()).unwrap();
+        let elapsed = now.elapsed();
+        assert_eq!(movie.duration, Duration::from_secs(3));
+        assert!(preview(&movie, Duration::from_secs(2)).is_ok());
+        eprintln!(
+            "1080p fixture {} in {:.3}s, {} bytes",
+            movie.codec,
+            elapsed.as_secs_f64(),
+            movie.bytes()
+        );
+    }
+}

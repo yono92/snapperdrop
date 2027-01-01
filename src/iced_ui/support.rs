@@ -128,9 +128,13 @@ impl State {
                     Outcome::Failed => Some(Code::DragFailed),
                 },
             ),
-            Message::Update(updates::Event::Checked(value)) => {
-                self.log(Update, value.is_none().then_some(Code::FileUnavailable))
-            }
+            Message::Update(updates::Event::Checked(value)) => self.log(
+                Update,
+                value
+                    .as_ref()
+                    .is_none_or(|check| check.failed)
+                    .then_some(Code::FileUnavailable),
+            ),
             Message::Help(Event::Removed(_, r)) => self.log(Cleanup, r.as_ref().err().copied()),
             _ => {}
         }
@@ -447,7 +451,29 @@ impl Trial {
                 }
                 return items;
             }
-            Page::Video if self.video.session.is_none() && !self.video.editing => {
+            Page::Video if self.video.session.is_some() => {
+                use crate::storage::video::Stage;
+                use video::Intent as V;
+                let v = Control::Video;
+                let stage = self.video.session.as_ref().unwrap().stage();
+                return match stage {
+                    Stage::Ready if !self.video.preparing => {
+                        vec![(l.cancel(), v(V::Cancel)), (l.video_start(), v(V::Start))]
+                    }
+                    Stage::Live | Stage::Paused if !self.video.preparing => {
+                        let first = if self.video.confirm {
+                            (l.video_back(), v(V::Continue))
+                        } else if stage == Stage::Live {
+                            (l.video_pause(), v(V::Pause))
+                        } else {
+                            (l.video_resume(), v(V::Pause))
+                        };
+                        vec![first, (l.video_stop(), v(V::Stop))]
+                    }
+                    _ => Vec::new(),
+                };
+            }
+            Page::Video if !self.video.editing => {
                 use crate::storage::video::{Format, Mode};
                 use video::Intent as V;
                 let v = Control::Video;
@@ -463,11 +489,26 @@ impl Trial {
                             (l.v_gpu(), v(V::Encoding(Mode::Hardware))),
                         ])
                     }
-                    items.extend([(l.video_mic(), v(V::Mic)), (l.video_audio(), v(V::System))]);
+                    use crate::storage::video::Rate as Level;
+                    items.extend([
+                        ("15 FPS", v(V::Rate(Level::Low))),
+                        ("30 FPS", v(V::Rate(Level::Standard))),
+                        ("60 FPS", v(V::Rate(Level::High))),
+                        (l.video_small(), v(V::Quality(Level::Low))),
+                        (l.video_normal(), v(V::Quality(Level::Standard))),
+                        (l.video_best(), v(V::Quality(Level::High))),
+                        (l.video_mic(), v(V::Mic)),
+                        (l.video_audio(), v(V::System)),
+                    ]);
+                    if !crate::storage::video::available() {
+                        items.push((l.open_folder(), v(V::Folder)));
+                        items.push((l.back(), self.back_action()));
+                        return items;
+                    }
                     #[cfg(target_os = "linux")]
                     let (area, window, screen) = if native::wayland() {
                         (
-                            self.video.crop.is_some(),
+                            self.video.crop.is_some_and(|crop| crop != [0; 4]),
                             self.video.crop.is_none(),
                             self.video.crop.is_none(),
                         )
@@ -483,8 +524,12 @@ impl Trial {
                         items.push((l.window(), v(V::Pick(native::CaptureTarget::Window))))
                     }
                     if screen {
-                        items.push((l.video_screen(), v(V::Pick(native::CaptureTarget::Screen))))
+                        items.push((l.video_display(), v(V::Pick(native::CaptureTarget::Screen))))
                     }
+                    if self.video.movie.is_some() {
+                        items.push((l.video_recent(), v(V::Recent)));
+                    }
+                    items.push((l.open_folder(), v(V::Folder)));
                     items
                 } else {
                     let mut items = vec![
@@ -524,13 +569,31 @@ impl Trial {
     pub(super) fn focus_label(&self) -> Option<String> {
         let index = self.help.focus?;
         let entries = self.help_choices();
-        let (label, _) = entries.get(index)?;
+        let (label, control) = entries.get(index)?;
+        use video::Intent as V;
+        let selected = match control {
+            Control::Video(V::Mic) => Some(self.video.mic),
+            Control::Video(V::System) => Some(self.video.system),
+            Control::Video(V::Output(f)) => Some(*f == self.prefs.video_format),
+            Control::Video(V::Encoding(m)) => Some(*m == self.prefs.video_mode),
+            Control::Video(V::Rate(r)) => Some(*r == self.prefs.video_fps),
+            Control::Video(V::Quality(q)) => Some(*q == self.prefs.video_quality),
+            Control::Language(locale) | Control::Help(Intent::Locale(locale)) => {
+                Some(*locale == self.prefs.locale)
+            }
+            _ => None,
+        };
+        let role = match selected {
+            Some(true) => self.lang.support_on(),
+            Some(false) => self.lang.support_off(),
+            None => self.lang.support_button(),
+        };
         Some(format!(
             "{} / {}   ·   {}   ·   {}",
             index + 1,
             entries.len(),
             label,
-            self.lang.support_button()
+            role
         ))
     }
     pub(super) fn support_key(

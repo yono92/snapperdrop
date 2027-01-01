@@ -50,7 +50,7 @@ MOZ_AUTOMATION=1 firefox --offline --marionette --no-remote --profile "$work/pro
 pid=$!
 drop SnapperDropProbe
 timeout 10 xdotool search --sync --onlyvisible --name SnapperVerified
-echo "Firefox verified one MP4 against the original SHA-256"
+echo "Firefox verified one $movie against the original SHA-256"
 finish
 thunar "$work/SnapperDropReceiver" >"$work/thunar.log" 2>&1 &
 pid=$!
@@ -60,7 +60,7 @@ for unused in {1..40}; do
   sleep .25
 done
 cmp "$movie" "$work/SnapperDropReceiver/${movie##*/}"
-echo "Thunar copied the MP4 byte for byte"
+echo "Thunar copied $movie byte for byte"
 finish
 
 # Run only on the private X server with the GTK bridge and AT-SPI installed.

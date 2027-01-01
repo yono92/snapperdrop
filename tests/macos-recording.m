@@ -40,6 +40,38 @@ int main(void) {
             rec.config = [SCStreamConfiguration new];
             rec.config.width = width;
             rec.config.height = height;
+            // Feed timestamped PCM through Core Media without accessing any device.
+            void *handle = (__bridge void *)rec;
+            assert(!rec.config.capturesAudio);
+            assert(sd_enable_audio(handle) && rec.config.capturesAudio && rec.config.excludesCurrentProcessAudio);
+            AudioStreamBasicDescription asbd = {
+                .mSampleRate = 48000, .mFormatID = kAudioFormatLinearPCM,
+                .mFormatFlags = kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked,
+                .mBytesPerPacket = 8, .mFramesPerPacket = 1, .mBytesPerFrame = 8,
+                .mChannelsPerFrame = 2, .mBitsPerChannel = 32
+            };
+            CMAudioFormatDescriptionRef description = NULL;
+            CMBlockBufferRef data = NULL;
+            CMSampleBufferRef audio = NULL;
+            assert(CMAudioFormatDescriptionCreate(NULL, &asbd, 0, NULL, 0, NULL, NULL, &description) == noErr);
+            assert(CMBlockBufferCreateWithMemoryBlock(NULL, signal, sizeof(signal), kCFAllocatorNull, NULL,
+                0, sizeof(signal), 0, &data) == noErr);
+            CMTime stamp = CMClockGetTime(CMClockGetHostTimeClock());
+            assert(CMAudioSampleBufferCreateReadyWithPacketDescriptions(NULL, data, description, 2,
+                stamp, NULL, &audio) == noErr);
+            [rec acceptAudio:audio];
+            uint64_t age = 0;
+            int16_t result[4] = {0};
+            assert(sd_audio(handle, result, 4, &age) == 4);
+            assert(!memcmp(result, pcm, sizeof(result)));
+            assert(sd_audio(handle, result, 4, &age) == 0);
+            [rec acceptAudio:audio];
+            [rec stop];
+            assert(sd_audio(handle, result, 4, &age) == 0);
+            CFRelease(audio);
+            CFRelease(data);
+            CFRelease(description);
+            puts("Verified synthetic timestamped stereo PCM and discarded paused audio");
             // Invoke the delegate directly without starting a capture stream.
             [rec stream:nil didOutputSampleBuffer:sample ofType:SCStreamOutputTypeAudio];
             assert(!rec.frame);

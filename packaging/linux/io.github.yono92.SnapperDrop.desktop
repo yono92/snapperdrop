@@ -7,7 +7,7 @@ Exec=snapperdrop
 TryExec=snapperdrop
 Icon=io.github.yono92.SnapperDrop
 Terminal=false
-Categories=Graphics;Utility;
+Categories=Graphics;
 Actions=Capture;Recent;
 
 [Desktop Action Capture]

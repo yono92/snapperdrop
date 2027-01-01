@@ -1,5 +1,10 @@
 name: Desktop verification
 on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '19 4 * * 1'
   workflow_dispatch:
     inputs:
       mac_tests_only:
@@ -69,13 +74,42 @@ jobs:
         if: runner.os == 'macOS'
         run: rustup target add ${{ env.APPLE_TARGET }}
       - name: Run host tests
-        run: cargo test --locked --all-features
+        run: |
+          rustc -vV
+          cargo test --locked --workspace --all-features
+          echo "Passed on $RUNNER_OS $RUNNER_ARCH. Ignored tests are excluded." >> "$GITHUB_STEP_SUMMARY"
+      - name: Exercise Windows codecs with generated frames only
+        if: runner.os == 'Windows' && github.event_name != 'pull_request'
+        run: |
+          if ! command -v ffmpeg >/dev/null; then choco install ffmpeg --yes --no-progress; fi
+          export SNAPPERDROP_FFMPEG="$(cygpath -w "$(command -v ffmpeg)")"
+          cargo test --locked --all-features --lib webm_ -- --ignored --test-threads=1
+          cargo test --locked --all-features --lib encoder_auto_probe_and_record -- --ignored
+      - name: Install isolated Linux test dependencies
+        if: runner.os == 'Linux' && github.event_name != 'pull_request'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg xvfb xauth xdotool xcompmgr dbus-x11 thunar \
+            pipewire-bin libpipewire-0.3-dev gstreamer1.0-tools gstreamer1.0-pipewire \
+            gstreamer1.0-plugins-good gstreamer1.0-plugins-base pulseaudio pulseaudio-utils \
+            desktop-file-utils squashfs-tools
+      - name: Check synthetic Linux media, isolated PipeWire and X11 transfers
+        if: runner.os == 'Linux' && github.event_name != 'pull_request'
+        env:
+          SNAPPERDROP_FFMPEG: /usr/bin/ffmpeg
+          SNAPPERDROP_VIRTUAL_AUDIO: run
+        run: |
+          cargo test --locked --lib webm_ -- --ignored --test-threads=1
+          cargo test --locked --lib encoder_auto_probe_and_record -- --ignored
+          bash scripts/test-pipewire.sh
+          bash scripts/test-recording-linux.sh
+          SNAPPERDROP_WEBM_TEST=1 bash scripts/test-recording-linux.sh
       - name: Check Apple target
         if: runner.os == 'macOS'
         run: |
           rustc -vV | grep -Fx "host: ${{ env.APPLE_TARGET }}"
       - name: Open a synthetic capture card on the native Mac
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && github.event_name != 'pull_request'
         timeout-minutes: 10
         env:
           SNAPPERDROP_FIXTURE_SMOKE: "1"
@@ -102,7 +136,7 @@ jobs:
           "$encoder" -version
           echo "SNAPPERDROP_FFMPEG=$encoder" >> "$GITHUB_ENV"
       - name: Encode and decode a private two-color Mac window
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && github.event_name != 'pull_request'
         timeout-minutes: 2
         run: |
           xcrun clang -fobjc-arc -fblocks -mmacosx-version-min=13.0 tests/macos-window.m \
@@ -130,10 +164,10 @@ jobs:
         run: |
           cargo test --locked --all-features --lib storage::video::tests -- --include-ignored --test-threads=1 --skip continuous_half_hour --skip rate_quality_matrix
       - name: Package local test build
-        if: ${{ !inputs.mac_tests_only || inputs.mac_candidates }}
+        if: github.event_name != 'pull_request' && (!inputs.mac_tests_only || inputs.mac_candidates)
         run: cargo run --locked --features release-tools --bin snapper-release -- pack ${{ env.CHANNEL }} --candidate
       - name: Verify the extracted Mac app and its protocol
-        if: runner.os == 'macOS' && (!inputs.mac_tests_only || inputs.mac_candidates)
+        if: runner.os == 'macOS' && github.event_name != 'pull_request' && (!inputs.mac_tests_only || inputs.mac_candidates)
         run: |
           cd artifacts/candidates/*/"$CHANNEL"
           shasum -a 256 --check SHA256SUMS.txt
@@ -155,8 +189,16 @@ jobs:
           tools = json.loads(p.stdout.splitlines()[-1])['result']['tools']
           assert len(tools) == 6 and any(t['name']=='request_video_review' for t in tools)
           PY
+      - name: Validate Linux ZIP, AppImage and DEB candidates
+        if: runner.os == 'Linux' && github.event_name != 'pull_request'
+        run: |
+          curl -fsSL --retry 2 --max-time 90 -H 'Accept: application/octet-stream' \
+            https://api.github.com/repos/AppImage/type2-runtime/releases/assets/657374641 \
+            -o "$RUNNER_TEMP/runtime"
+          bash scripts/package-linux.sh artifacts/candidates/*/linux-x64 "$RUNNER_TEMP/runtime" "$RUNNER_TEMP/packages"
+          bash scripts/test-linux-packages.sh "$RUNNER_TEMP/packages"
       - uses: actions/upload-artifact@v4
-        if: ${{ !inputs.mac_tests_only || inputs.mac_candidates }}
+        if: github.event_name == 'workflow_dispatch' && (!inputs.mac_tests_only || inputs.mac_candidates)
         with:
           name: test-${{ env.CHANNEL }}
           path: artifacts/candidates/*/${{ env.CHANNEL }}/*

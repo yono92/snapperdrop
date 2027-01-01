@@ -226,6 +226,8 @@ messages! {
     disk_busy, "확인 중…", "Checking…";
     support_error, "작업을 완료하지 못했습니다. 파일 또는 권한을 확인하세요.", "Could not complete this action. Check file access and permissions.";
     bad_preferences, "설정을 읽을 수 없어 원본을 유지합니다. 복구 후 다시 시작하세요.", "Settings could not be read. The original is preserved. Restore it and restart.";
+    support_on, "선택됨", "Selected";
+    support_off, "선택 안 됨", "Unselected";
     support_button, "버튼", "Button";
     video_gif_hint, "GIF · 무음, 최대 30초, 1280 × 720 이내", "GIF · Silent, up to 30 s, within 1280 × 720";
     video_quality, "화질", "Quality";

@@ -724,8 +724,15 @@ fn content(state: &Trial) -> Column<'_, Message> {
                 .size(12)
                 .style(subtle),
             );
-            body=body.push(action(state,l.help_title(),Control::Help(super::support::Intent::Hub),false).width(Fill));
-            if state.updater.available(){body=body.push(action(state,l.whats_new(),Control::Help(super::support::Intent::Offer),false).width(Fill));}
+            let help = action(state, l.help_title(), Control::Help(super::support::Intent::Hub), false)
+                .width(Fill);
+            body = if state.updater.available() {
+                let notes = action(state, l.whats_new(), Control::Help(super::support::Intent::Offer), false)
+                    .width(Fill);
+                body.push(row![help, notes].spacing(6))
+            } else {
+                body.push(help)
+            };
             body = body.push(action(state, l.ai_title(), Control::Page(Page::Ai), false).width(Fill));
             let quit = action(state, l.quit_app(), Control::Quit, false).width(Fill);
             #[cfg(windows)]

@@ -6,6 +6,11 @@ on:
         description: Run Mac checks without packaging or uploading applications
         type: boolean
         default: false
+      mac_test_arch:
+        description: Architecture for the Mac-only test run
+        type: choice
+        options: [both, arm64, x64]
+        default: both
 
 permissions:
   contents: read
@@ -15,7 +20,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.mac_tests_only && '["macos-latest","macos-15-intel"]' || '["windows-latest","ubuntu-22.04","macos-latest","macos-15-intel"]') }}
+        os: >-
+          ${{ fromJSON(!inputs.mac_tests_only && '["windows-latest","ubuntu-22.04","macos-latest","macos-15-intel"]'
+            || inputs.mac_test_arch == 'arm64' && '["macos-latest"]'
+            || inputs.mac_test_arch == 'x64' && '["macos-15-intel"]'
+            || '["macos-latest","macos-15-intel"]') }}
     runs-on: ${{ matrix.os }}
     env:
       APPLE_TARGET: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin' || 'x86_64-apple-darwin' }}
@@ -67,14 +76,31 @@ jobs:
         env:
           SNAPPERDROP_FIXTURE_SMOKE: "1"
         run: cargo run --locked --all-features --bin snapperdrop -- --fixtures=3
-      - name: Verify synthetic recording and media on macOS
+      - name: Prepare the macOS test encoder
         if: runner.os == 'macOS'
+        timeout-minutes: 5
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
         run: |
-          if ! command -v ffmpeg >/dev/null; then brew install ffmpeg; fi
-          export SNAPPERDROP_FFMPEG="$(command -v ffmpeg)"
-          ffmpeg -version
+          if [[ "$RUNNER_ARCH" == X64 ]]; then
+            # Extract only the pinned binary into the disposable runner's temp
+            # directory. It is used by tests and is never part of an app package.
+            cd "$RUNNER_TEMP"
+            curl -fsSL --retry 2 --max-time 75 -o intel.whl 'https://files.pythonhosted.org/packages/da/58/87ef68ac83f4c7690961bce288fd8e382bc5f1513860fc7f90a9c1c1c6bf/imageio_ffmpeg-0.6.0-py3-none-macosx_10_9_intel.macosx_10_9_x86_64.whl'
+            echo '9d2baaf867088508d4a3458e61eeb30e945c4ad8016025545f66c4b5aaef0a61  intel.whl' | shasum -a 256 --check
+            unzip -p intel.whl imageio_ffmpeg/binaries/ffmpeg-macos-x86_64-v7.1 > ffmpeg
+            chmod 700 ffmpeg
+            encoder="$RUNNER_TEMP/ffmpeg"
+          else
+            if ! command -v ffmpeg >/dev/null; then brew install ffmpeg; fi
+            encoder="$(command -v ffmpeg)"
+          fi
+          "$encoder" -version
+          echo "SNAPPERDROP_FFMPEG=$encoder" >> "$GITHUB_ENV"
+      - name: Verify synthetic recording and media on macOS
+        if: runner.os == 'macOS'
+        timeout-minutes: 5
+        run: |
           cargo test --locked --all-features --lib storage::video::tests -- --include-ignored --test-threads=1 --skip continuous_half_hour --skip rate_quality_matrix
       - name: Package local test build
         if: ${{ !inputs.mac_tests_only }}

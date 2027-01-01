@@ -65,6 +65,7 @@ impl Updater {
         }
     }
 
+    pub fn release_notes(&self)->Option<String>{self.offer.as_ref()?.notes_url()}
     pub fn available(&self) -> bool {
         self.portable && self.offer.is_some()
     }

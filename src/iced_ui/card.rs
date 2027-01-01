@@ -3,6 +3,7 @@ mod integration;
 mod style;
 mod ai;
 mod video;
+mod support;
 use super::{tray, Binding, Control, Locale, Message, Page, Preferences, Size, Target, Trial, LIMIT};
 use iced::{
     border, mouse,
@@ -113,8 +114,9 @@ pub(super) fn layout(state: &Trial) -> window::Settings {
         let height = match state.page {
             #[cfg(windows)]
             Page::Integration => 516.,
-            Page::Settings if state.updater.portable => 578.,
-            Page::Settings => 502.,
+            Page::Support(_) => 532.,
+            Page::Settings if state.updater.portable => 635.,
+            Page::Settings => 560.,
             Page::Ai => 466.,
             Page::AiRequest if state.mcp.as_ref().is_some_and(|p| {
                 matches!(p.stage, super::ai::Stage::Ask)
@@ -126,7 +128,7 @@ pub(super) fn layout(state: &Trial) -> window::Settings {
                     let extra=if session.options.crop.is_some(){30.}else{0.};
                     #[cfg(not(target_os = "linux"))]
                     let extra=0.;
-                    226.+extra
+                    226.+extra+if cfg!(target_os="macos")&&session.options.system{74.}else{0.}
                 }else{192.}
             }
                 else if state.video.setup||state.video.movie.is_none(){
@@ -136,7 +138,7 @@ pub(super) fn layout(state: &Trial) -> window::Settings {
                     let extra=if state.video.crop.is_some(){180.}else if state.video.navigation{52.}else{0.};
                     #[cfg(not(target_os = "linux"))]
                     let extra=0.;
-                    460.+extra+if selected{86.}else{0.}+if effects{136.}else{0.}
+                    576.+extra+if selected{86.}else{0.}+if effects{136.}else{0.}
                         +if state.video.effects && effects{250.}else{0.}
                         +if state.status.is_empty(){0.}else{40.}
                 }else{492.},
@@ -263,7 +265,7 @@ fn header(state: &Trial) -> Element<'_, Message> {
             head = head.push(control(
                 state,
                 row![symbol(BACK, 13.), text(back).size(12)].spacing(5).align_y(Alignment::Center),
-                Control::Page(if state.page == Page::Ai { Page::Settings } else { Page::Main }),
+                state.back_action(),
                 Kind::Plain,
             ));
         }
@@ -449,6 +451,7 @@ fn content(state: &Trial) -> Column<'_, Message> {
     let count = state.thumbnails.len();
     let mut body = column![header(state)].spacing(8);
     match state.page {
+        Page::Support(section)=>return body.push(support::panel(state,section)),
         Page::Video => return body.push(video::panel(state)),
         Page::Ai => return body.push(ai::panel(state)),
         Page::AiRequest => return body.push(ai::review(state)),
@@ -721,6 +724,8 @@ fn content(state: &Trial) -> Column<'_, Message> {
                 .size(12)
                 .style(subtle),
             );
+            body=body.push(action(state,l.help_title(),Control::Help(super::support::Intent::Hub),false).width(Fill));
+            if state.updater.available(){body=body.push(action(state,l.whats_new(),Control::Help(super::support::Intent::Offer),false).width(Fill));}
             body = body.push(action(state, l.ai_title(), Control::Page(Page::Ai), false).width(Fill));
             let quit = action(state, l.quit_app(), Control::Quit, false).width(Fill);
             #[cfg(windows)]
@@ -881,7 +886,17 @@ fn tray_menu(state: &Trial, menu: &tray::Popup) -> Element<'static, Message> {
     .into()
 }
 
-pub(super) fn view(state: &Trial, id: window::Id) -> Element<'_, Message> {
+pub(super) fn view(state:&Trial,id:window::Id)->Element<'_,Message>{
+    let content=base_view(state,id);
+    if id==state.card.key.id{
+        if let Some(label)=state.focus_label(){
+            return stack![content,container(container(text(label).size(13).font(BOLD)).style(panel).padding(6)).align_bottom(Fill).center_x(Fill)].into()
+        }
+    }
+    content
+}
+
+fn base_view(state: &Trial, id: window::Id) -> Element<'_, Message> {
     if let Some(pin) = state.tools.pin.as_ref().filter(|pin| pin.id == id) {
         let handle = mouse_area(container(text("SnapperDrop").size(12)).center_y(30).width(Fill))
             .interaction(mouse::Interaction::Move).on_press(Message::PinDrag(id));
@@ -890,7 +905,7 @@ pub(super) fn view(state: &Trial, id: window::Id) -> Element<'_, Message> {
         return container(column![row![handle,close].align_y(Alignment::Center),preview])
             .padding([0,4]).width(Fill).height(Fill).style(frame).into();
     }
-    if id == state.card.key.id && matches!(state.page, Page::Tools | Page::Video | Page::Ai | Page::AiRequest) {
+    if id == state.card.key.id && matches!(state.page, Page::Support(_) | Page::Tools | Page::Video | Page::Ai | Page::AiRequest) {
         let tools = container(content(state)).padding([0,PAD as u16]).width(Fill);
         return container(iced::widget::scrollable(tools).height(Fill))
             .width(Fill).height(Fill).style(frame).into();

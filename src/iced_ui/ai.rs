@@ -172,7 +172,7 @@ impl Trial {
         if tool == Tool::Video {
             // A request only targets an MP4 and range already visible to the user.
             let Some(movie) = self.video.movie.clone().filter(|movie| {
-                self.page == Page::Video && !self.video.setup && !movie.gif && movie.verify().is_ok()
+                self.page == Page::Video && !self.video.setup && movie.format != crate::storage::video::Format::Gif && movie.verify().is_ok()
             }) else {
                 pending.request.respond(Err(Failure::Unavailable));
                 return Task::none();

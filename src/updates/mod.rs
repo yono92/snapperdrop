@@ -32,7 +32,17 @@ fn invalid() -> io::Error {
 
 #[cfg(unix)]
 pub(crate) fn portable() -> bool {
+    #[cfg(target_os="linux")]
+    if linux_install().is_some(){return false}
     install::portable()
+}
+
+#[cfg(target_os="linux")]
+pub(crate) fn linux_install()->Option<&'static str>{
+    if std::env::var_os("APPIMAGE").is_some(){return Some("AppImage")}
+    let exe=std::env::current_exe().ok()?;
+    if exe==Path::new("/usr/bin/snapperdrop") || exe.starts_with("/usr/lib/snapperdrop"){return Some("DEB")}
+    None
 }
 
 #[cfg(windows)]
@@ -87,6 +97,10 @@ pub(crate) struct Release {
 }
 
 impl Release {
+    pub(crate) fn notes_url(&self)->Option<String>{
+        self.verify().ok()?;
+        Some(format!("https://github.com/yono92/snapperdrop/releases/tag/v{}",self.version))
+    }
     fn verify(&self) -> Result<()> {
         version(&self.version)?;
         if !(1..=MAX_ZIP).contains(&self.size)

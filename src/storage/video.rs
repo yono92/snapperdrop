@@ -5,7 +5,8 @@ use crate::domain::Code;
 use image::RgbaImage;
 #[cfg(windows)]
 pub(crate) use media::audio::devices;
-pub(crate) use media::{available, edit, play, preflight, preview, share, Movie, Review};
+pub(crate) use media::codec::{Format, Mode};
+pub(crate) use media::{available, edit, free_bytes, play, preview, share, Movie, Review};
 use serde::{Deserialize, Serialize};
 use std::{
     path::Path,
@@ -39,6 +40,9 @@ impl Rate {
 }
 #[derive(Clone, Default)]
 pub(crate) struct Options {
+    pub format: Format,
+    pub mode: Mode,
+    pub encoder: std::sync::OnceLock<&'static str>,
     pub rate: Rate,
     pub quality: Rate,
     pub clicks: bool,
@@ -114,6 +118,10 @@ impl Session {
             }),
         })
     }
+    pub(crate) fn prepare(&self, dir: &Path) -> Result<(), Code> {
+        let name = media::codec::probe(dir, &self.options)?;
+        self.options.encoder.set(name).map_err(|_| Code::VideoEncoder)
+    }
     fn snapshot(&self) -> Clock {
         *self.clock.lock().unwrap()
     }
@@ -141,7 +149,15 @@ impl Session {
     pub fn capture(
         &self,
         dir: &Path,
+        source: impl FnMut(bool) -> Result<Option<RgbaImage>, Code>,
+    ) -> Result<Arc<Movie>, Code> {
+        self.capture_with_audio(dir, source, |_, _| Ok(()))
+    }
+    pub(crate) fn capture_with_audio(
+        &self,
+        dir: &Path,
         mut source: impl FnMut(bool) -> Result<Option<RgbaImage>, Code>,
+        mut drain: impl FnMut(&mut media::Audio, Duration) -> Result<(), Code>,
     ) -> Result<Arc<Movie>, Code> {
         let fps = self.options.rate.fps();
         if !self.change(Stage::Ready) {
@@ -201,7 +217,10 @@ impl Session {
                 }
                 last_epoch = state.epoch;
             }
-            if let Err(err) = audio.poll(state.elapsed(now)) {
+            if let Err(err) = audio
+                .poll(state.elapsed(now))
+                .and_then(|_| drain(&mut audio, state.elapsed(now)))
+            {
                 if encoder.is_none() {
                     return Err(err);
                 }

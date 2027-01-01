@@ -1,4 +1,4 @@
-SnapperDrop | Windows 11 x64 | Preview 8
+SnapperDrop | Windows 11 x64 | Preview 9
 
 Extract all files and run SnapperDrop.exe. If an older
 version is running, save your images and quit from the tray before switching.
@@ -12,7 +12,9 @@ Use Settings in the tray to change language and shortcuts.
 Screen recording requires local FFmpeg with libx264. Place ffmpeg.exe beside
 SnapperDrop.exe or install it on PATH. Choose Record screen and select a
 region, window or monitor. Start, pause and stop locally. Drag the MP4 from
-the result card. Audio and input effects start off. Review before sharing.
+the result card. For WebM use FFmpeg with libvpx-vp9 and libopus.
+F1 opens Help on the main card. Review reports before sharing them.
+Audio and input effects start off. Review before sharing.
 
 Open … > Capture tools to pin the last preview, copy text with
 local Tesseract or save future originals. Saving is off by default. When on,
@@ -51,6 +53,8 @@ Ctrl + Shift + F9를 누르고 영역(1), 창(2), 전체 화면(3)을 선택하�
 화면 녹화를 쓰려면 libx264 지원 FFmpeg가 필요합니다. ffmpeg.exe를 앱과
 같은 폴더에 두거나 PATH에 설치하세요. 화면 녹화에서 영역·창·모니터를
 선택하고 시작하세요. 정지하면 MP4를 끌어 놓을 수 있습니다.
+WebM은 libvpx-vp9, libopus가 필요합니다. 기본 카드에서 F1로 도움말을
+열 수 있습니다. 진단 보고서를 공유하기 전에 내용을 확인하세요.
 소리와 입력 효과는 기본 꺼짐입니다. 공유 전에 영상을 확인하세요.
 
 … > 캡처 도구에서 고정, 로컬 Tesseract 문자 인식, 원본 자동 보관을 선택합니다.

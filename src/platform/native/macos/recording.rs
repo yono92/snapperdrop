@@ -35,6 +35,8 @@ extern "C" {
     fn sd_sample(handle: *mut c_void, pointer: bool, clicks: bool, keys: bool, out: *mut Sample) -> bool;
     fn sd_pick(mode: i32, rate: u32, ko: bool, cursor: bool, w: *mut u32, h: *mut u32) -> *mut c_void;
     fn sd_frame(handle: *mut c_void, rgba: *mut u8, len: usize) -> i32;
+    fn sd_enable_audio(handle: *mut c_void) -> bool;
+    fn sd_audio(handle: *mut c_void, dest: *mut i16, capacity: usize, age: *mut u64) -> i32;
     fn sd_release(handle: *mut c_void);
 }
 struct Source(*mut c_void);
@@ -91,59 +93,82 @@ pub(crate) fn video(
     let mut overlay = Overlay::default();
     let mut last = None;
     let enabled = opt.clicks || opt.cursor || opt.navigation;
-    session.capture(dir, |live| {
-        if layout()? != before {
-            return Err(Code::DisplayChanged);
-        }
-        let mut output = if live {
-            vec![0; w as usize * h as usize * 4]
-        } else {
-            Vec::new()
-        };
-        // SAFETY: the bridge writes synchronously and checks capacity before copying.
-        let result = unsafe { sd_frame(source.0, output.as_mut_ptr(), output.len()) };
-        if result < 0 {
-            return Err(Code::CaptureFailed);
-        }
-        if !live {
-            overlay = Overlay::default();
-            last = None;
-            return Ok(None);
-        }
-        let next = if result == 1 {
-            image::RgbaImage::from_raw(w, h, output)
-        } else {
-            None
-        };
-        if !enabled {
-            return Ok(next);
-        }
-        if next.is_some() {
-            last = next;
-        }
-        let Some(mut frame) = last.clone() else {
-            return Ok(None);
-        };
-        let mut sample = Sample::default();
-        // SAFETY: the source stays alive for this synchronous call. Sample has C layout.
-        if !unsafe {
-            sd_sample(
-                source.0,
-                opt.cursor || opt.clicks,
-                opt.clicks,
-                opt.navigation,
-                &mut sample,
+    // SAFETY: configure only the selected, retained stream before its first start.
+    if opt.system && !unsafe { sd_enable_audio(source.0) } {
+        return Err(Code::VideoAudio);
+    }
+    let mut pcm = vec![0i16; if opt.system { 48000 } else { 0 }];
+    session.capture_with_audio(
+        dir,
+        |live| {
+            if layout()? != before {
+                return Err(Code::DisplayChanged);
+            }
+            let mut output = if live {
+                vec![0; w as usize * h as usize * 4]
+            } else {
+                Vec::new()
+            };
+            // SAFETY: the bridge writes synchronously and checks capacity before copying.
+            let result = unsafe { sd_frame(source.0, output.as_mut_ptr(), output.len()) };
+            if result < 0 {
+                return Err(Code::CaptureFailed);
+            }
+            if !live {
+                overlay = Overlay::default();
+                last = None;
+                return Ok(None);
+            }
+            let next = if result == 1 {
+                image::RgbaImage::from_raw(w, h, output)
+            } else {
+                None
+            };
+            if !enabled {
+                return Ok(next);
+            }
+            if next.is_some() {
+                last = next;
+            }
+            let Some(mut frame) = last.clone() else {
+                return Ok(None);
+            };
+            let mut sample = Sample::default();
+            // SAFETY: the source stays alive for this synchronous call. Sample has C layout.
+            if !unsafe {
+                sd_sample(
+                    source.0,
+                    opt.cursor || opt.clicks,
+                    opt.clicks,
+                    opt.navigation,
+                    &mut sample,
+                )
+            } {
+                return Err(Code::PermissionDenied);
+            }
+            let pointer = (sample.pointer != 0).then_some(Pointer {
+                x: sample.x,
+                y: sample.y,
+                left: sample.buttons & 1 != 0,
+                right: sample.buttons & 2 != 0,
+            });
+            overlay.draw(&mut frame, opt, session.elapsed(), pointer, sample.focus());
+            Ok(Some(frame))
+        },
+        |audio, elapsed| {
+            if !opt.system {
+                return Ok(());
+            }
+            let mut age = 0;
+            // SAFETY: source lives through capture. The bridge writes at most pcm.len() samples.
+            let n = unsafe { sd_audio(source.0, pcm.as_mut_ptr(), pcm.len(), &mut age) };
+            if n < 0 || n as usize > pcm.len() {
+                return Err(Code::VideoAudio);
+            }
+            audio.system_pcm(
+                &pcm[..n as usize],
+                elapsed.saturating_sub(std::time::Duration::from_micros(age)),
             )
-        } {
-            return Err(Code::PermissionDenied);
-        }
-        let pointer = (sample.pointer != 0).then_some(Pointer {
-            x: sample.x,
-            y: sample.y,
-            left: sample.buttons & 1 != 0,
-            right: sample.buttons & 2 != 0,
-        });
-        overlay.draw(&mut frame, opt, session.elapsed(), pointer, sample.focus());
-        Ok(Some(frame))
-    })
+        },
+    )
 }

@@ -114,12 +114,12 @@ fn recording_pipeline() {
         })
         .unwrap();
     worker.join().unwrap();
-    assert!(!movie.gif && !movie.sound && !movie.interrupted);
+    assert!(movie.format != Format::Gif && !movie.sound && !movie.interrupted);
     assert!((1.5..1.85).contains(&movie.duration.as_secs_f64()));
     let start = Duration::from_millis(1000);
     let end = Duration::from_millis(1400);
-    let trim = edit(&movie, start, end, false, Rate::Low).unwrap();
-    let gif = edit(&movie, start, end, true, Rate::High).unwrap();
+    let trim = edit(&movie, start, end, Format::Mp4, Rate::Low).unwrap();
+    let gif = edit(&movie, start, end, Format::Gif, Rate::High).unwrap();
     let frames = share(&movie, 100, 1450, false, true).unwrap();
     assert_eq!(frames.frames.len(), 5);
     assert!(frames.payload().iter().all(|item| item.starts_with(b"SDVF")));
@@ -134,7 +134,7 @@ fn recording_pipeline() {
     );
     assert!(!clip.sound);
     assert!(share(&movie, 1100, 1000, true, false).is_err());
-    assert!(gif.gif);
+    assert_eq!(gif.format, Format::Gif);
     for clip in [&movie, &trim, &gif] {
         let (paths, png) = clip.delivery().unwrap();
         assert_eq!(paths.len(), 1);
@@ -146,7 +146,7 @@ fn recording_pipeline() {
             assert!(pixel[2] > 200);
         }
     }
-    assert!(edit(&movie, end, start, false, Rate::Standard).is_err());
+    assert!(edit(&movie, end, start, Format::Mp4, Rate::Standard).is_err());
     assert_eq!(dir.path().read_dir().unwrap().count(), 3);
     if let Some(path) = std::env::var_os("SNAPPERDROP_VIDEO_SAMPLE") {
         std::fs::copy(&movie.path, Path::new(&path).join("synthetic.mp4")).unwrap();
@@ -747,4 +747,63 @@ fn isolated_pulse_sync() {
             });
         }
     });
+}
+
+#[test]
+#[ignore = "Local generated pixels and synthetic audio only"]
+fn webm_record_export_and_safe_share() {
+    let dir = tempfile::tempdir().unwrap();
+    let opt = Options {
+        format: Format::WebM,
+        system: true,
+        ..Default::default()
+    };
+    assert_eq!(media::codec::probe(dir.path(), &opt).unwrap(), "libvpx-vp9");
+    let mut enc = media::Encoder::start(dir.path(), (159, 89), &opt).unwrap();
+    for i in 0..60 {
+        enc.push(
+            i,
+            RgbaImage::from_pixel(159, 89, image::Rgba([i as u8 * 3, 70, 95, 255])),
+        )
+        .unwrap();
+    }
+    let mut audio = media::Audio::synthetic_pair(dir.path());
+    assert!(audio.system_pcm(&[1], Duration::ZERO).is_err());
+    audio
+        .system_pcm(&[1800, -1800], Duration::from_millis(1100))
+        .unwrap();
+    let web = enc.finish(60, false, false, audio).unwrap();
+    assert!(web.sound && web.format == Format::WebM);
+    assert_eq!(&std::fs::read(&web.path).unwrap()[..4], &[26, 69, 223, 163]);
+    let range = (Duration::from_millis(200), Duration::from_millis(1450));
+    let mp4 = edit(&web, range.0, range.1, Format::Mp4, Rate::Standard).unwrap();
+    let clip = edit(&mp4, Duration::ZERO, mp4.duration, Format::WebM, Rate::Low).unwrap();
+    assert_eq!(clip.path.extension().unwrap(), "webm");
+    assert_eq!(clip.delivery().unwrap().0, vec![clip.path.clone()]);
+    assert!(preview(&clip, Duration::from_millis(600)).is_ok());
+    let share = share(&web, 200, 1450, true, false).unwrap();
+    assert!(!share.sound);
+    assert_eq!(&share.payload()[0][4..8], b"ftyp");
+    web.verify().unwrap();
+}
+#[test]
+#[ignore = "Synthetic local encoder round trip only"]
+fn encoder_auto_probe_and_record() {
+    let dir = tempfile::tempdir().unwrap();
+    let opt = Options {
+        mode: Mode::Auto,
+        ..Default::default()
+    };
+    let session = Session::new(177, opt);
+    session.prepare(dir.path()).unwrap();
+    let mut encoder = media::Encoder::start(dir.path(), (640, 360), &session.options).unwrap();
+    encoder
+        .push(
+            0,
+            RgbaImage::from_pixel(640, 360, image::Rgba([123, 200, 79, 255])),
+        )
+        .unwrap();
+    let movie = encoder.finish(30, false, false, Default::default()).unwrap();
+    assert_eq!(movie.codec, *session.options.encoder.get().unwrap());
+    eprintln!("Round trip encoder {}", movie.codec);
 }

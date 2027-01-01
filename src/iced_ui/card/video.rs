@@ -6,6 +6,7 @@ use crate::{
     storage::video::{self, Stage},
 };
 use iced::widget::{checkbox, slider};
+use video::{Format, Mode};
 use Intent::*;
 
 fn time(ms: u32) -> String {
@@ -45,9 +46,14 @@ pub(super) fn panel(s: &Trial) -> Element<'_, Message> {
         ]
         .align_y(Alignment::Center);
         body = body.push(head).push(
-            text(format!("MP4   ·   {} FPS   ·   {audio}", a.rate.fps()))
-                .size(13)
-                .style(subtle),
+            text(format!(
+                "{} · {} · {} FPS · {audio}",
+                a.format.label(),
+                a.encoder.get().copied().unwrap_or(""),
+                a.rate.fps()
+            ))
+            .size(13)
+            .style(subtle),
         );
         #[cfg(target_os = "linux")]
         if let Some([x, y, right, bottom]) = a.crop {
@@ -64,6 +70,9 @@ pub(super) fn panel(s: &Trial) -> Element<'_, Message> {
             );
         }
         if stage == Stage::Ready {
+            if cfg!(target_os = "macos") && a.system {
+                body = body.push(hint(l.v_mac_audio()));
+            }
             body = body
                 .push(hint(l.video_file()))
                 .push(row![tap(l.cancel(), Cancel, false), tap(l.video_start(), Start, true)].spacing(8));
@@ -84,10 +93,37 @@ pub(super) fn panel(s: &Trial) -> Element<'_, Message> {
             row![
                 text(l.video()).font(BOLD).size(17),
                 Space::new().width(Fill),
-                hint("MP4   /   H.264")
+                hint(if s.prefs.video_format == Format::WebM {
+                    "WebM / VP9"
+                } else {
+                    "MP4 / H.264"
+                })
             ]
             .align_y(Alignment::Center),
         );
+        let fmt = s.prefs.video_format;
+        let mode = s.prefs.video_mode;
+        body = body.push(
+            row![
+                tap("MP4", Output(Format::Mp4), fmt == Format::Mp4),
+                tap("WebM", Output(Format::WebM), fmt == Format::WebM)
+            ]
+            .spacing(6),
+        );
+        if fmt == Format::Mp4 {
+            body = body
+                .push(
+                    row![
+                        tap(l.v_auto(), Encoding(Mode::Auto), mode == Mode::Auto),
+                        tap(l.v_cpu(), Encoding(Mode::Software), mode == Mode::Software),
+                        tap(l.v_gpu(), Encoding(Mode::Hardware), mode == Mode::Hardware)
+                    ]
+                    .spacing(6),
+                )
+                .push(hint(l.v_auto_hint()));
+        } else {
+            body = body.push(hint("libvpx-vp9  /  Opus"));
+        }
         let opt = |label, r| tap(label, Rate(r), s.prefs.video_fps == r);
         let q = |label, r| tap(label, Quality(r), s.prefs.video_quality == r);
         body = body
@@ -117,7 +153,7 @@ pub(super) fn panel(s: &Trial) -> Element<'_, Message> {
                 .on_toggle(move |_| message(intent))
         };
         let mut audio = Row::new().spacing(12).push(toggle(l.video_mic(), v.mic, Mic));
-        if !cfg!(target_os = "macos") {
+        {
             audio = audio.push(toggle(l.video_audio(), v.system, System));
         }
         body = body.push(audio);
@@ -287,7 +323,7 @@ pub(super) fn panel(s: &Trial) -> Element<'_, Message> {
             .into();
     }
     let movie = v.movie.as_ref().unwrap();
-    let format = if movie.gif { "GIF" } else { "MP4" };
+    let format = format!("{} · {}", movie.format.label(), movie.codec);
     let size = if movie.bytes() < 1_000_000 {
         format!("{} KB", movie.bytes().div_ceil(1000))
     } else {
@@ -326,7 +362,7 @@ pub(super) fn panel(s: &Trial) -> Element<'_, Message> {
         ]
         .spacing(6),
     );
-    if !movie.gif {
+    if movie.format != Format::Gif {
         let length = millis(movie.duration).max(1);
         let line = |title: &'static str, n: u32, kind: fn(u32) -> Intent| {
             row![
@@ -345,8 +381,9 @@ pub(super) fn panel(s: &Trial) -> Element<'_, Message> {
             .push(line(l.video_to(), v.end, To))
             .push(
                 row![
-                    tap(l.video_trim(), Trim(false), false),
-                    tap(l.video_gif(), Trim(true), false)
+                    tap(l.v_mp4(), Trim(Format::Mp4), false),
+                    tap(l.v_webm(), Trim(Format::WebM), false),
+                    tap("GIF", Trim(Format::Gif), false)
                 ]
                 .spacing(6),
             )

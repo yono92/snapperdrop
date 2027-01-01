@@ -428,3 +428,34 @@ fn preview_card_states() {
         render(&app, &mut renderer, &Theme::Dark, "editor");
     }
 }
+
+#[test]
+#[ignore = "Renders support screens in both locales and themes using synthetic data"]
+fn support_dpi_matrix() {
+    use support::Section::*;
+    let runtime = iced::executor::Default::new().unwrap();
+    let mut renderer = runtime.block_on(<Renderer as Headless>::new(native::FONT, Pixels(16.), None)).unwrap();
+    for (lang, folder) in [(Language::English, "en"), (Language::Korean, "ko")] {
+        let (_root, mut app) = desktop();
+        app.lang = lang;
+        for page in [Welcome, Hub, Notes, Guide, Disk, Diagnostics] {
+            let _ = app.show(Page::Support(page));
+            if page == Diagnostics { let _ = app.help_intent(support::Intent::Review); }
+            app.help.focus = Some(0);
+            for theme in [Theme::Light, Theme::Dark] {
+                for scale in [1., 1.25, 1.5, 2.] {
+                    let pixels = frame_at(&app, &mut renderer, &theme, scale);
+                    let size = target(&app).1;
+                    assert_eq!(pixels.dimensions(), ((size.width*scale) as u32, (size.height*scale) as u32));
+                    let center = pixels.get_pixel(pixels.width()/2, pixels.height()/2);
+                    assert!(pixels.pixels().filter(|p| *p != center).count() > 500);
+                    if scale == 2. {
+                        let dir = std::path::Path::new("artifacts/020").join(folder);
+                        std::fs::create_dir_all(&dir).unwrap();
+                        pixels.save(dir.join(format!("{page:?}-{theme:?}.png"))).unwrap();
+                    }
+                }
+            }
+        }
+    }
+}

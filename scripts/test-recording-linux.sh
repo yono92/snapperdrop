@@ -22,6 +22,10 @@ export SNAPPERDROP_FFMPEG=${SNAPPERDROP_FFMPEG:-$(command -v ffmpeg)}
 cargo test --locked --lib isolated_x11_video_pointer -- --ignored --test-threads=1
 export SNAPPERDROP_DROP_RECEIVER=ready
 movie="$SNAPPERDROP_VIDEO_SAMPLE/area.mp4"
+if [[ -v SNAPPERDROP_WEBM_TEST ]]; then
+  "$SNAPPERDROP_FFMPEG" -nostdin -v error -i "$movie" -c:v libvpx-vp9 -an "$SNAPPERDROP_VIDEO_SAMPLE/area.webm"
+  movie="$SNAPPERDROP_VIDEO_SAMPLE/area.webm"
+fi
 sum=$(sha256sum "$movie" | cut -d' ' -f1)
 pid=
 finish(){
@@ -52,10 +56,10 @@ thunar "$work/SnapperDropReceiver" >"$work/thunar.log" 2>&1 &
 pid=$!
 drop SnapperDropReceiver
 for unused in {1..40}; do
-  if cmp -s "$movie" "$work/SnapperDropReceiver/area.mp4"; then break; fi
+  if cmp -s "$movie" "$work/SnapperDropReceiver/${movie##*/}"; then break; fi
   sleep .25
 done
-cmp "$movie" "$work/SnapperDropReceiver/area.mp4"
+cmp "$movie" "$work/SnapperDropReceiver/${movie##*/}"
 echo "Thunar copied the MP4 byte for byte"
 finish
 

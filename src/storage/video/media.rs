@@ -10,6 +10,8 @@ use std::{
 };
 use tempfile::NamedTempFile;
 
+pub(crate) mod codec;
+use codec::{Format, Mode};
 pub(super) mod audio;
 pub(super) use audio::Audio;
 
@@ -52,7 +54,7 @@ fn command() -> Result<Command, Code> {
 }
 
 #[cfg(windows)]
-pub(crate) fn space(dir: &Path) -> bool {
+pub(crate) fn free_bytes(dir: &Path) -> Option<u64> {
     use std::os::windows::ffi::OsStrExt;
     let path: Vec<_> = dir.as_os_str().encode_wide().chain(Some(0)).collect();
     let mut free = 0;
@@ -64,24 +66,25 @@ pub(crate) fn space(dir: &Path) -> bool {
             None,
             None,
         )
-        .is_ok()
-            && free >= 64 * 1024 * 1024
+        .ok()
+        .map(|_| free)
     }
 }
 #[cfg(unix)]
-pub(crate) fn space(dir: &Path) -> bool {
+pub(crate) fn free_bytes(dir: &Path) -> Option<u64> {
     use std::os::unix::ffi::OsStrExt;
-    let Ok(path) = std::ffi::CString::new(dir.as_os_str().as_bytes()) else {
-        return false;
-    };
+    let path = std::ffi::CString::new(dir.as_os_str().as_bytes()).ok()?;
     // SAFETY: statvfs initializes the output on success.
     unsafe {
         let mut s = std::mem::zeroed();
-        libc::statvfs(path.as_ptr(), &mut s) == 0
-            && u128::from(s.f_bavail) * u128::from(s.f_frsize) >= 64 * 1024 * 1024
+        (libc::statvfs(path.as_ptr(), &mut s) == 0)
+            .then(|| (s.f_bavail as u64).saturating_mul(s.f_frsize as u64))
     }
 }
 
+pub(crate) fn space(dir: &Path) -> bool {
+    free_bytes(dir).is_some_and(|n| n >= 64 * 1024 * 1024)
+}
 pub(crate) struct Movie {
     pub path: PathBuf,
     stamp: cleanup::Stamp,
@@ -90,7 +93,8 @@ pub(crate) struct Movie {
     pub interrupted: bool,
     pub dropped: bool,
     pub audio_late: bool,
-    pub gif: bool,
+    pub format: Format,
+    pub codec: &'static str,
     pub sound: bool,
 }
 impl Movie {
@@ -121,28 +125,9 @@ fn staged(dir: &Path) -> Result<NamedTempFile, Code> {
         .map_err(|_| Code::StorageFailed)
 }
 
+#[cfg(test)]
 pub(crate) fn preflight(dir: &Path) -> Result<(), Code> {
-    let temp = staged(dir)?;
-    let mut cmd = command()?;
-    cmd.args(["-f", "lavfi", "-i", "color=size=32x32:rate=1", "-frames:v", "1"]);
-    encode(&mut cmd, Rate::Standard);
-    run(cmd.args(["-f", "mp4", "-y"]).arg(temp.path()))?;
-    thumbnail(temp.path(), Duration::ZERO, false).map(|_| ())
-}
-
-fn encode(cmd: &mut Command, quality: Rate) {
-    cmd.args([
-        "-c:v",
-        "libx264",
-        "-preset",
-        "veryfast",
-        "-crf",
-        quality.crf(),
-        "-pix_fmt",
-        "yuv420p",
-        "-threads",
-        "4",
-    ]);
+    codec::probe(dir, &Options::default()).map(|_| ())
 }
 fn run(cmd: &mut Command) -> Result<(), Code> {
     cmd.status()
@@ -151,25 +136,19 @@ fn run(cmd: &mut Command) -> Result<(), Code> {
         .map(|_| ())
         .ok_or(Code::VideoEncoder)
 }
-fn input(path: &Path) -> Result<Command, Code> {
+fn input(path: &Path, fmt: Format) -> Result<Command, Code> {
     let mut cmd = command()?;
-    cmd.args(["-protocol_whitelist", "file", "-f", "mov", "-i"])
+    cmd.args(["-protocol_whitelist", "file", "-f", fmt.demux(), "-i"])
         .arg(path);
     Ok(cmd)
 }
-fn thumbnail(path: &Path, position: Duration, gif: bool) -> Result<Vec<u8>, Code> {
+fn thumbnail(path: &Path, position: Duration, fmt: Format) -> Result<Vec<u8>, Code> {
     let mut cmd = command()?;
     if !position.is_zero() {
         cmd.arg("-ss").arg(format!("{:.6}", position.as_secs_f64()));
     }
     let result = cmd
-        .args([
-            "-protocol_whitelist",
-            "file",
-            "-f",
-            if gif { "gif" } else { "mov" },
-            "-i",
-        ])
+        .args(["-protocol_whitelist", "file", "-f", fmt.demux(), "-i"])
         .arg(path)
         .args([
             "-frames:v",
@@ -195,7 +174,7 @@ fn thumbnail(path: &Path, position: Duration, gif: bool) -> Result<Vec<u8>, Code
 }
 pub(crate) fn preview(movie: &Movie, pos: Duration) -> Result<Vec<u8>, Code> {
     movie.verify()?;
-    let png = thumbnail(&movie.path, pos, movie.gif)?;
+    let png = thumbnail(&movie.path, pos, movie.format)?;
     movie.verify()?;
     Ok(png)
 }
@@ -203,17 +182,18 @@ pub(crate) fn preview(movie: &Movie, pos: Duration) -> Result<Vec<u8>, Code> {
 fn publish(
     temp: NamedTempFile,
     duration: Duration,
-    gif: bool,
+    format: Format,
+    codec: &'static str,
     sound: bool,
     interrupted: bool,
     dropped: bool,
     audio_late: bool,
 ) -> Result<Arc<Movie>, Code> {
-    let poster = thumbnail(temp.path(), Duration::ZERO, gif)?;
-    if !gif && duration > Duration::from_millis(200) {
-        thumbnail(temp.path(), duration - Duration::from_millis(200), false)?;
+    let poster = thumbnail(temp.path(), Duration::ZERO, format)?;
+    if format != Format::Gif && duration > Duration::from_millis(200) {
+        thumbnail(temp.path(), duration - Duration::from_millis(200), format)?;
     }
-    let path = exports::publish(temp, if gif { "gif" } else { "mp4" })?;
+    let path = exports::publish(temp, format.mux())?;
     let stamp = cleanup::regular(&path)
         .and_then(cleanup::Stamp::read)
         .ok_or(Code::StorageFailed)?;
@@ -225,7 +205,8 @@ fn publish(
         interrupted,
         dropped,
         audio_late,
-        gif,
+        format,
+        codec,
         sound,
     }))
 }
@@ -244,6 +225,8 @@ pub(super) struct Encoder {
     pub size: (u32, u32),
     fps: u32,
     written: u64,
+    format: Format,
+    codec: &'static str,
     previous: Option<RgbaImage>,
 }
 
@@ -256,20 +239,15 @@ impl Encoder {
         let file = staged(dir)?;
         let fps = options.rate.fps();
         let mut cmd = command()?;
-        cmd.args(["-f", "rawvideo", "-pix_fmt", "rgba", "-s"])
-            .arg(format!("{w}x{h}"))
-            .arg("-r")
-            .arg(fps.to_string())
-            .args([
-                "-i",
-                "pipe:0",
-                "-an",
-                "-vf",
-                "pad=ceil(iw/2)*2:ceil(ih/2)*2:0:0:black",
-            ]);
-        encode(&mut cmd, options.quality);
+        let format = options.format;
+        let codec = match options.encoder.get() {
+            Some(c) => *c,
+            None if options.mode == Mode::Software && format != Format::Gif => format.software(),
+            None => codec::probe(dir, options)?,
+        };
+        codec::raw(&mut cmd, codec, size, fps, options.quality);
         let child = cmd
-            .args(["-f", "mp4", "-y"])
+            .args(["-f", format.mux(), "-y"])
             .arg(file.path())
             .stdin(Stdio::piped())
             .spawn()
@@ -280,6 +258,8 @@ impl Encoder {
             size,
             fps,
             written: 0,
+            format,
+            codec,
             previous: None,
         })
     }
@@ -317,11 +297,12 @@ impl Encoder {
         let mut audio = audio;
         audio.check_length(duration)?;
         let late = audio.late;
-        let (file, sound) = audio.mux(self.file, duration)?;
+        let (file, sound) = audio.mux(self.file, duration, self.format)?;
         publish(
             file,
             duration,
-            false,
+            self.format,
+            self.codec,
             sound,
             interrupted || count > max,
             dropped,
@@ -334,15 +315,20 @@ pub(crate) fn edit(
     movie: &Movie,
     start: Duration,
     end: Duration,
-    gif: bool,
+    format: Format,
     quality: Rate,
 ) -> Result<Arc<Movie>, Code> {
     movie.verify()?;
-    if movie.gif || end > movie.duration || end <= start || gif && end - start > Duration::from_secs(30) {
+    let gif = format == Format::Gif;
+    if movie.format == Format::Gif
+        || end > movie.duration
+        || end <= start
+        || gif && end - start > Duration::from_secs(30)
+    {
         return Err(Code::InvalidSelection);
     }
     let temp = staged(movie.path.parent().ok_or(Code::StorageFailed)?)?;
-    let mut cmd = input(&movie.path)?;
+    let mut cmd = input(&movie.path, movie.format)?;
     cmd.arg("-ss")
         .arg(format!("{:.6}", start.as_secs_f64()))
         .arg("-t")
@@ -357,15 +343,16 @@ pub(crate) fn edit(
             "gif",
         ]);
     } else {
-        encode(&mut cmd, quality);
-        cmd.args(["-c:a", "aac", "-f", "mp4"]);
+        codec::configure(&mut cmd, format.software(), quality);
+        cmd.args(["-c:a", format.audio(), "-f", format.mux()]);
     }
     run(cmd.arg("-y").arg(temp.path()))?;
     movie.verify()?;
     publish(
         temp,
         end - start,
-        gif,
+        format,
+        format.software(),
         !gif && movie.sound,
         false,
         false,
@@ -403,7 +390,7 @@ impl Review {
 }
 pub(crate) fn share(movie: &Movie, from: u32, to: u32, clip: bool, sound: bool) -> Result<Arc<Review>, Code> {
     use crate::mcp::LIMIT_BYTES;
-    if movie.gif || to <= from || u128::from(to) > movie.duration.as_millis() {
+    if movie.format == Format::Gif || to <= from || u128::from(to) > movie.duration.as_millis() {
         return Err(Code::InvalidSelection);
     }
     movie.verify()?;
@@ -422,7 +409,7 @@ pub(crate) fn share(movie: &Movie, from: u32, to: u32, clip: bool, sound: bool) 
             .suffix(".mp4")
             .tempfile()
             .map_err(|_| Code::StorageFailed)?;
-        let mut cmd = input(&movie.path)?;
+        let mut cmd = input(&movie.path, movie.format)?;
         cmd.arg("-ss")
             .arg(format!("{:.3}", time(from).as_secs_f64()))
             .arg("-t")
@@ -433,7 +420,7 @@ pub(crate) fn share(movie: &Movie, from: u32, to: u32, clip: bool, sound: bool) 
         } else {
             cmd.arg("-an");
         }
-        encode(&mut cmd, Rate::Standard);
+        codec::configure(&mut cmd, Format::Mp4.software(), Rate::Standard);
         run(cmd.args(["-fs", "9000000", "-f", "mp4", "-y"]).arg(file.path()))?;
         let stamp = cleanup::regular(file.path())
             .and_then(cleanup::Stamp::read)
@@ -445,7 +432,7 @@ pub(crate) fn share(movie: &Movie, from: u32, to: u32, clip: bool, sound: bool) 
         if bytes.len() < 8 || bytes.len() > LIMIT_BYTES || !stamp.matches(file.path()) {
             return Err(Code::FileUnavailable);
         }
-        let poster = thumbnail(file.path(), Duration::ZERO, false)?;
+        let poster = thumbnail(file.path(), Duration::ZERO, Format::Mp4)?;
         review.clip = Some(Movie {
             path: file.path().into(),
             stamp,
@@ -454,7 +441,8 @@ pub(crate) fn share(movie: &Movie, from: u32, to: u32, clip: bool, sound: bool) 
             interrupted: false,
             dropped: false,
             audio_late: sound && movie.audio_late,
-            gif: false,
+            format: Format::Mp4,
+            codec: Format::Mp4.software(),
             sound,
         });
         review.bytes = Some(bytes);

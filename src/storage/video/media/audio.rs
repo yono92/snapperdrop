@@ -69,6 +69,10 @@ impl Audio {
             let track = self.tracks[i].as_file_mut();
             track.set_len(offset(elapsed)).map_err(|_| Code::StorageFailed)?;
             track.seek(SeekFrom::End(0)).map_err(|_| Code::StorageFailed)?;
+            #[cfg(target_os = "macos")]
+            if system {
+                continue;
+            }
             #[cfg(windows)]
             let input = device::Input::open(
                 system,
@@ -88,6 +92,34 @@ impl Audio {
             input.drain(file.as_file_mut(), offset(elapsed))?;
         }
         Ok(())
+    }
+    #[cfg(any(test, target_os = "macos"))]
+    pub(crate) fn system_pcm(&mut self, samples: &[i16], at: Duration) -> Result<(), Code> {
+        if samples.is_empty() {
+            return Ok(());
+        }
+        if samples.len() > 48000 || samples.len() % 2 != 0 {
+            return Err(Code::VideoAudio);
+        }
+        let out = self.tracks.last_mut().ok_or(Code::VideoAudio)?.as_file_mut();
+        let expected = offset(at);
+        let position = out.stream_position().map_err(|_| Code::StorageFailed)?;
+        // Repair a discontinuity without moving a sample into a previous segment.
+        let mut skip = 0;
+        if expected.abs_diff(position) > offset(Duration::from_millis(5)) {
+            self.late |= expected.abs_diff(position) > offset(Duration::from_millis(100));
+            if expected > position {
+                out.seek(SeekFrom::Start(expected))
+                    .map_err(|_| Code::StorageFailed)?;
+            } else {
+                skip = ((position - expected) / 2).min(samples.len() as u64) as usize;
+            }
+        }
+        let bytes = samples[skip..]
+            .iter()
+            .flat_map(|s| s.to_le_bytes())
+            .collect::<Vec<_>>();
+        out.write_all(&bytes).map_err(|_| Code::StorageFailed)
     }
     pub(crate) fn pause(&mut self) -> Result<(), Code> {
         if self.inputs.is_empty() {
@@ -109,11 +141,12 @@ impl Audio {
         mut self,
         silent: NamedTempFile,
         duration: Duration,
+        format: Format,
     ) -> Result<(NamedTempFile, bool), Code> {
         if self.tracks.is_empty() {
             return Ok((silent, false));
         }
-        let mut cmd = input(silent.path())?;
+        let mut cmd = input(silent.path(), format)?;
         for track in &mut self.tracks {
             track
                 .as_file()
@@ -136,7 +169,17 @@ impl Audio {
         }
         let out = staged(silent.path().parent().ok_or(Code::StorageFailed)?)?;
         run(cmd
-            .args(["-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-f", "mp4", "-y"])
+            .args([
+                "-c:v",
+                "copy",
+                "-c:a",
+                format.audio(),
+                "-b:a",
+                "160k",
+                "-f",
+                format.mux(),
+                "-y",
+            ])
             .arg(out.path()))?;
         Ok((out, true))
     }

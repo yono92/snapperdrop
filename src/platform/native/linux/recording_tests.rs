@@ -166,7 +166,9 @@ fn isolated_drop_into_local_app() {
     }
     isolated();
     let file =
-        std::path::PathBuf::from(std::env::var_os("SNAPPERDROP_VIDEO_SAMPLE").unwrap()).join("area.mp4");
+        std::path::PathBuf::from(std::env::var_os("SNAPPERDROP_VIDEO_SAMPLE").unwrap()).join(
+            if std::env::var_os("SNAPPERDROP_WEBM_TEST").is_some() { "area.webm" } else { "area.mp4" }
+        );
     assert!(file.is_file());
     let payload = uri_list(&[file]);
     let (conn, screen) = x11rb::connect(None).unwrap();

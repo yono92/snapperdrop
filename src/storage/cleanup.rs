@@ -9,6 +9,8 @@ use std::{
 };
 use tempfile::{Builder, NamedTempFile};
 
+mod usage;
+pub(crate) use usage::Usage;
 const PREFIX: &str = "SnapperDrop 전달 ";
 const KEY_LEN: usize = 24;
 const OWNER: &str = ".owner";
@@ -27,7 +29,7 @@ pub(super) fn regular(path: &Path) -> Option<Metadata> {
     fs::symlink_metadata(path).ok().filter(|m| !linked(m) && m.is_file())
 }
 
-pub(super) fn directory(path: &Path) -> bool {
+pub(crate) fn directory(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|m| m.is_dir() && !linked(&m))
 }
 
@@ -229,7 +231,7 @@ fn session_key(dir: &Path) -> Option<String> {
     (token.len() == KEY_LEN && token.bytes().all(|b| b.is_ascii_alphanumeric())).then(|| token.to_owned())
 }
 
-fn recover(dir: PathBuf, now: u64) -> Option<()> {
+fn unlocked(dir: PathBuf)->Option<Session>{
     let key = session_key(&dir)?;
     if !directory(&dir) { return None; }
     let owner = dir.join(OWNER);
@@ -238,6 +240,11 @@ fn recover(dir: PathBuf, now: u64) -> Option<()> {
     lock.try_lock().ok()?;
     let session = Session { dir, key, lock };
     if !session.valid() { return None; }
+    Some(session)
+}
+fn recover(dir: PathBuf, now: u64) -> Option<()> {
+    let session = unlocked(dir)?;
+    let owner = session.dir.join(OWNER);
     let holds = session.dir.join(HOLDS);
     if !holds.try_exists().ok()? {
         discard_stage(&holds);

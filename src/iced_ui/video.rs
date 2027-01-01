@@ -33,7 +33,9 @@ pub(super) enum Intent {
     Folder,
     Original,
     Refresh,
-    Trim(bool),
+    Output(video::Format),
+    Encoding(video::Mode),
+    Trim(video::Format),
     From(u32),
     To(u32),
     Seek(u32),
@@ -255,6 +257,9 @@ impl Trial {
                 let task = self.start_capture(false, target);
                 if let Some((id, work::Kind::Capture)) = self.work {
                     let options = Options {
+                        format: self.prefs.video_format,
+                        mode: self.prefs.video_mode,
+                        encoder: Default::default(),
                         #[cfg(windows)]
                         endpoints: std::array::from_fn(|i| {
                             self.video.devices[i].first().map(|(id, _)| id.clone())
@@ -276,9 +281,16 @@ impl Trial {
                 }
                 return task;
             }
-            Rate(_) | Quality(_) | Style(_) => {
+            Rate(_) | Quality(_) | Style(_) | Output(_) | Encoding(_) => {
                 let mut prefs = self.prefs;
                 match intent {
+                    Output(format) => {
+                        prefs.video_format = format;
+                        if format == video::Format::WebM && prefs.video_mode == video::Mode::Hardware {
+                            prefs.video_mode = video::Mode::Software
+                        }
+                    }
+                    Encoding(mode) => prefs.video_mode = mode,
                     Rate(rate) => prefs.video_fps = rate,
                     Quality(rate) => prefs.video_quality = rate,
                     Style(style) => prefs.video_style = style,
@@ -370,7 +382,8 @@ impl Trial {
                             move |r| Message::Video(Event::Still(id, r)),
                         );
                     }
-                    Trim(gif) if !movie.gif => {
+                    Trim(format) if movie.format != video::Format::Gif => {
+                        let gif = format == video::Format::Gif;
                         let start = ms(self.video.start);
                         let end = if self.video.end == length {
                             movie.duration
@@ -386,7 +399,7 @@ impl Trial {
                         let id = self.video.request;
                         let q = self.prefs.video_quality;
                         return work::background(
-                            move || video::edit(&movie, start, end, gif, q),
+                            move || video::edit(&movie, start, end, format, q),
                             move |r| Message::Video(Event::Edited(id, r)),
                         );
                     }
@@ -418,7 +431,7 @@ impl Trial {
         work::background(
             move || {
                 let dir = exports::folder(settings.as_deref())?;
-                video::preflight(&dir)?;
+                session.prepare(&dir)?;
                 native::video(lang, target, &session, &dir)
             },
             move |r| Message::Video(Event::Done(id, r)),

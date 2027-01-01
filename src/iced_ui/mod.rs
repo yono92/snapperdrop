@@ -2,6 +2,7 @@ mod ai;
 mod card;
 mod editor;
 mod shortcuts;
+mod support;
 use crate::{
     i18n::Language,
     preferences::{Binding, Locale, Preferences, Shortcut},
@@ -119,6 +120,7 @@ impl CardWindow {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Page {
     Main,
+    Support(support::Section),
     Video,
     Ai,
     AiRequest,
@@ -138,6 +140,7 @@ enum Page {
 
 #[derive(Clone)]
 enum Control {
+    Help(support::Intent),
     Video(video::Intent),
     Ai(ai::Intent),
     Menu(bool),
@@ -173,6 +176,7 @@ struct Startup {
 }
 
 struct Trial {
+    help:support::State,
     video:video::State,
     mcp: Option<ai::Pending>,
     mcp_failed: bool,
@@ -216,6 +220,7 @@ struct Trial {
 
 #[derive(Clone)]
 enum Message {
+    Help(support::Event),
     Video(video::Event),
     AiRequest(Result<crate::mcp::Request, ()>),
     AiClip(u64,Result<Arc<crate::storage::video::Review>,Code>),
@@ -291,7 +296,12 @@ pub fn run() -> Result<(), Code> {
         Trial::update,
         card::view,
     )
-    .title("SnapperDrop")
+    .title(|state:&Trial,id:window::Id| {
+        if id==state.card.key.id{
+            if let Some(title)=state.focus_label(){return format!("SnapperDrop · {title}")}
+        }
+        String::from("SnapperDrop")
+    })
     .default_font(native::FONT)
     .style(|_, theme| card::surface(theme))
     .subscription(Trial::subscription)
@@ -316,6 +326,7 @@ impl Trial {
         let (tray, keys) = start.desktop.as_ref().map(|d| (d.tray, d.keys)).unwrap_or_default();
 
         let mut state = Self {
+            help:Default::default(),
             video:video::State::default(),
             mcp: None,
             mcp_failed: false,
@@ -359,7 +370,7 @@ impl Trial {
         let events = start.events.map(|s| Task::run(s, Message::Signal)).unwrap_or_default();
         let task = match start.first {
             Launch::User(Action::Capture) => state.capture(false),
-            Launch::User(Action::Recent) => state.show(Page::Main),
+            Launch::User(Action::Recent) => {let page=state.start_page();state.show(page)},
             #[cfg(windows)]
             Launch::SignIn if state.prefs.start_in_tray => {
                 state.windows.recover_at =
@@ -490,6 +501,8 @@ impl Trial {
     }
 
     fn display(&mut self, page: Page) -> Task<Message> {
+        self.help.focus=None;
+        if page!=self.page {self.help.leave();}
         if self.page==Page::Video && page!=Page::Video && self.video.session.is_none(){
             self.video.reset_options();
         }
@@ -596,6 +609,7 @@ impl Trial {
         }
         self.menu_open = false;
         match intent {
+            Control::Help(action) =>return self.help_intent(action),
             Control::Ai(action) => return self.mcp_intent(action),
             Control::Tool(action) if self.page == Page::Tools && !self.fixtures => return self.tool(action),
             Control::Menu(open) if self.page == Page::Main && !self.fixtures => {
@@ -796,7 +810,10 @@ impl Trial {
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
+        if matches!(&message,Message::Control(..)|Message::Blur(_)|Message::Video(_)|Message::AiClip(..)|Message::AiPreview(..)){self.help.focus=None}
+        self.help.observe(&message);
         let message = match message {
+            Message::Help(event)=>return self.help_event(event),
             Message::Video(event)=>return self.video_event(event),
             Message::AiRequest(request) => return self.mcp_request(request),
             Message::AiClip(id,result)=>return self.mcp_clip(id,result),
@@ -955,6 +972,7 @@ impl Trial {
                 if let Some(task) = self.integration_key(&key, modifiers) {
                     return task;
                 }
+                if let Some(task)=self.support_key(&key,modifiers){return task;}
                 if self.page==Page::Video && self.video.session.is_some(){
                     use keyboard::key::Named;
                     return match key {

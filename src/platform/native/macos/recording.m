@@ -64,17 +64,65 @@ API_AVAILABLE(macos(13.0))
 @property(strong) SCStreamConfiguration *config;
 @property(strong) NSData *frame;
 @property BOOL failed;
+@property(strong) NSMutableData *pcm;
+@property double firstAudioTime;
 @property CGWindowID windowID;
 @property CGRect windowBounds;
 @property CGRect captureBounds;
 @property pid_t owner;
 @end
 
+// ScreenCaptureKit delivers linear PCM. Accept only the requested stereo
+// format and handle both planar and interleaved float buffers.
+static bool sd_stereo(const AudioBufferList *list, size_t frames, int16_t *out) {
+    if (!frames || frames > 24000 || (list->mNumberBuffers!=1 && list->mNumberBuffers!=2)) return false;
+    unsigned step = list->mNumberBuffers==1 ? 2 : 1;
+    for(unsigned c=0;c<2;c++){
+        const AudioBuffer *buf=&list->mBuffers[step==2 ? 0 : c];
+        if(!buf->mData || buf->mNumberChannels!=step || buf->mDataByteSize < frames*step*sizeof(float)) return false;
+        const float *samples=buf->mData;
+        for(size_t n=0;n<frames;n++){
+            float v=samples[n*step+(step==2 ? c : 0)];
+            out[2*n+c]=isfinite(v) ? (int16_t)lrintf(fmaxf(-1,fminf(1,v))*32767.f) : 0;
+        }
+    }
+    return true;
+}
 @implementation SDRecorder
+- (void)acceptAudio:(CMSampleBufferRef)sample {
+    CMAudioFormatDescriptionRef desc=CMSampleBufferGetFormatDescription(sample);
+    const AudioStreamBasicDescription *fmt=desc ? CMAudioFormatDescriptionGetStreamBasicDescription(desc) : NULL;
+    CMItemCount count=CMSampleBufferGetNumSamples(sample);
+    if(!fmt || fmt->mFormatID!=kAudioFormatLinearPCM || !(fmt->mFormatFlags & kAudioFormatFlagIsFloat)
+       || fmt->mBitsPerChannel!=32 || fmt->mChannelsPerFrame!=2 || fmt->mSampleRate!=48000 || count<0 || count>24000){
+        self.failed=YES; return;
+    }
+    if(!count)return;
+    struct { AudioBufferList list; AudioBuffer extra; } buffers={0};
+    CMBlockBufferRef block=NULL;
+    OSStatus status=CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer(sample,NULL,&buffers.list,
+        sizeof(buffers),NULL,NULL,kCMSampleBufferFlag_AudioBufferList_Assure16ByteAlignment,&block);
+    NSMutableData *pcm=[NSMutableData dataWithLength:(NSUInteger)count*4];
+    bool valid=status==noErr && sd_stereo(&buffers.list,(size_t)count,pcm.mutableBytes);
+    if(block)CFRelease(block);
+    double pts=CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sample));
+    if(!valid || !isfinite(pts)){self.failed=YES; return;}
+    if(!self.pcm)self.pcm=[NSMutableData data];
+    if(self.pcm.length+pcm.length>96000){self.failed=YES; return;}
+    if(!self.pcm.length)self.firstAudioTime=pts;
+    [self.pcm appendData:pcm];
+}
 - (void)stream:(SCStream *)stream didStopWithError:(NSError *)error {
     @synchronized(self) { if (stream==self.stream) self.failed=YES; }
 }
 - (void)stream:(SCStream *)stream didOutputSampleBuffer:(CMSampleBufferRef)sample ofType:(SCStreamOutputType)type {
+    if(type==SCStreamOutputTypeAudio){
+        @synchronized(self){
+            if(stream && stream==self.stream && self.config.capturesAudio && CMSampleBufferIsValid(sample)
+                && CMSampleBufferDataIsReady(sample)) [self acceptAudio:sample];
+        }
+        return;
+    }
     if (type!=SCStreamOutputTypeScreen || !CMSampleBufferIsValid(sample)) return;
     CVPixelBufferRef pixels=CMSampleBufferGetImageBuffer(sample);
     if (!pixels || CVPixelBufferLockBaseAddress(pixels,kCVPixelBufferLock_ReadOnly)!=kCVReturnSuccess) return;
@@ -95,7 +143,7 @@ API_AVAILABLE(macos(13.0))
 }
 - (void)stop {
     SCStream *old;
-    @synchronized(self){old=self.stream;self.stream=nil;self.frame=nil;}
+    @synchronized(self){old=self.stream;self.stream=nil;self.frame=nil;self.pcm=nil;}
     if (old) [old stopCaptureWithCompletionHandler:nil];
 }
 @end
@@ -229,6 +277,10 @@ int sd_frame(void *handle,uint8_t *dest,size_t len){
                 SCStream *stream=[[SCStream alloc] initWithFilter:rec.filter configuration:rec.config delegate:rec];
                 rec.stream=stream;
                 if(![stream addStreamOutput:rec type:SCStreamOutputTypeScreen sampleHandlerQueue:dispatch_queue_create("snapperdrop.recording",DISPATCH_QUEUE_SERIAL) error:nil])return -1;
+                if(rec.config.capturesAudio && ![stream addStreamOutput:rec type:SCStreamOutputTypeAudio
+                    sampleHandlerQueue:dispatch_queue_create("snapperdrop.audio",DISPATCH_QUEUE_SERIAL) error:nil]){
+                    [rec stop];return -1;
+                }
                 [stream startCaptureWithCompletionHandler:^(NSError *error){if(error && rec.stream==stream)rec.failed=YES;}];
             }
             @synchronized(rec){
@@ -239,6 +291,36 @@ int sd_frame(void *handle,uint8_t *dest,size_t len){
         }
         return -1;
     }
+}
+bool sd_enable_audio(void *handle) {
+    if (@available(macOS 13.0,*)) {
+        SDRecorder *rec=(__bridge SDRecorder *)handle;
+        if(!rec.config || rec.stream)return false;
+        rec.config.sampleRate=48000;
+        rec.config.channelCount=2;
+        rec.config.excludesCurrentProcessAudio=YES;
+        rec.config.capturesAudio=YES;
+        return true;
+    }
+    return false;
+}
+int32_t sd_audio(void *handle,int16_t *dest,size_t capacity,uint64_t *age) {
+    if (@available(macOS 13.0,*)) {
+        SDRecorder *rec=(__bridge SDRecorder *)handle;
+        @synchronized(rec){
+            size_t bytes=rec.pcm.length;
+            if(rec.failed || bytes>capacity*sizeof(int16_t))return -1;
+            if(!bytes)return 0;
+            double now=CMTimeGetSeconds(CMClockGetTime(CMClockGetHostTimeClock()));
+            double delta=now-rec.firstAudioTime;
+            if(!isfinite(delta) || delta>2 || delta < -0.1)return -1;
+            *age=(uint64_t)(fmax(0,delta)*1000000);
+            memcpy(dest,rec.pcm.bytes,bytes);
+            rec.pcm=nil;
+            return (int32_t)(bytes/sizeof(int16_t));
+        }
+    }
+    return -1;
 }
 void sd_release(void *handle){
     if (@available(macOS 13.0,*)){

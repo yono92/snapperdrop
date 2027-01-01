@@ -107,6 +107,10 @@ pub struct Preferences {
     pub copy: Shortcut,
     pub video_key: Shortcut,
     pub pause_key: Shortcut,
+    pub(crate) video_format:crate::storage::video::Format,
+    pub(crate) video_mode:crate::storage::video::Mode,
+    pub(crate) guide_seen:bool,
+    pub(crate) notes_version:Option<[u32;4]>,
     pub video_fps: crate::storage::video::Rate,
     pub video_quality: crate::storage::video::Rate,
     pub(crate) video_style: crate::storage::video::effects::Style,
@@ -152,6 +156,8 @@ impl Default for Preferences {
             mcp_groups: false,
             video_key: Shortcut::NONE,
             pause_key: Shortcut::NONE,
+            guide_seen:false,notes_version:None,
+            video_format:Default::default(),video_mode:Default::default(),
             video_fps: Default::default(),
             video_quality: Default::default(),
             video_style: Default::default(),
@@ -201,6 +207,7 @@ impl Preferences {
     }
 
     fn valid(&self) -> bool {
+        if self.video_format==crate::storage::video::Format::Gif{return false;}
         for key in [self.video_key, self.pause_key] {
             if key != Shortcut::NONE
                 && (!key.valid(true)
@@ -232,19 +239,26 @@ impl Preferences {
             .then(|| base.join("SnapperDrop").join("settings.json"))
     }
 
+    pub(crate) fn read(path:Option<&Path>)->io::Result<Option<Self>>{
+        let path=path.ok_or(io::ErrorKind::NotFound)?;
+        let file=match fs::File::open(path){
+            Err(e) if e.kind()==io::ErrorKind::NotFound && fs::symlink_metadata(path).is_err()=>return Ok(None),
+            other=>other?
+        };
+        if file.metadata()?.len()>8192 || !file.metadata()?.is_file(){return Err(io::ErrorKind::InvalidData.into())}
+        let value=serde_json::from_reader::<_,Self>(file)?;
+        if !value.valid(){return Err(io::ErrorKind::InvalidData.into())}
+        Ok(Some(value))
+    }
     pub fn load(path: Option<&Path>) -> Self {
-        path.and_then(|file| {
-            let file = fs::File::open(file).ok()?;
-            if file.metadata().ok()?.len() > 8192 {
-                return None;
-            }
-            serde_json::from_reader::<_, Self>(file).ok().filter(Self::valid)
-        })
-        .unwrap_or_default()
+        Self::read(path).ok().flatten().unwrap_or_default()
     }
 
     pub fn save(&self, path: Option<&Path>) -> io::Result<()> {
         let path = path.ok_or(io::ErrorKind::NotFound)?;
+        // A fallback value is never permission to overwrite a damaged settings file.
+        Self::read(Some(path))?;
+        if !self.valid(){return Err(io::ErrorKind::InvalidInput.into())}
         let dir = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
         fs::create_dir_all(dir)?;
         let mut tmp = tempfile::NamedTempFile::new_in(dir)?;

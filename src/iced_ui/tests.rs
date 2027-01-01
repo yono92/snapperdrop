@@ -768,3 +768,33 @@ fn clear_all_requires_confirmation_and_keeps_the_app_usable() {
     capture_example(&mut app, Instant::now(), Capture::New {}, 12, 14);
     assert_eq!(app.jobs.len(), 1);
 }
+
+#[test]
+fn support_startup_and_keyboard_preserve_settings_and_never_start_capture() {
+    use support::{Section, Intent};
+    use keyboard::{Key, Modifiers, key::Named};
+    let (root, mut app) = desktop();
+    let file = root.path().join("settings.json");
+    assert!(matches!(app.page_for_settings(), Page::Support(Section::Welcome)));
+    let _ = app.show(Page::Support(Section::Welcome));
+    let _ = app.help_intent(Intent::Locale(crate::preferences::Locale::Korean));
+    for (key, mods) in [(Named::Tab, Modifiers::empty()), (Named::Tab, Modifiers::SHIFT)] {
+        assert!(app.support_key(&Key::Named(key), mods).is_some());
+        assert!(app.focus_label().is_some());
+    }
+    let _ = app.support_key(&Key::Named(Named::Escape), Modifiers::empty()).unwrap();
+    assert!(app.work.is_none() && !app.video.busy());
+    assert!(matches!(app.page_for_settings(), Page::Main));
+    let mut prefs = Preferences::read(Some(&file)).unwrap().unwrap();
+    assert!(prefs.guide_seen && prefs.locale == crate::preferences::Locale::Korean);
+    prefs.notes_version = None;
+    prefs.save(Some(&file)).unwrap();
+    assert!(matches!(app.page_for_settings(), Page::Support(Section::Notes)));
+    prefs.notes_version = Some([u32::MAX; 4]);
+    prefs.save(Some(&file)).unwrap();
+    assert!(matches!(app.page_for_settings(), Page::Main));
+    std::fs::write(&file, b"{broken").unwrap();
+    assert!(matches!(app.page_for_settings(), Page::Main));
+    assert!(app.prefs.save(Some(&file)).is_err());
+    assert_eq!(std::fs::read(&file).unwrap(), b"{broken");
+}

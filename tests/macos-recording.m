@@ -6,6 +6,12 @@
 int main(void) {
     @autoreleasepool {
         if (@available(macOS 13.0, *)) {
+            float signal[]={0.5f,-0.5f,1,-1};
+            AudioBufferList stereo={.mNumberBuffers=1,.mBuffers={{2,sizeof(signal),signal}}};
+            int16_t pcm[4]={0};
+            assert(sd_stereo(&stereo,2,pcm));
+            assert(pcm[0]>16000 && pcm[1]<-16000 && pcm[2]==32767 && pcm[3]==-32767);
+            assert(!sd_stereo(&stereo,3,pcm));
             const size_t width = 13, height = 5;
             CVPixelBufferRef pixels = NULL;
             NSDictionary *attrs = @{(__bridge NSString *)kCVPixelBufferBytesPerRowAlignmentKey: @64};

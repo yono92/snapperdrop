@@ -274,7 +274,7 @@ static uint64_t sd_focus(CGRect bounds,pid_t owner) {
     AXUIElementRef root=AXUIElementCreateSystemWide();
     if(!root)return 0;
     AXUIElementSetMessagingTimeout(root,0.025);
-    id element=sd_attr(root,CFSTR(kAXFocusedUIElementAttribute));
+    id element=sd_attr(root,kAXFocusedUIElementAttribute);
     CFRelease(root);
     if (!element || CFGetTypeID((__bridge CFTypeRef)element)!=AXUIElementGetTypeID()) return 0;
     AXUIElementRef item=(__bridge AXUIElementRef)element;
@@ -282,10 +282,10 @@ static uint64_t sd_focus(CGRect bounds,pid_t owner) {
     pid_t pid=0;
     if (AXUIElementGetPid(item,&pid)!=kAXErrorSuccess || !pid ||
         (owner && owner!=pid) || pid==NSProcessInfo.processInfo.processIdentifier) return 0;
-    NSString *role=sd_attr(item,CFSTR(kAXRoleAttribute));
+    NSString *role=sd_attr(item,kAXRoleAttribute);
     if (!role || ![@[@"AXList",@"AXTable",@"AXOutline",@"AXRow",@"AXButton",@"AXCheckBox",@"AXTabGroup"] containsObject:role]) return 0;
-    id origin=sd_attr(item,CFSTR(kAXPositionAttribute));
-    id size=sd_attr(item,CFSTR(kAXSizeAttribute));
+    id origin=sd_attr(item,kAXPositionAttribute);
+    id size=sd_attr(item,kAXSizeAttribute);
     CGRect r;
     if(!origin || !size || CFGetTypeID((__bridge CFTypeRef)origin)!=AXValueGetTypeID() ||
        CFGetTypeID((__bridge CFTypeRef)size)!=AXValueGetTypeID() ||

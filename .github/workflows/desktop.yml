@@ -92,7 +92,8 @@ jobs:
           sudo apt-get install -y ffmpeg xvfb xauth xdotool xcompmgr dbus-x11 thunar \
             pipewire-bin libpipewire-0.3-dev gstreamer1.0-tools gstreamer1.0-pipewire \
             gstreamer1.0-plugins-good gstreamer1.0-plugins-base pulseaudio pulseaudio-utils \
-            desktop-file-utils squashfs-tools mesa-vulkan-drivers libxkbcommon-x11-0 fonts-noto-cjk
+            desktop-file-utils squashfs-tools mesa-vulkan-drivers libxkbcommon-x11-0 fonts-noto-cjk \
+            python3-pyatspi at-spi2-core libgtk-3-0 libatk-adaptor
       - name: Check synthetic Linux media, isolated PipeWire and X11 transfers
         if: runner.os == 'Linux' && github.event_name != 'pull_request'
         env:
@@ -197,6 +198,8 @@ jobs:
             -o "$RUNNER_TEMP/runtime"
           bash scripts/package-linux.sh artifacts/candidates/*/linux-x64 "$RUNNER_TEMP/runtime" "$RUNNER_TEMP/packages"
           SNAPPERDROP_X11_TEST=1 bash scripts/test-linux-packages.sh "$RUNNER_TEMP/packages"
+          dpkg-deb -x "$RUNNER_TEMP"/packages/*.deb "$RUNNER_TEMP/accessible"
+          PATH="/usr/bin:$PATH" bash scripts/test-accessibility-linux.sh "$RUNNER_TEMP/accessible/usr/bin/snapperdrop"
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch' && (!inputs.mac_tests_only || inputs.mac_candidates)
         with:

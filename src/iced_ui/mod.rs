@@ -1,3 +1,5 @@
+#[cfg(target_os = "linux")]
+mod accessibility;
 mod ai;
 mod card;
 mod editor;
@@ -176,6 +178,8 @@ struct Startup {
 }
 
 struct Trial {
+    #[cfg(target_os = "linux")]
+    reader: Option<accessibility::Bridge>,
     help:support::State,
     video:video::State,
     mcp: Option<ai::Pending>,
@@ -220,6 +224,10 @@ struct Trial {
 
 #[derive(Clone)]
 enum Message {
+    #[cfg(target_os = "linux")]
+    Reader(accessibility::Request),
+    #[cfg(target_os = "linux")]
+    ReaderFocused(window::Id),
     Help(support::Event),
     Video(video::Event),
     AiRequest(Result<crate::mcp::Request, ()>),
@@ -326,6 +334,8 @@ impl Trial {
         let (tray, keys) = start.desktop.as_ref().map(|d| (d.tray, d.keys)).unwrap_or_default();
 
         let mut state = Self {
+            #[cfg(target_os = "linux")]
+            reader: None,
             help:Default::default(),
             video:video::State::default(),
             mcp: None,
@@ -391,6 +401,8 @@ impl Trial {
             Event::Mouse(mouse::Event::CursorLeft) => Some(Message::Leave(id)),
             Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
             | Event::Mouse(mouse::Event::WheelScrolled { .. }) => Some(Message::Reset(id)),
+            #[cfg(target_os = "linux")]
+            Event::Window(window::Event::Focused) => Some(Message::ReaderFocused(id)),
             Event::Window(window::Event::Unfocused) => Some(Message::Blur(id)),
             #[cfg(windows)]
             Event::Window(window::Event::Focused) => Some(Message::Windows(integration::Event::Focus(id))),
@@ -810,6 +822,28 @@ impl Trial {
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
+        #[cfg(target_os = "linux")]
+        {
+            let focused = match &message {
+                Message::Blur(id) if *id == self.card.key.id => Some(false),
+                Message::ReaderFocused(id) if *id == self.card.key.id => Some(true),
+                Message::Move(..) | Message::Leave(_) | Message::Reset(_) | Message::DragTick => {
+                    return self.update_card(message);
+                }
+                _ => None,
+            };
+            let task = match message {
+                Message::Reader(request) => self.reader_action(request),
+                Message::ReaderFocused(_) => Task::none(),
+                _ => self.update_card(message),
+            };
+            Task::batch([task, self.sync_reader(focused)])
+        }
+        #[cfg(not(target_os = "linux"))]
+        self.update_card(message)
+    }
+
+    fn update_card(&mut self, message: Message) -> Task<Message> {
         if matches!(&message,Message::Control(..)|Message::Blur(_)|Message::Video(_)|Message::AiClip(..)|Message::AiPreview(..)){self.help.focus=None}
         self.help.observe(&message);
         let message = match message {

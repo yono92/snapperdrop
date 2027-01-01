@@ -1,6 +1,16 @@
 #!/usr/bin/env bash
 # Manual release gate. Always use a private X server and session bus.
 set -euo pipefail
+if [[ ${1:-} == private-bus ]]; then
+  [[ $SNAPPERDROP_XVFB == isolated && $DISPLAY =~ ^:[1-9][0-9]{2,3}$ && -f $XAUTHORITY ]]
+  export GSETTINGS_BACKEND=memory
+  /usr/libexec/at-spi-bus-launcher --launch-immediately --a11y=1 &
+  broker=$!
+  trap 'kill "$broker" 2>/dev/null || true' EXIT
+  gdbus wait --session --timeout 10 org.a11y.Bus
+  bash "$0" inside "$2"
+  exit
+fi
 if [[ ${1:-} != inside ]]; then
   exe=$(realpath "${1:?Pass an extracted Linux candidate or AppRun}")
   tmp=$(mktemp -d)
@@ -11,7 +21,7 @@ if [[ ${1:-} != inside ]]; then
   mkdir -m 700 "$XDG_RUNTIME_DIR"
   export SNAPPERDROP_XVFB=isolated
   xvfb-run --auto-servernum --server-num=170 -s '-screen 0 1920x1200x24 -noreset -nolisten tcp' \
-    dbus-run-session -- bash "$0" inside "$exe"
+    dbus-run-session -- bash "$0" private-bus "$exe"
   exit
 fi
 [[ $SNAPPERDROP_XVFB == isolated && $DISPLAY =~ ^:[1-9][0-9]{2,3}$ && -f $XAUTHORITY && -x $2 ]]
@@ -42,6 +52,7 @@ def window(args, title, scale):
             ["xdotool", "getwindowgeometry", "--shell", window_id], text=True
         )
         geometry = dict(item.split("=", 1) for item in info.splitlines())
+        subprocess.run(["xdotool", "windowfocus", window_id], check=True)
         yield process.pid, (int(geometry["WIDTH"]), int(geometry["HEIGHT"]))
     finally:
         if process.poll() is None:
@@ -70,6 +81,37 @@ def count_roles(pid):
     return result
 
 
+def verify_actions(pid):
+    def lookup(name):
+        def find(node):
+            if node.name == name:
+                return node
+            for child in node:
+                match = find(child)
+                if match is not None:
+                    return match
+        for app in pyatspi.Registry.getDesktop(0):
+            if app.get_process_id() == pid:
+                return find(app)
+
+    def expect(name, state=None):
+        for _ in range(40):
+            node = lookup(name)
+            if node is not None and (state is None or node.getState().contains(state)):
+                return node
+            time.sleep(.05)
+        raise RuntimeError(f"Missing accessible control or state for {name}")
+
+    subprocess.run(["xdotool", "key", "Tab"], check=True)
+    expect("한국어", pyatspi.STATE_FOCUSED)
+    for locale, settings in [("한국어", "설정"), ("English", "Settings")]:
+        if not expect(locale).queryAction().doAction(0):
+            raise RuntimeError("AT-SPI click failed")
+        expect(locale, pyatspi.STATE_CHECKED)
+        expect(settings)
+    print("AT-SPI focus, language toggles, translated buttons verified", flush=True)
+
+
 with window([sys.executable, sys.argv[1]], "^SnapperInputFixture", 1) as (pid, _):
     nodes, buttons = count_roles(pid)
     if not buttons:
@@ -86,6 +128,8 @@ with window([sys.executable, sys.argv[1]], "^SnapperInputFixture", 1) as (pid, _
                 raise RuntimeError(f"Unexpected window size at scale {scale}")
             if not buttons:
                 missing.append(scale)
+            else:
+                verify_actions(pid)
     if missing:
         sys.exit(f"AT-SPI cannot find a named SnapperDrop button at scales {missing}")
 PY

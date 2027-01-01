@@ -43,6 +43,8 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["NSEven
 objc2-foundation = { version = "0.3", default-features = false, features = ["NSArray", "NSLocale", "NSString"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+accesskit = "=0.25.2"
+accesskit_unix = { version = "=0.24.2", default-features = false, features = ["tokio"] }
 ashpd = { version = "=0.14.3", features = ["screenshot", "global_shortcuts", "screencast"] }
 ksni = "0.4"
 percent-encoding = "2"

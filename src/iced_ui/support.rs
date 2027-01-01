@@ -566,12 +566,9 @@ impl Trial {
         choices.push((label, self.back_action()));
         choices
     }
-    pub(super) fn focus_label(&self) -> Option<String> {
-        let index = self.help.focus?;
-        let entries = self.help_choices();
-        let (label, control) = entries.get(index)?;
+    pub(super) fn choice_state(&self, control: &Control) -> Option<bool> {
         use video::Intent as V;
-        let selected = match control {
+        match control {
             Control::Video(V::Mic) => Some(self.video.mic),
             Control::Video(V::System) => Some(self.video.system),
             Control::Video(V::Output(f)) => Some(*f == self.prefs.video_format),
@@ -582,7 +579,14 @@ impl Trial {
                 Some(*locale == self.prefs.locale)
             }
             _ => None,
-        };
+        }
+    }
+
+    pub(super) fn focus_label(&self) -> Option<String> {
+        let index = self.help.focus?;
+        let entries = self.help_choices();
+        let (label, control) = entries.get(index)?;
+        let selected = self.choice_state(control);
         let role = match selected {
             Some(true) => self.lang.support_on(),
             Some(false) => self.lang.support_off(),

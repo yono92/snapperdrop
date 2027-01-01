@@ -143,6 +143,48 @@ mod tests {
     const P: Pt = Pt { x: -18, y: 110 };
     const Q: Pt = Pt { x: -410, y: -5 };
     #[test]
+    #[ignore = "Enumerates the current Windows monitors without reading desktop pixels"]
+    fn physical_monitor_geometry() {
+        use crate::platform::capture;
+        use windows_sys::Win32::UI::HiDpi::{
+            SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+        };
+        // SAFETY: the context is local to this disposable test thread. No system settings change.
+        std::thread::spawn(|| {
+            let prior = unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
+            assert!(!prior.is_null());
+            let screens = capture::screens().unwrap();
+            for (i, screen) in screens.iter().enumerate() {
+                let b = screen.bounds;
+                let rect = BoxPx::screen(b);
+                let a = Pt { x: b.x + 1, y: b.y + 1 };
+                let z = Pt { x: rect.right - 1, y: rect.bottom - 1 };
+                let mut picker = Picker::default();
+                for (from, to) in [(a, z), (z, a)] {
+                    picker.down(i, from, None).unwrap();
+                    let expected = Pixels { x: 1, y: 1, width: b.width - 2, height: b.height - 2 };
+                    assert_eq!(picker.finish(b, to, None), Ok(Target::Screen(i, expected)));
+                }
+                picker.set_mode(Mode::Monitor);
+                picker.down(i, a, None).unwrap();
+                let full = Pixels { x: 0, y: 0, width: b.width, height: b.height };
+                assert_eq!(picker.finish(b, z, None), Ok(Target::Screen(i, full)));
+                for other in &screens {
+                    let point = Pt { x: other.bounds.x, y: other.bounds.y };
+                    if !rect.contains(point) {
+                        picker.down(i, a, None).unwrap();
+                        assert_eq!(picker.finish(b, point, None), Err(Code::InvalidSelection));
+                    }
+                }
+                eprintln!("screen {i}: {}x{} scale {:.2}", b.width, b.height, screen.scale);
+            }
+            capture::verify_layout(&screens, &capture::screens().unwrap()).unwrap();
+        })
+        .join()
+        .unwrap();
+    }
+
+    #[test]
     fn reversed_drag_uses_only_device_pixels_on_its_own_monitor() {
         for (a, b) in [(P, Q), (Q, P)] {
             let mut picker = Picker::default();

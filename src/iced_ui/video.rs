@@ -16,6 +16,8 @@ pub(super) enum Intent {
     Cancel,
     Rate(Rate),
     Quality(Rate),
+    #[cfg(target_os = "linux")]
+    Crop(Option<[u8; 4]>),
     Clicks,
     Cursor,
     Navigation,
@@ -53,6 +55,8 @@ pub(super) struct State {
     pub movie: Option<Arc<Movie>>,
     pub original: Option<Arc<Movie>>,
     pub still: Option<iced::widget::image::Handle>,
+    #[cfg(target_os = "linux")]
+    pub crop: Option<[u8; 4]>,
     pub clicks: bool,
     pub cursor: bool,
     pub navigation: bool,
@@ -83,6 +87,10 @@ pub(super) fn still(png: &[u8]) -> Result<iced::widget::image::Handle, Code> {
 }
 impl State {
     pub fn reset_options(&mut self) {
+        #[cfg(target_os = "linux")]
+        {
+            self.crop = None;
+        }
         self.clicks = false;
         self.navigation = false;
         self.cursor = false;
@@ -253,6 +261,8 @@ impl Trial {
                         }),
                         rate: self.prefs.video_fps,
                         quality: self.prefs.video_quality,
+                        #[cfg(target_os = "linux")]
+                        crop: self.video.crop,
                         clicks: self.video.clicks,
                         cursor: self.video.cursor,
                         navigation: self.video.navigation,
@@ -280,6 +290,8 @@ impl Trial {
                     self.status = self.lang.video_storage();
                 }
             }
+            #[cfg(target_os = "linux")]
+            Crop(crop) => self.video.crop = crop,
             Clicks => self.video.clicks = !self.video.clicks,
             Cursor => self.video.cursor = !self.video.cursor,
             Navigation => self.video.navigation = !self.video.navigation,

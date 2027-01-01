@@ -14,7 +14,7 @@ Recording starts when you finish selecting a region. Notifications and other con
 
 ### MP4 recording in development builds
 
-[Recordings and exported clips](RECORDING.md) persist in Captures independently of photo history. The local FFmpeg process receives the selected video and, if enabled, system audio or microphone input. System audio can include unrelated apps. Optional pointer and shortcut effects remain visible in exported pixels. The shortcut feature checks focus and control roles, excludes text fields and samples only supported gestures. It does not redact text visible in the recording. File playback uses the OS player, which may retain recent items. Temporary unencrypted video, PCM audio and review files can survive a crash or a failed cleanup.
+[Recordings and exported clips](RECORDING.md) persist in Captures independently of photo history. The local FFmpeg process receives the selected video and, if enabled, system audio or microphone input. System audio can include unrelated apps. Optional pointer and shortcut effects remain visible in exported pixels. The shortcut feature checks focus and control roles and excludes text fields. On X11 it checks the selected window and AT-SPI metadata before reading a transient pressed-key bitmap. Only supported gestures reach the renderer. It does not store keystrokes. Wayland cropping receives one full monitor from the portal and removes the selected edges in memory before encoding. It does not redact text visible in the recording. File playback uses the OS player, which may retain recent items. Temporary unencrypted video, PCM audio and review files can survive a crash or a failed cleanup.
 
 A separate video-sharing switch allows a local MCP request for the selected range of a visible MP4. Confirm the exact content before sending. The client receives a copy as an MP4 or timestamped frames. Sound is excluded unless explicitly included for this clip. Already delivered data cannot be recalled. Neither cancelling nor clearing history removes your saved recordings.
 
@@ -62,7 +62,7 @@ SnapperDrop은 캡처에 포함된 개인정보를 미리보기, 편집, 복사�
 
 ### 개발판 MP4 녹화
 
-[영상과 내보낸 파일](RECORDING.md#한국어)은 사진 기록과 별도로 Captures에 남습니다. 로컬 FFmpeg가 선택한 화면과 사용자가 켠 음원을 처리합니다. 시스템 소리에 다른 앱의 소리가 포함될 수 있습니다. 클릭·커서·단축키 표시를 켜면 그 효과가 영상에 남습니다. 단축키 표시는 포커스와 컨트롤 종류를 확인하고 입력란을 제외하며 허용한 조합만 확인합니다. 화면에 보이는 글자는 자동으로 가려지지 않습니다. 기본 재생 앱에서 최근 열어 본 파일을 기억할 수 있습니다. 비정상 종료나 정리 실패 시 암호화되지 않은 임시 영상, PCM 소리, 검토 파일이 남을 수 있습니다.
+[영상과 내보낸 파일](RECORDING.md#한국어)은 사진 기록과 별도로 Captures에 남습니다. 로컬 FFmpeg가 선택한 화면과 사용자가 켠 음원을 처리합니다. 시스템 소리에 다른 앱의 소리가 포함될 수 있습니다. 클릭·커서·단축키 표시를 켜면 그 효과가 영상에 남습니다. 단축키 표시는 포커스와 컨트롤 종류를 확인하고 입력란을 제외합니다. X11에서는 선택한 창과 AT-SPI 정보를 확인한 뒤 현재 눌린 키 상태를 일시적으로 읽습니다. 허용된 조합만 표시하고 키 기록은 저장하지 않습니다. Wayland에서 가장자리를 자르는 경우 포털에서 모니터 한 대의 화면을 받아 인코딩 전에 메모리에서 잘라냅니다. 화면에 보이는 글자는 자동으로 가려지지 않습니다. 기본 재생 앱에서 최근 열어 본 파일을 기억할 수 있습니다. 비정상 종료나 정리 실패 시 암호화되지 않은 임시 영상, PCM 소리, 검토 파일이 남을 수 있습니다.
 
 영상 공유를 별도로 켜면 현재 MP4에서 고른 구간을 로컬 MCP로 요청할 수 있습니다. 검토 후 승인한 MP4 또는 시각이 표시된 프레임을 보냅니다. 소리는 이번 전송에 직접 포함한 경우만 보냅니다. 받은 앱이 외부 서비스에 전송하거나 저장할 수 있고 이미 전달한 데이터는 회수할 수 없습니다. 공유 취소나 기록 삭제로 영구 저장된 영상은 지워지지 않습니다.
 

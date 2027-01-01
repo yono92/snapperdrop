@@ -2,7 +2,7 @@
 //! Keep only the latest in-bounds state and ripple. No input subscriptions.
 use super::*;
 use crate::storage::video::{
-    effects::{Overlay, Pointer},
+    effects::{Focus, Overlay, Pointer},
     Session,
 };
 use std::{
@@ -31,7 +31,7 @@ impl Sampler {
         source: Window,
         bounds: Rectangle,
     ) -> Result<Option<Self>, Code> {
-        if !session.options.clicks && !session.options.cursor {
+        if !session.options.clicks && !session.options.cursor && !session.options.navigation {
             return Ok(None);
         }
         let (conn, _) = x11rb::connect(None).map_err(unavailable)?;
@@ -44,7 +44,9 @@ impl Sampler {
             .spawn_scoped(scope, move || {
                 while let Err(mpsc::RecvTimeoutError::Timeout) = rx.recv_timeout(delay) {
                     let epoch = session.live_epoch();
-                    let pointer = epoch.and_then(|_| read_pointer(&conn, root, source, bounds));
+                    let pointer = epoch
+                        .filter(|_| session.options.clicks || session.options.cursor)
+                        .and_then(|_| read_pointer(&conn, root, source, bounds));
                     let mut state = shared.lock().unwrap();
                     if epoch.is_none() || epoch != session.live_epoch() {
                         *state = Sample::default();
@@ -64,13 +66,13 @@ impl Sampler {
         Ok(Some(Self { sample, _stop: tx }))
     }
 
-    pub(super) fn draw(&self, session: &Session, frame: &mut RgbaImage) {
+    pub(super) fn draw(&self, session: &Session, frame: &mut RgbaImage, focus: Option<Focus>) {
         let mut state = self.sample.lock().unwrap();
         if state.epoch.is_some() && state.epoch == session.live_epoch() {
             let pointer = state.pointer;
             state
                 .overlay
-                .draw(frame, &session.options, session.elapsed(), pointer, None);
+                .draw(frame, &session.options, session.elapsed(), pointer, focus);
         }
     }
 }

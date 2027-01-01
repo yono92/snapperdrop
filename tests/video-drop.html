@@ -13,6 +13,9 @@
   <strong>SNAPPERDROP · LOCAL FILE TEST</strong>
   <h1>Drop one MP4 here</h1>
   <p>The browser compares the file with a local SHA-256 digest.</p>
+  <label hidden>Choose the saved MP4 as a reference · 기준 MP4 선택
+    <input type="file" accept="video/mp4,.mp4">
+  </label>
   <pre>No file is uploaded.</pre>
 </main>
 <script>
@@ -20,6 +23,33 @@
     document.title = title
     document.querySelector("h1").textContent = label
     document.querySelector("pre").textContent = detail
+  }
+  // The isolated Firefox run pins a hash in the URL. For a manual check,
+  // compare the saved file with a second copy delivered by the video card.
+  const digestOf = async file => {
+    if (!file || !/\.mp4$/i.test(file.name) || !file.size || file.size > 128 * 1024 * 1024) {
+      throw new Error("Choose a nonempty sample MP4 up to 128 MiB.")
+    }
+    const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer())
+    return Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, "0")).join("")
+  }
+  let expected = location.hash.slice(1).toLowerCase()
+  if (!expected) {
+    document.querySelector("label").hidden = false
+    const input = document.querySelector("input")
+    finish("SnapperDropProbe", "Choose a reference MP4 first", "Local only · 파일은 이 기기에서만 비교합니다.")
+    input.onchange = async () => {
+      expected = ""
+      input.disabled = true
+      try {
+        expected = await digestOf(input.files[0])
+        finish("SnapperDropProbe", "Drop the MP4 from the card", "영상 카드를 여기로 끌어 놓으세요.\n\n" + expected)
+      } catch {
+        finish("ReadFailed", "Choose a valid MP4 up to 128 MiB", "Use a short test recording.")
+      } finally {
+        input.disabled = false
+      }
+    }
   }
   window.ondragenter = event => event.preventDefault()
   window.ondragover = event => {
@@ -29,14 +59,16 @@
   window.ondrop = async event => {
     event.preventDefault()
     const files = event.dataTransfer.files
-    if (files.length !== 1 || !files[0].name.endsWith(".mp4")) {
+    if (files.length !== 1 || !/\.mp4$/i.test(files[0].name)) {
       return finish("CountFailed", "Expected a single MP4", `Received ${files.length} files`)
     }
+    if (!expected) return finish("NoReference", "Choose a reference MP4 first", "기준 파일을 먼저 선택하세요.")
     const file = files[0]
+    const reference = expected
     try {
-      const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer())
-      const hash = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, "0")).join("")
-      const ok = hash === location.hash.slice(1)
+      const hash = await digestOf(file)
+      if (reference !== expected) return
+      const ok = hash === reference
       finish(ok ? "SnapperVerified" : "DigestFailed", ok ? "File contents match" : "Digest mismatch",
         `${file.name} · ${file.size} bytes\n\nSHA-256\n${hash}`)
     } catch {

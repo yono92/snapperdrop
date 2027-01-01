@@ -228,13 +228,18 @@ fn pick(conn: &RustConnection, screen: &Screen, target: CaptureTarget) -> Result
 }
 
 mod pointer;
+mod shortcuts;
 
 pub(crate) fn video(lang:crate::i18n::Language,target:CaptureTarget,session:&crate::storage::video::Session,dir:&std::path::Path)->Result<std::sync::Arc<crate::storage::video::Movie>,Code>{
     use x11rb::protocol::composite::ConnectionExt as _;
     if super::wayland(){return super::portal::video(lang,target,session,dir);}
+    if session.options.navigation && target!=CaptureTarget::Window{return Err(Code::InvalidSelection);}
     let (conn,index)=x11rb::connect(None).map_err(unavailable)?;
     let screen=&conn.setup().roots[index];
     let root=screen.root;
+    let mut inspector=if session.options.navigation {
+        Some(shortcuts::Inspector::new(&conn).ok_or(Code::PermissionDenied)?)
+    }else{None};
     let layout=||conn.randr_get_screen_resources_current(root).map_err(unavailable)?.reply().map(|v|(v.timestamp,v.config_timestamp,v.outputs)).map_err(unavailable);
     let before=layout()?;
     let (source,bounds)=pick(&conn,screen,target)?;
@@ -266,11 +271,15 @@ pub(crate) fn video(lang:crate::i18n::Language,target:CaptureTarget,session:&cra
                     _=>{}
                 }
             }
-            if !live{return Ok(None);}
+            if !live{
+                if let Some(i)=&mut inspector {i.clear();}
+                return Ok(None);
+            }
             let mut frame=read_visual(&conn,screen,drawable,bounds,visual)?;
             if before!=layout()?{return Err(Code::DisplayChanged);}
             if let Some(pointer) = &pointer {
-                pointer.draw(session, &mut frame);
+                let focus=inspector.as_mut().and_then(|i|i.sample(&conn,source));
+                pointer.draw(session, &mut frame,focus);
             }
             Ok(Some(frame))
         })

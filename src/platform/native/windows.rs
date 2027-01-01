@@ -66,6 +66,9 @@ pub(super) fn start(window: &dyn iced::window::Window, transfer: Transfer) -> Ou
 }
 
 #[cfg(all(test, feature = "card-preview"))]
+mod ole_test;
+
+#[cfg(all(test, feature = "card-preview"))]
 #[test]
 #[ignore = "Windows Shell folder integration. Uses a generated MP4 in a private temp folder only."]
 fn shell_folder_accepts_video_and_cancel_preserves_source() {
@@ -113,6 +116,15 @@ fn shell_folder_accepts_video_and_cancel_preserves_source() {
         let folder: IShellItem =
             SHCreateItemFromParsingName(&HSTRING::from(dst.path().as_os_str()), None).unwrap();
         let target: IDropTarget = folder.BindToHandler(None, &BHID_SFUIObject).unwrap();
+        if std::env::var("SNAPPERDROP_OLE_FIXTURE").as_deref() == Ok("run") {
+            ole_test::transfer(&data, &target, false);
+            assert!(!output.exists());
+            ole_test::transfer(&data, &target, true);
+            assert_eq!(std::fs::read(&output).unwrap(), expected);
+            movie.verify().unwrap();
+            eprintln!("OLE cancelled and copied one MP4 using DoDragDrop");
+            return;
+        }
         let pt = POINTL::default();
         let mut effect = DROPEFFECT_COPY;
         target

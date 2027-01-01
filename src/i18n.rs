@@ -407,3 +407,17 @@ impl Language {
         }
     }
 }
+
+#[cfg(target_os = "linux")]
+messages! {
+    linux_recording_labels;
+    video_fx_x11, "X11에서는 선택한 창에만 적용합니다. AT-SPI가 포커스를 확인하지 못하면 표시되지 않습니다.", "X11 uses the selected window only. Badges stay hidden when AT-SPI cannot verify focus.";
+    video_crop, "화면 가장자리 자르기", "Crop display edges";
+    video_crop_help, "포털에서 모니터 한 대를 공유합니다. 제거할 가장자리 비율을 정하세요. 남은 영역만 영상에 저장합니다.", "Share one monitor in the portal. Set the percentage to remove from each edge. Only the remaining area is saved.";
+    video_crop_empty, "한쪽 이상을 자르거나 자르기를 끄세요.", "Set at least one margin or turn off cropping.";
+    video_crop_pick, "자를 모니터 선택", "Choose display to crop";
+    video_edge_left, "왼쪽", "Left";
+    video_edge_right, "오른쪽", "Right";
+    video_edge_top, "위쪽", "Top";
+    video_edge_bottom, "아래쪽", "Bottom";
+}

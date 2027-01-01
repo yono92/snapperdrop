@@ -21,7 +21,7 @@
   <Applications>
     <Application Id="SnapperDrop" Executable="SnapperDrop.exe"
                  uap10:RuntimeBehavior="packagedClassicApp" uap10:TrustLevel="mediumIL">
-      <uap:VisualElements DisplayName="SnapperDrop" Description="Capture and drag screenshots as PNG files."
+      <uap:VisualElements DisplayName="SnapperDrop" Description="Capture screenshots and drag PNG files. Record MP4 video with local FFmpeg."
                           BackgroundColor="transparent" Square150x150Logo="Assets\Logo150.png"
                           Square44x44Logo="Assets\Logo44.png"/>
       <Extensions>

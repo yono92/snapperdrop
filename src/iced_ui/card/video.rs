@@ -49,6 +49,20 @@ pub(super) fn panel(s: &Trial) -> Element<'_, Message> {
                 .size(13)
                 .style(subtle),
         );
+        #[cfg(target_os = "linux")]
+        if let Some([x, y, right, bottom]) = a.crop {
+            body = body.push(
+                text(format!(
+                    "{}   {}% × {}%   (+{}%, +{}%)",
+                    l.video_crop(),
+                    100 - x - right,
+                    100 - y - bottom,
+                    x,
+                    y
+                ))
+                .size(12),
+            );
+        }
         if stage == Stage::Ready {
             body = body
                 .push(hint(l.video_file()))
@@ -122,6 +136,42 @@ pub(super) fn panel(s: &Trial) -> Element<'_, Message> {
             body = body
                 .push(toggle(l.video_pointer(), v.cursor, Cursor))
                 .push(hint(l.video_fx_portal()));
+            #[cfg(target_os = "linux")]
+            {
+                body = body.push(toggle(
+                    l.video_crop(),
+                    v.crop.is_some(),
+                    Crop(if v.crop.is_some() { None } else { Some([10; 4]) }),
+                ));
+                if let Some(edges) = v.crop {
+                    body = body.push(hint(l.video_crop_help()));
+                    for (index, label) in [
+                        l.video_edge_left(),
+                        l.video_edge_top(),
+                        l.video_edge_right(),
+                        l.video_edge_bottom(),
+                    ]
+                    .into_iter()
+                    .enumerate()
+                    {
+                        let current = edges[index];
+                        let limit = (95 - edges[index ^ 2]).min(94);
+                        body = body.push(
+                            row![
+                                text(label).size(12).width(52),
+                                slider(0..=limit, current, move |n| {
+                                    let mut next = edges;
+                                    next[index] = n;
+                                    message(Crop(Some(next)))
+                                }),
+                                text(format!("{current}%")).size(12).width(37),
+                            ]
+                            .spacing(8)
+                            .align_y(Alignment::Center),
+                        );
+                    }
+                }
+            }
         } else {
             body = body.push(
                 row![
@@ -130,10 +180,14 @@ pub(super) fn panel(s: &Trial) -> Element<'_, Message> {
                 ]
                 .spacing(14),
             );
-            if cfg!(any(windows, target_os = "macos")) {
+            {
                 body = body.push(toggle(l.video_navigation(), v.navigation, Navigation));
                 if v.navigation {
                     body = body.push(hint(l.video_navigation_help()));
+                    #[cfg(target_os = "linux")]
+                    {
+                        body = body.push(hint(l.video_fx_x11()));
+                    }
                     if cfg!(target_os = "macos") {
                         body = body.push(hint(l.video_fx_mac()));
                     }
@@ -197,12 +251,29 @@ pub(super) fn panel(s: &Trial) -> Element<'_, Message> {
         }
         if video::available() {
             let mut picks = Row::new().spacing(6);
-            if !is_portal() {
+            let window_only = cfg!(target_os = "linux") && v.navigation;
+            if !is_portal() && !window_only {
                 picks = picks.push(tap(l.area(), Pick(CaptureTarget::Area), true));
             }
-            picks = picks
-                .push(tap(l.window(), Pick(CaptureTarget::Window), false))
-                .push(tap(l.video_display(), Pick(CaptureTarget::Screen), false));
+            #[cfg(target_os = "linux")]
+            let crop = is_portal() && v.crop.is_some();
+            #[cfg(not(target_os = "linux"))]
+            let crop = false;
+            if crop {
+                #[cfg(target_os = "linux")]
+                {
+                    if v.crop == Some([0; 4]) {
+                        body = body.push(hint(l.video_crop_empty()));
+                    } else {
+                        picks = picks.push(tap(l.video_crop_pick(), Pick(CaptureTarget::Area), true));
+                    }
+                }
+            } else {
+                picks = picks.push(tap(l.window(), Pick(CaptureTarget::Window), window_only));
+                if !window_only {
+                    picks = picks.push(tap(l.video_display(), Pick(CaptureTarget::Screen), false));
+                }
+            }
             body = body.push(picks);
         } else {
             body = body.push(hint(l.video_encoder()));

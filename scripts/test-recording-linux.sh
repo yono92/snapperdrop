@@ -59,6 +59,17 @@ cmp "$movie" "$work/SnapperDropReceiver/area.mp4"
 echo "Thunar copied the MP4 byte for byte"
 finish
 
+# Run only on the private X server with the GTK bridge and AT-SPI installed.
+if [[ ${SNAPPERDROP_GTK_CHECK:-} == run ]]; then
+  NO_AT_BRIDGE=0 GTK_A11Y=1 python3 tests/gtk-controls.py >"$work/gtk.log" 2>&1 &
+  pid=$!
+  wid=$(timeout 10 xdotool search --sync --onlyvisible --name SnapperInputFixture | tail -1)
+  xdotool windowfocus "$wid"
+  sleep 1
+  SNAPPERDROP_GTK_FIXTURE="$wid" cargo test --locked --lib isolated_gtk_shortcut_movie -- --ignored --test-threads=1 --nocapture
+  finish
+fi
+
 # The optional audio test creates its own server with no physical inputs or outputs.
 case ${SNAPPERDROP_VIRTUAL_AUDIO:-} in
   run|sync) ;;

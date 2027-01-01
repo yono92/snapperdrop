@@ -121,12 +121,22 @@ pub(super) fn layout(state: &Trial) -> window::Settings {
             }) => 280.,
             Page::AiRequest => 426.,
             Page::Video => if let Some(session)=&state.video.session{
-                if session.stage()==crate::storage::video::Stage::Ready{226.}else{192.}
+                if session.stage()==crate::storage::video::Stage::Ready{
+                    #[cfg(target_os = "linux")]
+                    let extra=if session.options.crop.is_some(){30.}else{0.};
+                    #[cfg(not(target_os = "linux"))]
+                    let extra=0.;
+                    226.+extra
+                }else{192.}
             }
                 else if state.video.setup||state.video.movie.is_none(){
                     let selected=state.video.system||state.video.mic;
                     let effects=state.video.clicks || state.video.cursor || state.video.navigation;
-                    460.+if selected{86.}else{0.}+if effects{136.}else{0.}
+                    #[cfg(target_os = "linux")]
+                    let extra=if state.video.crop.is_some(){180.}else if state.video.navigation{52.}else{0.};
+                    #[cfg(not(target_os = "linux"))]
+                    let extra=0.;
+                    460.+extra+if selected{86.}else{0.}+if effects{136.}else{0.}
                         +if state.video.effects && effects{250.}else{0.}
                         +if state.status.is_empty(){0.}else{40.}
                 }else{492.},

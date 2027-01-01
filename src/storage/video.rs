@@ -44,6 +44,8 @@ pub(crate) struct Options {
     pub clicks: bool,
     pub cursor: bool,
     pub navigation: bool,
+    #[cfg(target_os = "linux")]
+    pub crop: Option<[u8; 4]>,
     pub style: effects::Style,
     #[cfg(windows)]
     pub endpoints: [Option<String>; 2],

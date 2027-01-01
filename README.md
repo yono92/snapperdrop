@@ -77,11 +77,11 @@ Choose **… → Capture tools** to pin the last image, join overlapping capture
 
 **Keep future originals** starts off. When enabled, it saves unedited PNGs. GIFs are always saved. Clearing Recent leaves these files in the captures folder until you delete them.
 
-### Screen recording in development builds
+### Screen recording in Preview 8 test builds
 
 [Recording guide](docs/RECORDING.md) · [Verification by platform](specs/019-screen-recording/results.md)
 
-Record a clip, stop and drag the saved MP4 from its card. The published Preview 7 ZIPs and the previous Store submission do not include the video recorder.
+With a local FFmpeg installation that includes libx264, record a clip and drag the saved MP4 from its card. On Linux, X11 can show verified shortcuts for a selected window. Wayland can crop a monitor shared through the desktop portal. The published Preview 7 ZIPs and the previous Store submission do not include the video recorder.
 
 ### Local MCP integration
 

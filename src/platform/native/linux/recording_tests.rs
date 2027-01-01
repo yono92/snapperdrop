@@ -216,3 +216,114 @@ fn isolated_wayland_video_never_falls_back_to_desktop() {
         assert_eq!(temp.path().read_dir().unwrap().count(), 0);
     }
 }
+
+#[test]
+#[ignore = "Private Xvfb only. Requires tests/gtk-controls.py on the same accessibility bus"]
+fn isolated_gtk_shortcut_movie() {
+    let Ok(id) = std::env::var("SNAPPERDROP_GTK_FIXTURE") else {
+        return;
+    };
+    isolated();
+    let win: u32 = id.parse().unwrap();
+    use x11rb::protocol::composite::{ConnectionExt as _, Redirect};
+    let (conn, screen) = x11rb::connect(None).unwrap();
+    let root = conn.setup().roots[screen].root;
+    assert_eq!(conn.get_input_focus().unwrap().reply().unwrap().focus, win);
+    conn.composite_query_version(0, 4).unwrap().reply().unwrap();
+    conn.composite_redirect_window(win, Redirect::AUTOMATIC)
+        .unwrap()
+        .check()
+        .unwrap();
+    let send = |kind, key, x, y| {
+        conn.xtest_fake_input(kind, key, CURRENT_TIME, root, x, y, 0)
+            .unwrap()
+            .check()
+            .unwrap()
+    };
+    let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
+    let out = tempfile::tempdir().unwrap();
+    let path = out.path().to_owned();
+    let session = Session::new(
+        77,
+        Options {
+            navigation: true,
+            ..Default::default()
+        },
+    );
+    let recording = session.clone();
+    let worker = std::thread::spawn(move || {
+        selection::video(
+            crate::i18n::Language::English,
+            CaptureTarget::Window,
+            &recording,
+            &path,
+        )
+    });
+    let start = Instant::now();
+    while conn.query_pointer(root).unwrap().reply().unwrap().child != win {
+        send(MOTION_NOTIFY_EVENT, 0, 140, 45);
+        assert!(start.elapsed() < Duration::from_secs(2));
+        wait(20);
+    }
+    wait(500);
+    send(BUTTON_PRESS_EVENT, 1, 0, 0);
+    send(BUTTON_RELEASE_EVENT, 1, 0, 0);
+    while session.stage() == Stage::Selecting {
+        if worker.is_finished() {
+            panic!("selection failed {:?}", worker.join().unwrap().err());
+        }
+        assert!(start.elapsed() < Duration::from_secs(6));
+        wait(20);
+    }
+    assert!(session.change(Stage::Live));
+    // Standard Xvfb keyboard map. Only the synthetic GTK window has focus.
+    let copy = || {
+        assert_eq!(conn.get_input_focus().unwrap().reply().unwrap().focus, win);
+        send(KEY_PRESS_EVENT, 37, 0, 0);
+        send(KEY_PRESS_EVENT, 54, 0, 0);
+        wait(270);
+        send(KEY_RELEASE_EVENT, 54, 0, 0);
+        send(KEY_RELEASE_EVENT, 37, 0, 0);
+    };
+    let focus_at = |y| {
+        send(MOTION_NOTIFY_EVENT, 0, 140, y);
+        send(BUTTON_PRESS_EVENT, 1, 0, 0);
+        send(BUTTON_RELEASE_EVENT, 1, 0, 0);
+        wait(420);
+    };
+    wait(750);
+    copy();
+    wait(220);
+    focus_at(135);
+    copy();
+    wait(260);
+    focus_at(225);
+    copy();
+    wait(300);
+    session.stop();
+    let movie = worker.join().unwrap().unwrap();
+    assert!(!movie.interrupted);
+    if let Some(path) = std::env::var_os("SNAPPERDROP_VIDEO_SAMPLE") {
+        std::fs::copy(&movie.path, std::path::Path::new(&path).join("gtk-keys.mp4")).unwrap();
+    }
+    let badge = |ms| {
+        let bytes = video::preview(&movie, Duration::from_millis(ms)).unwrap();
+        let frame = image::load_from_memory(&bytes).unwrap().into_rgb8();
+        let (w, h) = frame.dimensions();
+        frame
+            .enumerate_pixels()
+            .filter(|(x, y, p)| {
+                x.abs_diff(w / 2) < w / 9
+                    && *y > h * 83 / 100
+                    && *y < h * 94 / 100
+                    && p[0] < 110
+                    && p[1] < 115
+                    && p[2] < 145
+            })
+            .count()
+    };
+    let counts = [badge(400), badge(1030), badge(1930), badge(2920)];
+    eprintln!("Badge area dark pixels (before, button, entry, password): {counts:?}");
+    assert!(counts[1] > counts[0] + 1000);
+    assert!(counts[2] < counts[0] + 500 && counts[3] < counts[0] + 500);
+}

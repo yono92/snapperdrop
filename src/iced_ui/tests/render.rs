@@ -171,6 +171,16 @@ fn render(app: &Trial, renderer: &mut Renderer, theme: &Theme, name: &str) {
         .join(if app.lang == Language::English { "en" } else { "ko" });
     std::fs::create_dir_all(&out).unwrap();
     pixels.save(out.join(format!("{name}.png"))).unwrap();
+    // Render the same app view at native Store density using only the fixture.
+    if matches!(name, "video" | "video-ready" | "video-saved" | "video-review")
+        && std::env::var("SNAPPERDROP_STORE_VIDEO").as_deref() == Ok("run")
+    {
+        let store = out.join("store");
+        std::fs::create_dir_all(&store).unwrap();
+        let full = frame_at(app, renderer, theme, 4.);
+        assert_eq!(full.width(), 1440);
+        full.save(store.join(format!("{name}.png"))).unwrap();
+    }
 }
 
 // 사진별로 능선의 위치를 바꿔 순서를 구분할 수 있는 합성 시험 무늬다.

@@ -1,5 +1,9 @@
 # Platform status and release checks
 
+## Preview 6
+
+Windows 11 x64 and Linux x64 (experimental) have separate signed update feeds. The Windows tray handles a pending Recent action during menu creation. On Linux, the card offers region, window and full screen capture. X11 file drags support GTK targets that ask to inspect a file list before accepting a copy. [Verification and outstanding checks](VERIFICATION.md)
+
 ## Preview 5
 
 Print Screen and sign-in startup are opt-in on the portable Windows build. Keep the Store startup task in test packages until activation and real login tests pass. [Windows integration results](../specs/012-windows-integration/results.md)
@@ -28,7 +32,8 @@ The Windows tests include simulated pointer events, real Windows hotkey registra
 - [ ] Test individual and grouped drops of 1, 3 and 5 images in Explorer and a browser file input. Verify decoded pixels, order, cancellation, retry and a delayed read near the 15-minute limit. Use synthetic images.
 - [ ] Test both languages after restarting, actual tray clicks, custom global shortcuts, a preoccupied shortcut and copying the last image with the card focused. Verify that another app's Copy still works.
 - [ ] Test masks, undo, restoration, clearing history, expiration and cleanup after a forced exit. Record idle and peak memory with five high-resolution images.
-- [ ] Validate Authenticode signing, install, uninstall and recovery on a clean Windows machine. Verify an in-app upgrade across two public releases.
+- [x] Run the [published update and damaged ZIP checks](https://github.com/yono92/snapperdrop/actions/runs/53092852341) on isolated Windows runners, including first-card acknowledgement and cleanup.
+- [ ] Validate Authenticode signing, install, uninstall and recovery on a clean Windows machine. Exercise the full Settings flow from checking for a release to restarting.
 
 ## Native desktop development
 
@@ -36,7 +41,7 @@ The Windows tests include simulated pointer events, real Windows hotkey registra
 
 | Target | Development status | Remaining desktop checks |
 | --- | --- | --- |
-| [014 · macOS](../specs/014-macos-native/results.md) | Screen recording access, system area picker, menu bar, keys, clipboard and file drag. Both Apple targets pass Rust checks. | Link and run on Mac hardware, test permissions, Retina displays, Finder and browser drops. |
-| [015 · Linux](../specs/015-linux-native/results.md) | X11 area selection and Xdnd, Wayland portal integration and data device, clipboard, keys and status menu. Local testing used Xvfb and Weston. | Test GNOME and KDE separately with their portals, trays, file managers and browsers. |
+| [014 · macOS](../specs/014-macos-native/results.md) | Area and window pickers, main display capture, menu bar, keys, clipboard and file drag. The hosted Apple Silicon and Intel jobs run a synthetic card. | Test permissions, Retina displays, Finder and browser drops. Sign with Developer ID and notarize. |
+| [015 · Linux](../specs/015-linux-native/results.md) | GNOME and KDE captured a region under Xvfb. X11 tests also cover window and monitor capture. Wayland tests use Weston and mock portals. | Test GNOME and KDE Wayland portal pickers, status menus, shortcuts and drops on physical desktops. |
 
-See [development instructions](DEVELOPMENT.md). [016](../specs/016-desktop-release/results.md) adds packaging, signed platform feeds and rollback. Public downloads remain Windows-only until native acceptance tests, signing and release approval are complete.
+See [development instructions](DEVELOPMENT.md). [016](../specs/016-desktop-release/results.md) adds packaging, signed platform feeds and rollback. macOS candidates stay in CI until signing, notarization and desktop acceptance checks pass.

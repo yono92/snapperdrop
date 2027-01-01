@@ -2,7 +2,7 @@
 
 ## 현재 제품 범위
 
-SnapperDrop은 Rust와 Iced로 만든 화면 캡처 앱이다. 사용자는 선택한 이미지를 카드에서 편집하고 최대 다섯 장을 묶어 외부 앱으로 끌어다 놓을 수 있다. 현재 공개 다운로드는 Windows 11 x64용이다.
+SnapperDrop은 Rust와 Iced로 만든 화면 캡처 앱이다. 사용자는 선택한 이미지를 카드에서 편집하고 최대 다섯 장을 묶어 외부 앱으로 끌어다 놓을 수 있다. 미리보기 6은 Windows 11 x64와 Linux x64 실험판을 공개한다.
 
 ## 플랫폼별 개발 범위
 
@@ -11,12 +11,16 @@ SnapperDrop은 Rust와 Iced로 만든 화면 캡처 앱이다. 사용자는 선�
 | 환경 | 선택 방식 | 검증 범위 |
 | --- | --- | --- |
 | Windows | 영역, 창, 모니터 한 대 | 기존 미리보기와 [회귀 시험](../specs/013-platform-separation/results.md) |
-| [014 · macOS](../specs/014-macos-native/spec.md) | 화면 기록 권한을 확인한 뒤 시스템 영역 선택 | [두 아키텍처 컴파일 검사](../specs/014-macos-native/results.md) |
-| [015 · Linux](../specs/015-linux-native/spec.md) | X11 영역 선택 또는 Wayland 포털의 영역 지정 | [격리된 X11 및 Wayland 시험](../specs/015-linux-native/results.md) |
+| [014 · macOS](../specs/014-macos-native/spec.md) | 화면 기록 권한을 확인한 뒤 시스템 영역·창 선택 또는 주 모니터 전체 캡처 | [두 아키텍처 빌드와 카드 실행](VERIFICATION.md) |
+| [015 · Linux](../specs/015-linux-native/spec.md) | X11 영역·창·모니터 한 대 또는 Wayland 포털이 지원하는 영역·창·전체 화면 | [격리된 X11 및 Wayland 시험](../specs/015-linux-native/results.md) |
 
-macOS와 Linux에서는 영역 캡처, 단축키, 메뉴, 복사와 PNG 드래그를 개발한다. 환경에서 선택을 지원하지 않으면 안내하고 기존 작업을 유지한다. [016 · 빌드와 업데이트](../specs/016-desktop-release/spec.md)에서 네 가지 배포 채널을 구분한다. 실제 공개와 피드 활성화는 별도로 진행한다.
+macOS와 Linux에서는 영역·창·전체 화면 캡처, 단축키, 메뉴, 복사와 PNG 드래그를 개발한다. 환경에서 선택을 지원하지 않으면 안내하고 기존 작업을 유지한다. [016 · 빌드와 업데이트](../specs/016-desktop-release/spec.md)에서 네 가지 배포 채널을 구분한다. 실제 공개와 피드 활성화는 별도로 진행한다.
 
 [현재 사용법](../README.md) · [기술 설계](ARCHITECTURE.md) · [이전 웹 UI](https://github.com/yono92/snapperdrop/tree/legacy/tauri)
+
+## 미리보기 6
+
+캡처 직후 트레이 메뉴를 열 때 늦게 도착한 카드 이벤트를 처리한다. Linux X11에서 파일 관리자가 복사를 수락하기 전에 경로를 요구하면 버튼을 놓은 뒤에만 다시 전달을 제안한다. [검증 기록](VERIFICATION.md)
 
 ## Windows 미리보기 5
 

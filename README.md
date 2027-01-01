@@ -12,11 +12,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.5/SnapperDrop-Windows-x64.zip"><img src="assets/download-en.svg" width="332" alt="Download Preview 5 for Windows 11 x64 (ZIP)"></a>
+  <a href="https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.6/SnapperDrop-Windows-x64.zip"><img src="assets/download-en.svg" width="332" alt="Download Preview 6 for Windows 11 x64 (ZIP)"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.5">Preview 5 · SHA-256</a> &nbsp;·&nbsp;
+  <a href="https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.6/SnapperDrop-Linux-x64.zip">Linux x64 ZIP (experimental)</a> &nbsp;·&nbsp;
+  <a href="docs/GUIDE.md#linux-x64">Linux setup</a> &nbsp;·&nbsp;
+  <a href="https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.6">Preview 6 · SHA-256</a> &nbsp;·&nbsp;
   <a href="https://github.com/yono92/snapperdrop/releases">All releases</a> &nbsp;·&nbsp;
   <a href="docs/GUIDE.md">User guide</a> &nbsp;·&nbsp;
   <a href="https://github.com/yono92/snapperdrop/issues/new/choose">Report a bug</a>
@@ -28,13 +30,13 @@
   <img src="assets/group-en.png" width="348" alt="Three screenshots with a Drag all 3 handle">
 </p>
 
-## Take your first screenshot
+## Take your first screenshot on Windows
 
 1. Extract the ZIP and run **SnapperDrop.exe**. No installation is required.
 2. Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F9</kbd> and drag a rectangle. To pick a window, press <kbd>2</kbd>. For an entire monitor, press <kbd>3</kbd>.
 3. Drag the image from the card into a folder or file drop area. For several images, choose **＋ Add capture** and drag the **Drag all** handle.
 
-## Controls
+## Windows controls
 
 | Action | Default control |
 | --- | --- |
@@ -76,6 +78,8 @@ Open **Settings → Windows integration** from the card or tray. Both features a
 - Temporary PNGs are unencrypted. Dropped files can remain for at least 15 minutes for delayed reads. Copies in other apps, saved files and clipboard history are independent. [Privacy policy](docs/PRIVACY.md#english)
 
 ## Preview status
+
+The [Linux x64 preview](docs/GUIDE.md#linux-x64) is experimental. On X11, choose a region, a window or one monitor on the card. Wayland needs a compatible desktop portal. Selecting the entire desktop can include all monitors. macOS builds are available for development only.
 
 The portable Windows 11 x64 preview checks GitHub daily by default. You can turn off **Check daily** or **Check for updates** manually in Settings. When the tray menu shows **Update available**, open Settings, choose **Download update**, save your captures, then choose **Install and restart**. Preferences carry over. Restarting clears recent captures.
 

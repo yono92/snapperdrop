@@ -11,6 +11,8 @@
 5. Run `snapper-release assemble <set>` to verify all four ZIPs and signatures and produce `ready-v<version>/` with four ZIPs, four feeds and a combined checksum file. Run the native package checks using `SNAPPER_VERIFY_PACKAGE` on each host. Test an upgrade from the prior version, including startup failure and restoration, before publishing.
 6. After approval, attach only the nine verified files to the corresponding GitHub release. Confirm all checksums from the public URLs. Activate each channel by copying its signed JSON unchanged into `updates/` on main. Verify using `SNAPPER_VERIFY_LIVE` on the matching platform. A feed change can stop offers. Installed clients need a higher signed version to recover from a faulty release.
 
+For a preview with fewer than four channels, validate each included package separately. Combine only their ZIP checksum lines in `SHA256SUMS.txt`. Attach one signed JSON and one ZIP per approved channel, plus the combined checksums. Keep missing channels out of the download links and leave their feeds unchanged. Check the tag against the tested source revision and compare all public files with the originals before changing the feeds.
+
 The distribution directory is the update unit on Unix. Keep the original folder name. No update helper runs with elevated privileges. See [update behavior](UPDATES.md) and [remaining checks](../specs/016-desktop-release/results.md).
 
 ## Windows preview checklist
@@ -31,6 +33,8 @@ The existing project is already pinned. Use `snapper-release check-key` to compa
 4. If a release is withdrawn, restore the previous signed feed and publish a higher version with the fix. Clients refuse downgrades. Publisher signing of Windows binaries is separate from update signing. MSIX does not use this feed.
 
 ## Windows distribution channels
+
+Use [Published Windows update](../.github/workflows/windows-update.yml) on a disposable GitHub runner to test two published versions. Enter the full versions without `v`, for example `0.1.0-preview.4` and `0.1.0-preview.5`. The Rust test verifies both signed archives, starts the previous helper, waits for the first card to acknowledge startup and checks all four installed files. The second job damages a local copy of the ZIP and checks that the old app starts. The workflow never changes the public feeds. Running the same test outside Actions stops after staging.
 
 Use the Windows SDK tools on PATH and the [reviewed notices](#windows-preview-checklist). All commands below run locally. They do not publish, reserve a name or buy a certificate.
 

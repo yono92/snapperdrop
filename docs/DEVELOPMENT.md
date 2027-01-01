@@ -1,6 +1,6 @@
 # Building SnapperDrop
 
-Public downloads target Windows 11 x64. [macOS and Linux](#macos-and-linux-development) are in development.
+Preview 6 provides Windows 11 x64 and experimental Linux x64 ZIPs. See [macOS and Linux](#macos-and-linux-development) for host requirements and development builds.
 
 ## Windows
 
@@ -32,7 +32,7 @@ Build the [Rust release CLI](../tools/release/main.rs) with `cargo build --locke
 Use a current stable Rust toolchain, the system linker and a graphical session. Run `cargo build --locked`, `cargo test --locked --all-features`, then `cargo run --locked -- --recent` or `cargo run --locked -- --capture` on the target. Debug builds also accept `--fixtures=3` to try dragging synthetic images.
 
 - On macOS, install Xcode Command Line Tools. Allow screen recording when testing the system picker. Check refusal, retry, Retina scaling and Finder drops using the [Mac checklist](../specs/014-macos-native/results.md).
-- On Linux, provide a working graphics driver, fonts for both languages and a session bus. X11 selection uses Shape and RandR. Wayland capture needs a Screenshot portal v3 or newer advertising AREA. System shortcut support depends on GlobalShortcuts. Install `wl-clipboard` for Wayland image copy. A status menu needs a StatusNotifierItem host.
+- The Linux preview requires glibc 2.35 or newer. On Linux, provide a working graphics driver, fonts for both languages and a session bus. X11 selection uses Shape and RandR. Wayland capture needs a Screenshot portal v3 or newer advertising the requested mode. System shortcut support depends on GlobalShortcuts. Install `wl-clipboard` for Wayland image copy. A status menu needs a StatusNotifierItem host.
 - The optional [Linux desktop entry](../packaging/linux/io.github.yono92.SnapperDrop.desktop) expects `snapperdrop` on the desktop's PATH. Use the matching icon name `io.github.yono92.SnapperDrop.png` with [this icon](../icons/128x128.png). No launcher is installed by the build.
 
 ### Linux isolated integration tests
@@ -66,7 +66,7 @@ cargo check --locked --all-features --tests --target x86_64-unknown-linux-gnu
 
 ## 한국어 개발 안내
 
-`main`은 [Rust](../Cargo.toml)와 [Iced](../src/iced_ui/)를 사용하는 단일 Cargo 패키지입니다. 현재 배포 대상은 Windows 11 x64입니다. macOS와 Linux 개발 빌드는 위의 [운영체제별 안내](#macos-and-linux-development)를 참고하세요. 앱을 빌드하는 데 Node.js나 웹 프런트엔드 도구는 필요하지 않습니다.
+`main`은 [Rust](../Cargo.toml)와 [Iced](../src/iced_ui/)를 사용하는 단일 Cargo 패키지입니다. 배포 대상은 Windows 11 x64와 Linux x64 실험판입니다. macOS와 Linux 개발 빌드는 위의 [운영체제별 안내](#macos-and-linux-development)를 참고하세요. 앱을 빌드하는 데 Node.js나 웹 프런트엔드 도구는 필요하지 않습니다.
 
 ## Windows 빌드와 실행
 

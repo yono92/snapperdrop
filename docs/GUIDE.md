@@ -8,7 +8,13 @@ Use the tray’s **New capture** command or your capture shortcut. Press 1 and d
 
 Choose **+ Add capture** to take another screenshot in the same group. **New capture** starts a separate group. Drag one thumbnail for one PNG or drag the group handle for all images in order. File acceptance depends on the destination. If a site rejects the drop, try a folder first, then select the saved file from the site's file chooser.
 
-## macOS and Linux test builds
+## Linux x64
+
+Extract the [Linux preview](https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.6/SnapperDrop-Linux-x64.zip) into a writable folder. Open a terminal there and run `./SnapperDrop/snapperdrop --recent`. Keep the extracted directory intact. Run the same command to reopen a hidden card if your desktop has no status icon. The binary requires glibc 2.35 or newer and a graphical session. We tested on Ubuntu 22.04 with isolated X11 displays. Wayland requires a Screenshot portal v3 or newer that supports the selected mode. Install `wl-clipboard` for Wayland copy. [Updates and recovery](UPDATES.md)
+
+[Linux 실험판](https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.6/SnapperDrop-Linux-x64.zip)을 쓰기 가능한 폴더에 풀고 그 위치에서 `./SnapperDrop/snapperdrop --recent`를 실행하세요. 트레이에 아이콘이 안 보이면 같은 명령으로 카드를 다시 열 수 있습니다. 압축을 푼 폴더 이름과 내용은 유지하세요. glibc 2.35 이상과 그래픽 세션이 필요합니다. Ubuntu 22.04의 격리된 X11 환경에서 확인했습니다. Wayland에서는 선택한 방식을 지원하는 Screenshot 포털 v3 이상이 필요하고 클립보드 복사에는 `wl-clipboard`가 필요합니다.
+
+## Linux preview and macOS development builds
 
 Choose **New capture** on an empty card or in the **…** menu. Use **Add capture** to keep the current group. Pick a mode each time. The capture shortcut and system menu still start an area selection. Back or Esc leaves the mode chooser without taking a screenshot.
 
@@ -18,9 +24,9 @@ Choose **New capture** on an empty card or in the **…** menu. Use **Add captur
 | Linux X11 | Click a visible top-level window. Keep it unobstructed. | Click the monitor you want to capture. |
 | Linux Wayland | Select a window in the desktop portal. | **Capture entire desktop** can include every display. Close sensitive content first. |
 
-Wayland needs a Screenshot portal that advertises the selected mode. A missing mode or a declined request leaves the existing group intact. If the system menu is missing, launch the app again to reopen the card. Test ZIPs have update checks disabled.
+Wayland needs a Screenshot portal that advertises the selected mode. A missing mode or a declined request leaves the existing group intact. If the system menu is missing, launch the app again to reopen the card. The public Linux ZIP checks for updates. Test candidates skip update checks.
 
-### macOS·Linux 시험판에서 캡처하기
+### Linux와 macOS에서 캡처하기
 
 빈 카드나 **… → 새 캡처**에서 촬영 방식을 고르세요. **캡처 추가**로 찍으면 같은 묶음에 들어갑니다. 단축키와 시스템 메뉴는 영역 선택으로 시작합니다.
 

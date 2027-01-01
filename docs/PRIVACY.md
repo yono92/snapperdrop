@@ -6,11 +6,11 @@
 
 SnapperDrop processes screen content on your PC when you start a capture and select a region, window or monitor. The content can include personal information, notifications and parts of a window hidden behind other windows. Press Esc to cancel before capture. You can preview, edit and export images locally. SnapperDrop has no sign-in, advertising, analytics or screenshot upload service. The app does not send captures or preferences to the developer or sell your data.
 
-### macOS and Linux test builds
+### Linux preview and macOS development builds
 
 The card asks for a capture mode. Confirming the main display on macOS starts capture immediately. On Wayland the full desktop can include all monitors. A window or region request never falls back to the full desktop. The system picker or desktop portal may retain a separate file under its own policies.
 
-SnapperDrop stores unencrypted transfer PNGs in the system temporary directory under `snapperdrop-<uid>/transfers-v1`. It stores settings in `~/Library/Application Support/SnapperDrop/settings.json` on Mac or `$XDG_CONFIG_HOME/SnapperDrop/settings.json` on Linux (by default `~/.config/SnapperDrop/settings.json`). App cleanup does not remove portal originals, clipboard history or copies held by other applications. Test ZIPs do not check for updates.
+SnapperDrop stores unencrypted transfer PNGs in the system temporary directory under `snapperdrop-<uid>/transfers-v1`. It stores settings in `~/Library/Application Support/SnapperDrop/settings.json` on Mac or `$XDG_CONFIG_HOME/SnapperDrop/settings.json` on Linux (by default `~/.config/SnapperDrop/settings.json`). App cleanup does not remove portal originals, clipboard history or copies held by other applications. The public Linux ZIP checks GitHub daily by default and stores the last check and release metadata in `updates-linux-x64.json` beside the settings file. Turn off **Check daily** in Settings to stop scheduled requests. Test candidates skip update checks.
 
 ### Windows storage and controls
 
@@ -22,7 +22,7 @@ Language, shortcut, update, Print Screen and tray preferences are stored in `%LO
 
 ### Sharing
 
-Copy writes an image to the Windows clipboard. Dragging gives the selected files to the destination you choose. Websites may upload them immediately. Review images before sharing. Clipboard history, sync services and receiving apps can keep their own copies. Clear those separately.
+Copy writes an image to the system clipboard. Dragging gives the selected files to the destination you choose. Websites may upload them immediately. Review images before sharing. Clipboard history, sync services and receiving apps can keep their own copies. Clear those separately.
 
 ### Updates and removal
 
@@ -36,13 +36,13 @@ Finish pending transfers and save any images you want to keep. Allow the 15-minu
 
 ## 한국어
 
-Windows용 SnapperDrop은 캡처에 포함된 개인정보를 미리보기, 편집, 복사와 파일 전달을 위해 이 PC에서 처리합니다. 앱은 캡처와 설정을 개발자에게 보내지 않으며 개인정보를 판매하지 않습니다. 운영체제별 확인 상태는 [검증 기록](VERIFICATION.md)에 있습니다.
+SnapperDrop은 캡처에 포함된 개인정보를 미리보기, 편집, 복사와 파일 전달을 위해 이 PC에서 처리합니다. 앱은 캡처와 설정을 개발자에게 보내지 않으며 개인정보를 판매하지 않습니다. 운영체제별 확인 상태는 [검증 기록](VERIFICATION.md)에 있습니다.
 
-### macOS·Linux 시험판
+### Linux 공개판과 macOS 개발판
 
 카드에서 촬영 방식을 선택합니다. macOS에서 주 모니터 전체 캡처를 선택하면 즉시 촬영합니다. Wayland 전체 화면에는 모든 모니터가 포함될 수 있습니다. 창이나 영역 요청이 실패해도 전체 화면을 대신 찍지 않습니다. 시스템 선택기나 포털에서 별도 파일을 남길 수 있습니다.
 
-전달용 PNG는 시스템 임시 폴더의 `snapperdrop-<uid>/transfers-v1` 아래에 암호화 없이 보관합니다. 설정 파일은 Mac의 `~/Library/Application Support/SnapperDrop/settings.json`, Linux의 `$XDG_CONFIG_HOME/SnapperDrop/settings.json`(기본값 `~/.config/SnapperDrop/settings.json`)입니다. 앱이 파일을 정리해도 포털에서 만든 원본, 클립보드 기록, 다른 앱의 사본은 남을 수 있습니다. 시험용 ZIP은 업데이트를 확인하지 않습니다.
+전달용 PNG는 시스템 임시 폴더의 `snapperdrop-<uid>/transfers-v1` 아래에 암호화 없이 보관합니다. 설정 파일은 Mac의 `~/Library/Application Support/SnapperDrop/settings.json`, Linux의 `$XDG_CONFIG_HOME/SnapperDrop/settings.json`(기본값 `~/.config/SnapperDrop/settings.json`)입니다. 앱이 파일을 정리해도 포털에서 만든 원본, 클립보드 기록, 다른 앱의 사본은 남을 수 있습니다. Linux 공개판은 기본적으로 매일 GitHub에 업데이트를 확인하며 마지막 확인 시각과 공개 버전 정보를 설정 파일 옆 `updates-linux-x64.json`에 저장합니다. 자동 확인은 설정에서 끌 수 있습니다. 테스트 후보 패키지는 업데이트를 확인하지 않습니다.
 
 ### Windows 촬영과 전달
 
@@ -84,7 +84,7 @@ Windows용 SnapperDrop은 캡처에 포함된 개인정보를 미리보기, 편�
 
 ### 업데이트와 제거
 
-Windows ZIP 버전은 기본적으로 하루 한 번 GitHub에서 서명된 버전 안내를 확인합니다. 설정의 ‘매일 자동 확인’을 끌 수 있습니다. 직접 확인하거나 업데이트를 받을 때도 GitHub에 IP 주소 등 일반 HTTPS 요청 정보가 전달됩니다. 캡처와 설정은 보내지 않습니다. 확인 시각과 공개 버전 정보는 설정 파일 옆 `updates.json`에 저장합니다. [업데이트와 복구](UPDATES.md#한국어)
+Windows 공개 ZIP 버전은 기본적으로 하루 한 번 GitHub에서 서명된 버전 안내를 확인합니다. 설정의 ‘매일 자동 확인’을 끌 수 있습니다. 직접 확인하거나 업데이트를 받을 때도 GitHub에 IP 주소 등 일반 HTTPS 요청 정보가 전달됩니다. 캡처와 설정은 보내지 않습니다. 확인 시각과 공개 버전 정보는 설정 파일 옆 `updates.json`에 저장합니다. [업데이트와 복구](UPDATES.md#한국어)
 
 Microsoft Store에서 설치했다면 Windows의 앱 관리 기능으로 제거할 수 있습니다. ZIP으로 사용한다면 [GitHub Releases](https://github.com/yono92/snapperdrop/releases)에서 업데이트를 받고, 제거할 때는 앱을 종료한 뒤 압축을 풀었던 폴더를 지우세요.
 

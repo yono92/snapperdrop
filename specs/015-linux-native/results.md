@@ -1,5 +1,9 @@
 # 검증 기록
 
+미리보기 6에서는 격리된 GNOME·KDE X11에서 배포 앱으로 영역 캡처를 확인했다. 별도 X11 환경에서 Thunar와 Falkon 드롭, 4K 메모리, 업데이트와 복구를 시험했다. [최신 결과와 미검증 범위](../../docs/VERIFICATION.md)
+
+## 초기 구현
+
 Windows의 WSL Ubuntu 22.04 x86_64에서 Linux 실행 파일을 빌드했다. [재현 방법](../../docs/DEVELOPMENT.md). 격리된 Xvfb에서 공통 시험 포함 83개, Weston에서 별도 시험 1개가 통과했다.
 
 | 환경 | 확인 결과 |

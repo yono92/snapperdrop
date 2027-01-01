@@ -12,11 +12,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.5/SnapperDrop-Windows-x64.zip"><img src="assets/download-ko.svg" width="332" alt="Windows 11 x64용 미리보기 5 다운로드 (ZIP)"></a>
+  <a href="https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.6/SnapperDrop-Windows-x64.zip"><img src="assets/download-ko.svg" width="332" alt="Windows 11 x64용 미리보기 6 다운로드 (ZIP)"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.5">미리보기 5 · SHA-256</a> &nbsp;·&nbsp;
+  <a href="https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.6/SnapperDrop-Linux-x64.zip">Linux x64 ZIP (실험판)</a> &nbsp;·&nbsp;
+  <a href="docs/GUIDE.md#linux-x64">Linux 실행 방법</a> &nbsp;·&nbsp;
+  <a href="https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.6">미리보기 6 · SHA-256</a> &nbsp;·&nbsp;
   <a href="https://github.com/yono92/snapperdrop/releases">모든 버전</a> &nbsp;·&nbsp;
   <a href="docs/PRIVACY.md#한국어">개인정보 처리방침</a> &nbsp;·&nbsp;
   <a href="https://github.com/yono92/snapperdrop/issues/new/choose">문제 신고</a>
@@ -28,13 +30,13 @@
   <img src="assets/group-ko.png" width="348" alt="세 장을 한꺼번에 옮기는 모두 끌기 손잡이">
 </p>
 
-## 처음 사용하기
+## Windows에서 처음 사용하기
 
 1. ZIP을 풀고 **SnapperDrop.exe**를 실행하세요. 설치는 필요 없습니다.
 2. <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F9</kbd>를 누르고 원하는 영역을 드래그하세요. 창은 <kbd>2</kbd>, 모니터 한 대는 <kbd>3</kbd>을 누르고 대상을 클릭하세요.
 3. 카드의 사진을 폴더나 파일 첨부 영역에 끌어다 놓으세요. 여러 장을 옮기려면 **＋ 캡처 추가**로 사진을 모은 뒤 **모두 끌기** 손잡이를 드래그하세요.
 
-## 사용법
+## Windows 사용법
 
 | 할 일 | 기본 조작 |
 | --- | --- |
@@ -82,6 +84,8 @@
 가리기를 적용해도 원본은 보관 기간 동안 남습니다. PNG는 암호화하지 않은 임시 파일입니다. 전달한 파일은 수신 앱이 뒤늦게 열 수 있어 드롭 후 최소 15분간 보관합니다. 일부 사이트는 드롭 즉시 업로드하므로 결과를 먼저 확인하세요. [사진과 임시 파일 관리](docs/PRIVACY.md#한국어)
 
 ## 배포 상태
+
+[Linux x64 실험판](docs/GUIDE.md#linux-x64)은 X11에서 카드의 새 캡처를 눌러 영역, 창 또는 모니터 한 대를 선택할 수 있습니다. Wayland에서는 호환되는 데스크톱 포털이 필요하며, 전체 화면을 선택할 때 여러 모니터가 한꺼번에 찍힐 수 있습니다. macOS는 아직 개발 빌드만 있습니다.
 
 Windows 11 x64 ZIP 버전은 기본적으로 하루 한 번 GitHub에서 새 버전을 확인합니다. 설정에서 **매일 자동 확인**을 끄거나 **업데이트 확인**을 직접 누를 수 있습니다. 트레이 메뉴에 **새 버전**이 표시되면 설정에서 **업데이트 받기**를 누르세요. 필요한 캡처를 저장하고 **설치 후 재시작**을 선택하세요. 언어와 단축키는 유지되고 최근 목록은 비워집니다.
 

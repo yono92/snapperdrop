@@ -5,11 +5,16 @@
 
 @interface SDTestView : NSView
 @property BOOL blue;
+@property int counter;
 @end
 @implementation SDTestView
 - (void)drawRect:(NSRect)rect {
     [(self.blue ? NSColor.blueColor : NSColor.greenColor) setFill];
     NSRectFill(self.bounds);
+    for (int bit=0; bit<6; bit++) {
+        [(self.counter & (1<<bit) ? NSColor.whiteColor : NSColor.blackColor) setFill];
+        NSRectFill(NSMakeRect(24 + bit*24, 74, 20, 32));
+    }
 }
 @end
 
@@ -69,7 +74,9 @@ int main(void) {
             pump();
             SDRecorder *rec = windowRecorder(win);
             NSMutableData *rgba = [NSMutableData dataWithLength:320*180*4];
-            for (int phase=0; phase<2; ++phase) {
+            for (int frame=0; frame<60; ++frame) {
+                int phase = frame / 30;
+                view.counter = frame;
                 view.blue = phase == 1;
                 [view setNeedsDisplay:YES];
                 [win display];
@@ -80,13 +87,18 @@ int main(void) {
                         int result = sd_frame((__bridge void *)rec, rgba.mutableBytes, rgba.length);
                         assert(result >= 0);
                         if (result == 1) {
-                            const uint8_t *p = (const uint8_t *)rgba.bytes + (90*320+160)*4;
-                            if (p[phase+1] > 200 && p[2-phase] < 60) { received = YES; break; }
+                            const uint8_t *line = (const uint8_t *)rgba.bytes + 90*320*4;
+                            const uint8_t *p = line + 240*4;
+                            int seen = 0;
+                            for (int bit=0; bit<6; bit++)
+                                if (line[(34+bit*24)*4] > 127) seen |= 1<<bit;
+                            if (p[phase+1] > 200 && p[2-phase] < 60 && seen == frame) { received = YES; break; }
                         }
                         pump();
                     }
                     assert(received);
-                    assert(sd_frame((__bridge void *)rec, NULL, 0) == 0 && !rec.frame);
+                    if (frame == 29 || frame == 59)
+                        assert(sd_frame((__bridge void *)rec, NULL, 0) == 0 && !rec.frame);
                 } else {
                     NSBitmapImageRep *bitmap = [view bitmapImageRepForCachingDisplayInRect:view.bounds];
                     assert(bitmap);
@@ -99,8 +111,7 @@ int main(void) {
                     CGContextRelease(ctx);
                     CGColorSpaceRelease(space);
                 }
-                for (int frame=0; frame<30; ++frame)
-                    assert(fwrite(rgba.bytes, 1, rgba.length, stdout) == rgba.length);
+                assert(fwrite(rgba.bytes, 1, rgba.length, stdout) == rgba.length);
             }
             [win orderOut:nil];
             fprintf(stderr, "Tested window source: %s\n", rec ? "ScreenCaptureKit" : "AppKit");

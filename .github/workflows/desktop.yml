@@ -112,15 +112,17 @@ jobs:
           "$RUNNER_TEMP/window-check" | "$SNAPPERDROP_FFMPEG" -v error -nostdin -f rawvideo \
             -pixel_format rgba -video_size 320x180 -framerate 30 -i - -c:v libx264 -pix_fmt yuv420p "$RUNNER_TEMP/window.mp4"
           "$SNAPPERDROP_FFMPEG" -v error -nostdin -xerror -i "$RUNNER_TEMP/window.mp4" \
-            -vf scale=1:1 -pix_fmt rgb24 -f rawvideo "$RUNNER_TEMP/window.rgb"
+            -pix_fmt rgb24 -f rawvideo "$RUNNER_TEMP/window.rgb"
           python3 - "$RUNNER_TEMP/window.rgb" <<'PY'
           import pathlib, sys
           data = pathlib.Path(sys.argv[1]).read_bytes()
-          assert len(data) == 60 * 3
+          assert len(data) == 60 * 320 * 180 * 3
           for i in range(60):
-              red, green, blue = data[i*3:i*3+3]
+              row = (i*180 + 90)*320*3
+              assert sum((data[row+(34+24*b)*3] > 127) << b for b in range(6)) == i
+              red, green, blue = data[row+720:row+723]
               assert red < 60 and (green > 190 and blue < 60 if i < 30 else blue > 190 and green < 60)
-          print("Decoded 60 green/blue frames in order")
+          print("Decoded 60 distinct numbered frames across pause and resume")
           PY
       - name: Verify synthetic recording and media on macOS
         if: runner.os == 'macOS'
@@ -139,7 +141,7 @@ jobs:
           cd "$RUNNER_TEMP/unpacked"
           codesign --verify --deep --strict SnapperDrop.app
           plutil -lint SnapperDrop.app/Contents/Info.plist
-          lipo -verify_arch "$(uname -m)" SnapperDrop.app/Contents/MacOS/SnapperDrop
+          lipo SnapperDrop.app/Contents/MacOS/SnapperDrop -verify_arch "$(uname -m)"
           python3 - <<'PY'
           import json, subprocess
           commands = [

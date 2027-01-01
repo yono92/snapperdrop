@@ -7,6 +7,7 @@ use std::{
 pub mod lease;
 pub mod composition;
 pub mod launch;
+#[cfg(any(windows, test))]
 pub mod region;
 #[cfg(test)]
 mod tests;
@@ -31,6 +32,7 @@ pub enum Code {
     PermissionDenied,
     AreaUnavailable,
     DisplayChanged,
+    #[cfg(any(windows, test))]
     PixelAlignment,
     CaptureFailed,
     ClipboardFailed,

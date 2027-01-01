@@ -54,6 +54,11 @@ pub(super) fn settings(count: usize) -> window::Settings {
         resizable: false,
         exit_on_close_request: false,
         icon: LOGO.icon.clone(),
+        #[cfg(target_os = "linux")]
+        platform_specific: window::settings::PlatformSpecific {
+            application_id: "io.github.yono92.SnapperDrop".into(),
+            ..Default::default()
+        },
         #[cfg(windows)]
         platform_specific: window::settings::PlatformSpecific {
             drag_and_drop: false,
@@ -106,7 +111,6 @@ pub(super) fn layout(state: &Trial) -> window::Settings {
         let height = match state.page {
             #[cfg(windows)]
             Page::Integration => 516.,
-            #[cfg(windows)]
             Page::Settings if state.updater.portable => 460.,
             Page::Settings => 384.,
             Page::History => 158. + 43. * state.jobs.len().max(1) as f32,
@@ -171,15 +175,16 @@ fn open_settings(state: &Trial) -> Element<'_, Message> {
     let highlight = state.windows.focus == Some(super::integration::Intent::Open);
     #[cfg(not(windows))]
     let highlight = false;
+    let update = state.updater.available();
     hint(
         control(
             state,
             container(symbol(SETTINGS, 16.)).center(30),
             Control::Page(Page::Settings),
-            if highlight { Kind::Accent } else { Kind::Plain },
+            if highlight || update { Kind::Accent } else { Kind::Plain },
         )
         .padding(0),
-        state.lang.settings(),
+        if update { state.lang.update_badge() } else { state.lang.settings() },
     )
 }
 
@@ -187,6 +192,8 @@ fn header(state: &Trial) -> Element<'_, Message> {
     let mut title = row![logo(28.)].spacing(8).align_y(Alignment::Center).width(Fill);
     if state.page == Page::Main && !state.status.is_empty() && state.job.is_some() && !state.fixtures {
         title = title.push(text(state.status).size(11.5).width(Fill));
+    } else if state.page == Page::Main && state.updater.available() && !state.fixtures {
+        title = title.push(text(state.lang.update_badge()).size(13).width(Fill));
     } else {
         title = title.push(text("SnapperDrop").font(BRAND).size(15));
     }
@@ -344,7 +351,10 @@ fn main_card(state: &Trial) -> Element<'_, Message> {
     let content: Element<'_, Message> = if state.thumbnails.is_empty() {
         let label = if state.status.is_empty() { state.lang.select_screen() } else { state.status };
         let keys = match state.keys {
-            [true, true] => state.lang.keys(state.prefs.capture.label(), state.prefs.recent.label()),
+            [true, true] => {
+                state.lang.keys(state.shortcut_label(Binding::Capture), state.shortcut_label(Binding::Recent))
+            }
+            _ if state.system_shortcuts() => state.lang.launcher().to_owned(),
             _ => state.lang.check_keys().to_owned(),
         };
         container(
@@ -529,10 +539,10 @@ fn content(state: &Trial) -> Column<'_, Message> {
                 let missing = which.index().is_some_and(|i| !state.keys[i]);
                 let label = if recording {
                     l.record().to_string()
-                } else if missing {
+                } else if missing && !state.system_shortcuts() {
                     format!("!  {}", key.label())
                 } else {
-                    key.label()
+                    state.shortcut_label(which)
                 };
                 let reset = control(
                     state,
@@ -541,8 +551,10 @@ fn content(state: &Trial) -> Column<'_, Message> {
                     Kind::Plain,
                 )
                 .on_press_maybe(
-                    (state.binding.is_none() && (missing || key != Preferences::default().get(which)))
-                        .then_some(Message::Control(state.card.key, state.seq, Control::ResetKey(which))),
+                    (state.binding.is_none()
+                        && !(which.index().is_some() && state.system_shortcuts())
+                        && (missing || key != Preferences::default().get(which)))
+                    .then_some(Message::Control(state.card.key, state.seq, Control::ResetKey(which))),
                 )
                 .padding([6, 3])
                 .width(54);
@@ -558,13 +570,14 @@ fn content(state: &Trial) -> Column<'_, Message> {
             }
             let help = if !state.notice.is_empty() {
                 state.notice
+            } else if state.system_shortcuts() {
+                l.portal_keys()
             } else if state.keys.contains(&false) {
                 l.busy_key()
             } else {
                 l.shortcut_help()
             };
             body = body.push(container(text(help).size(12).style(subtle)).height(38));
-            #[cfg(windows)]
             if state.updater.portable {
                 use super::updates::Intent;
                 let u = &state.updater;
@@ -626,6 +639,8 @@ fn content(state: &Trial) -> Column<'_, Message> {
             body = body.push(
                 text(if !state.reachable() {
                     l.unreachable()
+                } else if cfg!(unix) && !state.tray {
+                    l.launcher()
                 } else if !state.tray {
                     l.tray_failed()
                 } else {
@@ -744,10 +759,7 @@ fn tray_menu(state: &Trial, menu: &tray::Popup) -> Element<'static, Message> {
             state.lang.unbound().to_owned()
         })
     };
-    #[cfg(windows)]
     let badge = state.updater.badge(state.lang);
-    #[cfg(not(windows))]
-    let badge = None;
     let capture_hint = shortcut(0);
     #[cfg(windows)]
     let capture_hint = if state.windows.active.is_some() {

@@ -3,6 +3,12 @@
 /node_modules/
 /dist/
 artifacts/
+# Keep local release packages and checksums out of source control.
+SnapperDrop-*.zip
+SnapperDrop*.msix
+SnapperDrop.app/
+SnapperDrop.exe
+SHA256SUMS.txt
 *.signing.local.json
 *.p12
 *.pfx

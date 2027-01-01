@@ -2,9 +2,21 @@
 
 ## 현재 제품 범위
 
-SnapperDrop은 Windows 11 x64용 화면 캡처 앱이다. `main`에서는 Rust와 Iced만 유지한다. 앱 안에서 영역, 창 또는 모니터 한 대를 직접 선택해 캡처하고 카드에서 이미지를 편집하거나 외부 앱으로 끌어다 놓는다. 기존 단축키, 최대 5장 묶음과 임시 보관 규칙은 유지한다.
+SnapperDrop은 Rust와 Iced로 만든 화면 캡처 앱이다. 사용자는 선택한 이미지를 카드에서 편집하고 최대 다섯 장을 묶어 외부 앱으로 끌어다 놓을 수 있다. 현재 공개 다운로드는 Windows 11 x64용이다.
 
-웹 UI, 서명 설치 프로그램, 자동 업데이트와 타 운영체제의 기존 연동 코드는 [이전 구현](https://github.com/yono92/snapperdrop/tree/legacy/tauri)에 보관한다. [현재 사용법](../README.md) · [전환 범위](../specs/011-iced-only/spec.md) · [기술 설계](ARCHITECTURE.md)
+## 플랫폼별 개발 범위
+
+[013 · 공통 실행과 플랫폼 분리](../specs/013-platform-separation/spec.md)에서 카드, 편집, 임시 보관, 복사와 파일 전달 규칙을 공유한다.
+
+| 환경 | 선택 방식 | 검증 범위 |
+| --- | --- | --- |
+| Windows | 영역, 창, 모니터 한 대 | 기존 미리보기와 [회귀 시험](../specs/013-platform-separation/results.md) |
+| [014 · macOS](../specs/014-macos-native/spec.md) | 화면 기록 권한을 확인한 뒤 시스템 영역 선택 | [두 아키텍처 컴파일 검사](../specs/014-macos-native/results.md) |
+| [015 · Linux](../specs/015-linux-native/spec.md) | X11 영역 선택 또는 Wayland 포털의 영역 지정 | [격리된 X11 및 Wayland 시험](../specs/015-linux-native/results.md) |
+
+macOS와 Linux에서는 영역 캡처, 단축키, 메뉴, 복사와 PNG 드래그를 개발한다. 환경에서 선택을 지원하지 않으면 안내하고 기존 작업을 유지한다. [016 · 빌드와 업데이트](../specs/016-desktop-release/spec.md)에서 네 가지 배포 채널을 구분한다. 실제 공개와 피드 활성화는 별도로 진행한다.
+
+[현재 사용법](../README.md) · [기술 설계](ARCHITECTURE.md) · [이전 웹 UI](https://github.com/yono92/snapperdrop/tree/legacy/tauri)
 
 ## Windows 미리보기 5
 

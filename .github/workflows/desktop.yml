@@ -1,0 +1,55 @@
+name: Desktop verification
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            channel: windows-x64
+          - os: ubuntu-22.04
+            channel: linux-x64
+          - os: macos-latest
+            channel: macos-arm64
+            target: aarch64-apple-darwin
+          - os: macos-latest
+            channel: macos-x64
+            target: x86_64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Select Windows GNU
+        if: runner.os == 'Windows'
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
+          rustup override set stable-x86_64-pc-windows-gnu
+          rustup component add rust-docs
+          echo 'C:\msys64\mingw64\bin' >> "$GITHUB_PATH"
+      - name: Add Apple target
+        if: runner.os == 'macOS'
+        run: rustup target add ${{ matrix.target }}
+      - name: Run host tests
+        run: cargo test --locked --all-features
+      - name: Check Apple target
+        if: runner.os == 'macOS'
+        run: cargo check --locked --tests --all-features --target ${{ matrix.target }}
+      - name: Package local test build
+        run: cargo run --locked --features release-tools --bin snapper-release -- pack ${{ matrix.channel }} --candidate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-${{ matrix.channel }}
+          path: artifacts/candidates/*/${{ matrix.channel }}/*
+          if-no-files-found: error
+          retention-days: 7

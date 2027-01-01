@@ -9,6 +9,7 @@ fn sign_in_stays_dormant_unless_unreachable_for_ten_seconds() {
         let root = tempfile::tempdir().unwrap();
         let (mut app, _) = Trial::prepare(
             Startup {
+                base: root.path().into(),
                 first: Launch::SignIn,
                 prefs: Preferences { start_in_tray: mode != "card", ..Default::default() },
                 fixtures: false,

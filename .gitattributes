@@ -2,4 +2,4 @@
 *.png binary
 *.ico binary
 # Keep the signed feed byte-for-byte identical to the release asset.
-updates/windows-x64.json -text
+updates/*.json -text

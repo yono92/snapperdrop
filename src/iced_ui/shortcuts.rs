@@ -59,7 +59,6 @@ impl Trial {
         };
         if let Some(index) = which.index() {
             if !self.keys[index] || key != self.prefs.get(which) {
-                #[cfg(windows)]
                 if self.desktop.as_ref().is_some_and(|d| d.rebind(index, key)) {
                     self.binding = Some((which, key));
                     self.notice = self.lang.pending();

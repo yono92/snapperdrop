@@ -30,19 +30,13 @@ The Windows tests include simulated pointer events, real Windows hotkey registra
 - [ ] Test masks, undo, restoration, clearing history, expiration and cleanup after a forced exit. Record idle and peak memory with five high-resolution images.
 - [ ] Validate Authenticode signing, install, uninstall and recovery on a clean Windows machine. Verify an in-app upgrade across two public releases.
 
-## Porting plan
+## Native desktop development
 
-The storage policy, editor, translations and [preference model](../src/preferences.rs) are shared. Settings store a primary modifier independent of Windows virtual key codes. On macOS it maps to Command. The [Windows adapter](../src/platform/native/desktop.rs) owns hotkey registration. The Windows drag dependency is target-specific.
+[013](../specs/013-platform-separation/results.md) shares the card, editor, storage, local launch commands and PNG delivery rules across platforms. Windows retains Print Screen, sign-in startup and the existing update channel.
 
-Check shared code from a host with the Rust targets installed.
+| Target | Development status | Remaining desktop checks |
+| --- | --- | --- |
+| [014 · macOS](../specs/014-macos-native/results.md) | Screen recording access, system area picker, menu bar, keys, clipboard and file drag. Both Apple targets pass Rust checks. | Link and run on Mac hardware, test permissions, Retina displays, Finder and browser drops. |
+| [015 · Linux](../specs/015-linux-native/results.md) | X11 area selection and Xdnd, Wayland portal integration and data device, clipboard, keys and status menu. Local testing used Xvfb and Weston. | Test GNOME and KDE separately with their portals, trays, file managers and browsers. |
 
-```sh
-cargo check --locked --tests --target aarch64-apple-darwin
-cargo check --locked --tests --target x86_64-unknown-linux-gnu
-```
-
-These checks do not link or run the app on either target. Normal launch outside Windows remains disabled. Unused platform code currently generates warnings.
-
-1. On macOS, implement screen recording permission and capture, global keys, menu bar, clipboard, file drag and scaling. Test denial and recovery, Finder and browser drops, then signing and notarization.
-2. On Linux, separate Wayland and X11 behavior. Verify portal support, user-selected shortcuts, clipboard lifetime, file manager and browser drops on GNOME and KDE. Make unavailable actions explicit.
-3. On each target, test native startup, localized fonts and icons, storage paths, shortcuts and a complete capture-to-drop cycle before offering downloads.
+See [development instructions](DEVELOPMENT.md). [016](../specs/016-desktop-release/results.md) adds packaging, signed platform feeds and rollback. Public downloads remain Windows-only until native acceptance tests, signing and release approval are complete.

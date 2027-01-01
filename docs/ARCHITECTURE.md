@@ -2,16 +2,20 @@
 
 ## 현재 구조
 
-[Cargo 패키지](../Cargo.toml) 하나가 [실행 인자](../src/domain/launch.rs)를 해석하고 [Iced 앱](../src/iced_ui/mod.rs)을 시작한다. 카드와 트레이 메뉴는 창 식별자로 입력을 구분한다. 전역 단축키와 트레이 클릭은 Windows 메시지 루프에서 Iced로 전달한다.
+[Cargo 패키지](../Cargo.toml) 하나가 [실행 인자](../src/domain/launch.rs)를 해석하고 [Iced 앱](../src/iced_ui/mod.rs)을 시작한다. [플랫폼 진입점](../src/platform/native/mod.rs)이 실행 요청, 전역 단축키와 메뉴 입력을 공통 동작으로 전달한다. Windows는 메시지 루프와 별도 트레이 창을 유지한다.
 
 | 경계 | 역할 |
 | --- | --- |
 | [Iced 화면](../src/iced_ui/) | 카드, 편집, 단축키 입력, 임시 메뉴와 작업 완료 처리 |
-| [플랫폼](../src/platform/) | Windows 모니터 좌표, 사용자가 확정한 영역·창·화면 캡처와 파일 드래그 |
+| [플랫폼](../src/platform/) | 사용자가 확정한 대상 캡처, 단축키, 메뉴, 클립보드와 파일 드래그 |
 | [앱](../src/app/core.rs)과 [도메인](../src/domain/) | 활성 작업, 사진 선택, 편집 결과, 드래그 중복 방지와 파일 보존 기한 |
 | [저장소](../src/storage/) | PNG 쓰기, 축소본, 합성, 드래그용 복사본과 정리 |
 
-메뉴에서 새 캡처를 요청하면 메뉴와 카드가 닫힌 뒤 선택기를 연다. 촬영 대상을 검증하지 못하면 기존 작업을 보존한다. [공통 원칙](PRINCIPLES.md) · [실행 계약](../specs/011-iced-only/contracts/launch.md)
+메뉴에서 새 캡처를 요청하면 메뉴와 카드가 닫힌 뒤 선택기를 연다. 촬영 대상을 검증하지 못하면 기존 작업을 보존한다. [공통 원칙](PRINCIPLES.md) · [실행 계약](../specs/013-platform-separation/contracts/desktop.md)
+
+[Unix 공통 코드](../src/platform/native/unix.rs)는 단일 실행 잠금과 사용자별 소켓, 임시 폴더와 PNG 입력 검사를 담당한다. [macOS](../specs/014-macos-native/contracts/macos.md)는 메뉴 막대와 AppKit 드래그를 창 스레드에서 처리한다. [Linux](../specs/015-linux-native/contracts/linux.md)는 X11과 Wayland의 선택기, 단축키 및 전달 방식을 구분한다. 운영체제별 선택과 파일 처리는 [백그라운드 작업](../src/iced_ui/work.rs)에서 실행하고 화면은 현재 요청의 결과만 반영한다.
+
+[업데이트](../src/updates/mod.rs)는 대상별로 서명 메시지, 피드, 다운로드 이름을 결정한다. [배포 도구](../tools/release/main.rs)도 동일한 채널 정의와 ZIP 검사를 사용한다. [016 검증 기록](../specs/016-desktop-release/results.md)
 
 <details>
 <summary>이전 버전의 설계와 검증 기록</summary>

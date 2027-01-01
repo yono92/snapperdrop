@@ -36,7 +36,7 @@
 **독립 시험** 시험 패턴으로 첫 호출과 반복 호출을 비교한다. SC-002·003·004를 각각 검증한다.
 
 - [X] T013 [P] [US2] `src-tauri/src/app/core/launch_tests.rs`·`src-tauri/src/iced_ui/tests.rs`·`src-tauri/src/platform/capture.rs`에서 준비 전 요청, 재실행·키 반복, 창 세대 변경, 모니터 변경과 취소를 시험한다. FR-003, FR-004
-- [ ] T014 [P] [US2] `tests/iced/benchmark.ps1`에 `specs/006-iced-migration/contracts/benchmark.md`의 프로세스 귀속, 메모리·CPU 수집, 프레임 시각 대조, 실행별 집계와 누락 검사를 준비한다. FR-005, FR-010
+- [ ] T014 [P] [US2] Rust 벤치마크 도구에 `specs/006-iced-migration/contracts/benchmark.md`의 프로세스 귀속, 메모리·CPU 수집, 프레임 시각 대조, 실행별 집계와 누락 검사를 준비한다. FR-005, FR-010
 - [ ] T015 [US2] `src-tauri/src/app/desktop.rs`, `src-tauri/src/app/mod.rs`, `src-tauri/src/platform/window.rs`와 `src-tauri/src/iced_ui/mod.rs`에서 [data-model.md](data-model.md)의 `Host.pending`, `Host.reachable`에 따라 B와 C의 지연 생성·복귀를 구현하고 A의 동작이 동일한지 확인한다. FR-004, FR-005
 - [ ] T016 [P] [US2] `src-tauri/src/platform/native/desktop.rs`에 사용자별 단일 소유자, 재호출 전달, 트레이, 키 등록·충돌·포털 종료와 실행기 대체 경로를 연결한다. `src-tauri/src/platform/native/window.rs`에서 모니터별 작업 영역과 카드의 위치·초점·투명 창 수명을 관리한다. FR-003, FR-004
 - [ ] T017 [P] [US2] `src-tauri/src/platform/native/selection.rs`, `src-tauri/src/platform/capture.rs`, `src-tauri/src/iced_ui/work.rs`에서 장치 좌표·포털·오버레이 제거·취소 복구를 연결하고 한 장 더 촬영과 썸네일 준비를 검증한다. FR-003, FR-005

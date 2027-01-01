@@ -1,4 +1,14 @@
-# Portable Windows updates
+# Portable desktop updates
+
+## macOS and Linux development builds
+
+Public downloads still target Windows. Test candidates, unpackaged builds and folders with unrecognized files do not opt into the new feeds. Official Unix packages require an intact, user-owned `SnapperDrop.app` or `SnapperDrop` directory, a writable parent, system curl at `/usr/bin/curl` and support for atomic directory exchange. macOS additionally checks the signature and Gatekeeper assessment. Keep personal files outside the application directory.
+
+Daily checks and manual checks request signed JSON from GitHub. Downloads and restart require separate clicks. Checks send no screenshots, file paths, preferences or identifiers. GitHub receives the IP address and normal HTTPS request metadata. Unix uses the settings directory for `updates-<channel>.json`. The helper retains the previous bundle until the new version opens its first card. If automatic recovery fails, quit the app and extract a fresh verified distribution to another directory.
+
+macOS와 Linux의 공개 피드는 아직 활성화하지 않았습니다. 테스트용 ZIP과 개발 빌드는 자동 확인을 시작하지 않습니다. 정식 패키지에서는 설정의 매일 자동 확인을 끌 수 있습니다. 다운로드와 설치 후 재시작은 각각 사용자가 선택합니다. 재시작하면 최근 캡처가 비워지므로 필요한 사진을 먼저 저장하세요. 설치 폴더에 개인 파일을 넣지 마세요.
+
+## Windows preview
 
 [한국어](#한국어)
 

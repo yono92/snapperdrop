@@ -86,8 +86,11 @@ pub(super) fn paint(kind: Kind) -> impl Fn(&Theme, button::Status) -> button::St
     }
 }
 
-pub(super) const BOLD: Font = Font { weight: font::Weight::Bold, ..Font::with_name("Malgun Gothic") };
+pub(super) const BOLD: Font = Font { weight: font::Weight::Bold, ..crate::platform::native::FONT };
+#[cfg(windows)]
 pub(super) const BRAND: Font = Font { weight: font::Weight::Bold, ..Font::with_name("Segoe UI") };
+#[cfg(unix)]
+pub(super) const BRAND: Font = BOLD;
 
 // Windows 11의 시스템 아이콘 글꼴을 사용해 배율에 관계없이 선을 선명하게 표시한다.
 pub(super) const HISTORY: char = '\u{e81c}';
@@ -101,12 +104,46 @@ pub(super) const SETTINGS: char = '\u{e713}';
 pub(super) const TRASH: char = '\u{e74d}';
 pub(super) const BACK: char = '\u{e72b}';
 
-pub(super) fn symbol(icon: char, size: f32) -> iced::widget::Text<'static> {
+pub(super) fn symbol(icon: char, size: f32) -> iced::Element<'static, crate::iced_ui::Message> {
+    #[cfg(unix)]
+    if icon == COPY {
+        use iced::widget::{stack, Space};
+        let sheet = || {
+            container(Space::new()).width(size * 0.57).height(size * 0.68).style(|theme: &Theme| {
+                container::Style::default()
+                    .background(palette(theme).paper)
+                    .border(border::rounded(1.5).width(1.2).color(palette(theme).ink))
+            })
+        };
+        let pair = stack![
+            container(sheet()).width(size * 0.83).height(size * 0.94),
+            container(sheet()).align_right(size * 0.83).align_bottom(size * 0.94),
+        ];
+        return container(pair).center(size + 2.).into();
+    }
+    #[cfg(unix)]
+    let icon = match icon {
+        HISTORY => '↶',
+        MORE => '…',
+        CLOSE => '×',
+        EDIT => '✎',
+        ADD => '+',
+        CAPTURE => '⊞',
+        SETTINGS => '⚙',
+        TRASH => '−',
+        BACK => '←',
+        _ => icon,
+    };
+    #[cfg(unix)]
+    let font = Font::DEFAULT;
+    #[cfg(windows)]
+    let font = Font::with_name("Segoe Fluent Icons");
     text(icon.to_string())
-        .font(Font::with_name("Segoe Fluent Icons"))
+        .font(font)
         .size(size)
         .width(size + 2.)
         .height(size + 2.)
         .line_height(1.)
         .center()
+        .into()
 }

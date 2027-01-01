@@ -1,15 +1,19 @@
 use super::{invalid, Result};
+#[cfg(windows)]
 use std::{
     ffi::c_void,
     io,
     ptr::{null, null_mut},
     time::{Duration, Instant},
 };
+#[cfg(windows)]
 use windows_sys::{core::w, Win32::Networking::WinHttp::*};
 
 const ASSETS: &str = "release-assets.githubusercontent.com";
 
+#[cfg(windows)]
 struct Handle(*mut c_void);
+#[cfg(windows)]
 impl Handle {
     fn from(raw: *mut c_void) -> Result<Self> {
         if raw.is_null() {
@@ -19,6 +23,7 @@ impl Handle {
         }
     }
 }
+#[cfg(windows)]
 impl Drop for Handle {
     fn drop(&mut self) {
         // SAFETY: Every WinHTTP handle has one owner and closes in reverse order.
@@ -28,6 +33,7 @@ impl Drop for Handle {
     }
 }
 
+#[cfg(windows)]
 fn ok(success: i32) -> Result<()> {
     if success == 0 {
         Err(io::Error::last_os_error())
@@ -49,6 +55,7 @@ fn asset_path(url: &str) -> Result<&str> {
 }
 
 // Public GETs only. Never follow a redirect to an origin chosen by the response.
+#[cfg(windows)]
 pub(super) fn get(host: &str, path: &str, limit: usize) -> Result<Vec<u8>> {
     let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<_>>();
     let deadline = Instant::now() + Duration::from_secs(120);
@@ -120,6 +127,56 @@ pub(super) fn get(host: &str, path: &str, limit: usize) -> Result<Vec<u8>> {
             bytes.extend_from_slice(&buf[..n as usize]);
         }
     }
+}
+
+#[cfg(unix)]
+pub(super) fn get(host: &str, path: &str, limit: usize) -> Result<Vec<u8>> {
+    use std::io::Read;
+    use std::process::{Command, Stdio};
+
+    // -q must be first. No curlrc, shell, automatic redirect, cookies or user-supplied URL.
+    let mut child = Command::new("/usr/bin/curl")
+        .args([
+            "-q",
+            "--silent",
+            "--globoff",
+            "--proto",
+            "=https",
+            "--connect-timeout",
+            "10",
+            "--max-time",
+            "120",
+            "--write-out",
+            "\\n%{response_code} %{redirect_url}",
+            "--url",
+        ])
+        .arg(format!("https://{host}{path}"))
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let mut bytes = Vec::new();
+    let max = limit + 8192 + 5;
+    let result = child.stdout.take().ok_or_else(invalid)?.take(max as u64 + 1).read_to_end(&mut bytes);
+    if result.is_err() || bytes.len() > max {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(invalid());
+    }
+    if !child.wait()?.success() {
+        return Err(invalid());
+    }
+    let cut = bytes.iter().rposition(|&b| b == b'\n').ok_or_else(invalid)?;
+    let info = std::str::from_utf8(&bytes[cut + 1..]).map_err(|_| invalid())?;
+    let (status, url) = info.split_once(' ').ok_or_else(invalid)?;
+    if host == "github.com" && matches!(status, "301" | "302" | "303" | "307" | "308") {
+        return get(ASSETS, asset_path(url)?, limit);
+    }
+    if status != "200" || !url.is_empty() || cut > limit {
+        return Err(invalid());
+    }
+    bytes.truncate(cut);
+    Ok(bytes)
 }
 
 #[cfg(test)]

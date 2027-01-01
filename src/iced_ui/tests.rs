@@ -170,6 +170,24 @@ fn tray_click_after_capture_waits_for_the_new_card_and_runs_once() {
     }
 }
 
+#[cfg(unix)]
+#[test]
+fn native_settings_requested_during_capture_wait_for_the_matching_card() {
+    let (_root, mut app) = desktop();
+    let old = app.card.key.id;
+    let _ = app.capture(false);
+    let ticket = app.work.unwrap().0;
+    let _ = app.update(Message::Closed(old));
+    let _ = app.update(Message::Signal(Signal::Settings));
+    assert!(app.pending_settings);
+    let _ = app.update(Message::Selected(ticket, Err(Code::Cancelled)));
+    let _ = app.update(Message::Ready(old));
+    assert!(app.pending_settings);
+    let _ = app.update(Message::Ready(app.card.key.id));
+    assert!(!app.pending_settings);
+    assert_eq!(app.page, Page::Settings);
+}
+
 #[test]
 fn recovered_tray_can_open_settings_from_a_folded_card() {
     let (_root, mut app) = desktop();
@@ -325,7 +343,7 @@ fn desktop() -> (tempfile::TempDir, Trial) {
             first: Launch::User(Action::Recent),
             fixtures: false,
             events: None,
-            #[cfg(windows)]
+            base: root.path().to_owned(),
             desktop: None,
         },
         root.path().to_owned(),
@@ -335,7 +353,6 @@ fn desktop() -> (tempfile::TempDir, Trial) {
     (root, app)
 }
 
-#[cfg(windows)]
 #[test]
 fn update_checks_are_optional_and_never_restart_for_an_unsolicited_event() {
     use super::updates::{Event, Intent};

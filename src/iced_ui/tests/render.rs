@@ -83,7 +83,7 @@ fn render(app: &Trial, renderer: &mut Renderer, theme: &Theme, name: &str) {
         }
     }
     let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("artifacts/009-windows")
+        .join(format!("artifacts/009-{}", std::env::consts::OS))
         .join(if app.lang == Language::English { "en" } else { "ko" });
     std::fs::create_dir_all(&out).unwrap();
     pixels.save(out.join(format!("{name}.png"))).unwrap();
@@ -142,13 +142,12 @@ fn click(app: &Trial, renderer: &Renderer, x: f32, y: f32) -> Message {
 }
 
 #[test]
-#[ignore = "wgpu 어댑터와 Windows 글꼴이 필요한 오프스크린 메뉴 검사"]
+#[ignore = "wgpu 어댑터와 한글 글꼴이 필요한 오프스크린 메뉴 검사"]
 fn preview_tray_menu() {
     use tray::Item;
     let runtime = iced::executor::Default::new().unwrap();
-    let mut renderer = runtime
-        .block_on(<Renderer as Headless>::new(Font::with_name("Malgun Gothic"), Pixels(16.), None))
-        .unwrap();
+    let mut renderer =
+        runtime.block_on(<Renderer as Headless>::new(native::FONT, Pixels(16.), None)).unwrap();
     for locale in [Locale::Korean, Locale::English] {
         let (_root, mut app) = desktop();
         app.lang = locale.language();
@@ -156,7 +155,7 @@ fn preview_tray_menu() {
         let id = open_tray(&mut app);
         app.keys = [true; 2];
         let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("artifacts/010-windows")
+            .join(format!("artifacts/010-{}", std::env::consts::OS))
             .join(if app.lang == Language::English { "en" } else { "ko" });
         std::fs::create_dir_all(&out).unwrap();
         for (name, theme) in [("light", Theme::Light), ("dark", Theme::Dark)] {
@@ -200,12 +199,11 @@ fn check_single(app: &mut Trial, renderer: &Renderer) {
 }
 
 #[test]
-#[ignore = "wgpu 어댑터와 Windows 글꼴이 필요한 오프스크린 화면 검사"]
+#[ignore = "wgpu 어댑터와 한글 글꼴이 필요한 오프스크린 화면 검사"]
 fn preview_card_states() {
     let runtime = iced::executor::Default::new().unwrap();
-    let mut renderer = runtime
-        .block_on(<Renderer as Headless>::new(Font::with_name("Malgun Gothic"), Pixels(16.), None))
-        .unwrap();
+    let mut renderer =
+        runtime.block_on(<Renderer as Headless>::new(native::FONT, Pixels(16.), None)).unwrap();
     for locale in [Locale::Korean, Locale::English] {
         let (_root, mut app) = desktop();
         app.lang = locale.language();
@@ -259,9 +257,10 @@ fn preview_card_states() {
                 assert_eq!(app.page, Page::Settings);
             }
             if page == Page::Settings {
+                app.updater.portable = true;
+                let _ = app.show(Page::Settings);
                 let y = card::layout(&app).size.height - 34.;
                 assert!(matches!(click(&app, &renderer, 262., y), Message::Control(_, _, Control::Quit)));
-                #[cfg(windows)]
                 if app.updater.portable {
                     use super::super::updates::Intent;
                     assert!(matches!(

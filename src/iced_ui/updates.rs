@@ -65,6 +65,10 @@ impl Updater {
         }
     }
 
+    pub fn available(&self) -> bool {
+        self.portable && self.offer.is_some()
+    }
+
     pub fn badge(&self, lang: Language) -> Option<String> {
         self.offer.as_ref().map(|_| lang.update_badge().into())
     }

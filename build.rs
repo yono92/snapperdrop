@@ -3,6 +3,7 @@ use std::{env, fs, path::PathBuf, process::Command};
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=icons/SnapperDrop.ico");
+    println!("cargo:rerun-if-env-changed=SNAPPERDROP_CANDIDATE");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
@@ -10,6 +11,8 @@ fn main() {
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let rc = out.join("snapperdrop.rc");
     let version = env!("CARGO_PKG_VERSION");
+    let description =
+        if env::var_os("SNAPPERDROP_CANDIDATE").is_some() { "SnapperDrop candidate" } else { "SnapperDrop" };
     let revision = env!("CARGO_PKG_VERSION_PRE")
         .strip_prefix("preview.")
         .and_then(|s| s.parse::<u16>().ok())
@@ -32,7 +35,7 @@ BEGIN
     BEGIN
         BLOCK "040904B0"
         BEGIN
-            VALUE "FileDescription", "SnapperDrop\0"
+            VALUE "FileDescription", "{description}\0"
             VALUE "ProductName", "SnapperDrop\0"
             VALUE "FileVersion", "{version}\0"
             VALUE "ProductVersion", "{version}\0"

@@ -1,6 +1,10 @@
 # Building SnapperDrop
 
-The supported desktop is Windows 11 x64. Install Rust 1.94 or later and a matching Windows linker. The preview uses the GNU toolchain with `windres` on PATH. MSVC builds need `rc.exe` from the Windows SDK on PATH. [build.rs](../build.rs) embeds the multi-size [icon](../icons/SnapperDrop.ico) and Cargo version in the executable. Run these commands at the repository root.
+Public downloads target Windows 11 x64. [macOS and Linux](#macos-and-linux-development) are in development.
+
+## Windows
+
+Install Rust 1.94 or later and a matching Windows linker. The preview uses the GNU toolchain with `windres` on PATH. MSVC builds need `rc.exe` from the Windows SDK on PATH. [build.rs](../build.rs) embeds the multi-size [icon](../icons/SnapperDrop.ico) and Cargo version in the executable. Run these commands at the repository root.
 
 ```powershell
 cargo run --locked
@@ -19,13 +23,54 @@ cargo test --locked --all-features -- --include-ignored --test-threads=1
 
 The renderer writes images under `artifacts/009-windows/{en,ko}` and `artifacts/010-windows/{en,ko}`. Keep user screenshots out of fixtures. See [platform checks and next steps](ROADMAP.md) and the [release checklist](RELEASE.md).
 
+## Release tooling
+
+Build the [Rust release CLI](../tools/release/main.rs) with `cargo build --locked --features release-tools --bin snapper-release`. It handles packaging on all three operating systems. Windows uses the SDK’s MakeAppx for MSIX and SignTool for optional publisher signing. Run `cargo test --locked --features release-tools --bin snapper-release` for packaging tests. See [release instructions](RELEASE.md) for candidates, signing and verification.
+
+## macOS and Linux development
+
+Use a current stable Rust toolchain, the system linker and a graphical session. Run `cargo build --locked`, `cargo test --locked --all-features`, then `cargo run --locked -- --recent` or `cargo run --locked -- --capture` on the target. Debug builds also accept `--fixtures=3` to try dragging synthetic images.
+
+- On macOS, install Xcode Command Line Tools. Allow screen recording when testing the system picker. Check refusal, retry, Retina scaling and Finder drops using the [Mac checklist](../specs/014-macos-native/results.md).
+- On Linux, provide a working graphics driver, fonts for both languages and a session bus. X11 selection uses Shape and RandR. Wayland capture needs a Screenshot portal v3 or newer advertising AREA. System shortcut support depends on GlobalShortcuts. Install `wl-clipboard` for Wayland image copy. A status menu needs a StatusNotifierItem host.
+- The optional [Linux desktop entry](../packaging/linux/io.github.yono92.SnapperDrop.desktop) expects `snapperdrop` on the desktop's PATH. Use the matching icon name `io.github.yono92.SnapperDrop.png` with [this icon](../icons/128x128.png). No launcher is installed by the build.
+
+### Linux isolated integration tests
+
+Use a disposable Xvfb display with private Xauthority, XTEST, a test-only HOME, TMPDIR and XDG runtime/config directories. These tests inject input and replace clipboard contents. Never point them at a personal desktop. Run the following commands in separate sessions.
+
+```sh
+# Shell connected exclusively to the private Xvfb, with DISPLAY and XAUTHORITY set
+unset WAYLAND_DISPLAY WAYLAND_SOCKET
+XDG_SESSION_TYPE=x11 SNAPPERDROP_XVFB=isolated cargo test --locked --all-features -- --include-ignored --test-threads=1 --skip isolated_wayland
+```
+
+```sh
+# Shell connected exclusively to a private Weston socket with a pointer seat
+# Set WAYLAND_DISPLAY to that socket and ensure the test bus has no portal services.
+unset DISPLAY
+XDG_SESSION_TYPE=wayland SNAPPERDROP_WAYLAND=isolated dbus-run-session -- cargo test --locked --all-features isolated_wayland -- --ignored --test-threads=1
+```
+
+[Linux results](../specs/015-linux-native/results.md) distinguish the Cargo tests from separate receiver and mock portal experiments.
+
+### Cross-target checks
+
+Install the corresponding Rust targets first. These commands check application and test code without linking or running it.
+
+```sh
+cargo check --locked --all-features --tests --target aarch64-apple-darwin
+cargo check --locked --all-features --tests --target x86_64-apple-darwin
+cargo check --locked --all-features --tests --target x86_64-unknown-linux-gnu
+```
+
 ## 한국어 개발 안내
 
-`main`은 [Rust](../Cargo.toml)와 [Iced](../src/iced_ui/)를 사용하는 단일 Cargo 패키지입니다. Windows 11 x64에서 실행합니다. 앱을 빌드하는 데 Node.js나 웹 프런트엔드 도구는 필요하지 않습니다.
+`main`은 [Rust](../Cargo.toml)와 [Iced](../src/iced_ui/)를 사용하는 단일 Cargo 패키지입니다. 현재 배포 대상은 Windows 11 x64입니다. macOS와 Linux 개발 빌드는 위의 [운영체제별 안내](#macos-and-linux-development)를 참고하세요. 앱을 빌드하는 데 Node.js나 웹 프런트엔드 도구는 필요하지 않습니다.
 
-## 빌드와 실행
+## Windows 빌드와 실행
 
-Rust 1.94 이상과 Windows용 링커를 준비하세요. EXE 아이콘과 버전 정보를 넣기 위해 GNU는 `windres`, MSVC는 Windows SDK의 `rc.exe`가 PATH에 있어야 합니다. GNU 도구 모음으로 검증한 환경은 [검증 기록](../specs/011-iced-only/results.md)에 적었습니다. 첫 빌드에는 의존성을 받기 위한 인터넷 연결이 필요합니다. 프로젝트 루트에서 PowerShell을 열고 실행하세요.
+Rust 1.94 이상과 Windows용 링커를 준비하세요. EXE 아이콘과 버전 정보를 넣기 위해 GNU는 `windres`, MSVC는 Windows SDK의 `rc.exe`가 PATH에 있어야 합니다. GNU 도구 모음으로 검증한 환경은 [검증 기록](../specs/011-iced-only/results.md)에 적었습니다. 첫 빌드에는 의존성을 받기 위한 인터넷 연결이 필요합니다. 프로젝트 루트에서 실행하세요.
 
 ```powershell
 cargo run --locked

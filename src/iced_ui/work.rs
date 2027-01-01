@@ -26,26 +26,6 @@ fn save(id: u64, job: impl FnOnce() -> ResultData + Send + 'static) -> Task<Mess
     background(job, move |result| Message::Completed(id, result))
 }
 
-#[cfg(windows)]
-fn copy_image(files: &Store, index: usize) -> Result<(), Code> {
-    let image = files.original(index)?;
-    let (width, height) = image.dimensions();
-    arboard::Clipboard::new()
-        .and_then(|mut target| {
-            target.set_image(arboard::ImageData {
-                width: width as usize,
-                height: height as usize,
-                bytes: image.into_raw().into(),
-            })
-        })
-        .map_err(|_| Code::ClipboardFailed)
-}
-
-#[cfg(not(windows))]
-fn copy_image(_: &Store, _: usize) -> Result<(), Code> {
-    Err(Code::ClipboardFailed)
-}
-
 impl Trial {
     pub(super) fn capture(&mut self, append: bool) -> Task<Message> {
         if self.fixtures || self.work.is_some() || self.card.active.is_some() {
@@ -72,13 +52,13 @@ impl Trial {
         }
         self.capture_after_close = Some(id);
         if self.card.request_close() {
-            return window::close(self.card.key.id);
+            return self.close_card();
         }
         Task::none()
     }
 
     pub(super) fn select(&self, id: u64) -> Task<Message> {
-        #[cfg(all(test, windows))]
+        #[cfg(test)]
         if self.desktop.is_none() {
             // State-machine tests inject Selected. Never open a picker on the user's desktop.
             return Task::none();
@@ -86,21 +66,8 @@ impl Trial {
         if !self.book.selecting(id) || self.card.phase != Phase::Dormant {
             return Task::none();
         }
-        #[cfg(windows)]
         let lang = self.lang;
-        background(
-            move || {
-                #[cfg(windows)]
-                {
-                    native::selection::select(lang).map(Arc::new)
-                }
-                #[cfg(not(windows))]
-                {
-                    Err(Code::AreaUnavailable)
-                }
-            },
-            move |r| Message::Selected(id, r),
-        )
+        background(move || native::select(lang).map(Arc::new), move |r| Message::Selected(id, r))
     }
 
     pub(super) fn selected(
@@ -149,7 +116,7 @@ impl Trial {
             if remove {
                 files.without(&root, i).map(|s| s.map(Arc::new))
             } else {
-                copy_image(&files, i)?;
+                native::copy_image(&files, i)?;
                 Ok(None)
             }
         })
@@ -215,6 +182,10 @@ impl Trial {
             },
             Err(Code::DisplayChanged) => self.lang.display_changed(),
             Err(Code::WindowFailed) => self.lang.window_failed(),
+            #[cfg(target_os = "linux")]
+            Err(Code::AreaUnavailable) if native::wayland() => self.lang.portal_area(),
+            #[cfg(target_os = "linux")]
+            Err(Code::ClipboardFailed) if native::wayland() => self.lang.portal_copy(),
             Err(Code::AreaUnavailable) => self.lang.unavailable(),
             Err(Code::PermissionDenied) => self.lang.denied(),
             Err(Code::InvalidSelection) if kind == Kind::Capture => self.lang.invalid_area(),
@@ -226,6 +197,10 @@ impl Trial {
             Err(_) if kind == Kind::Capture => self.lang.capture_failed(),
             Err(_) => self.lang.change_failed(),
         };
+        #[cfg(unix)]
+        if self.card.phase == Phase::Ready && std::mem::take(&mut self.pending_settings) {
+            return self.handle_signal(Signal::Settings);
+        }
         if kind == Kind::Compose && matches!(result, Err(code) if code != Code::StaleJob) {
             return Task::none();
         }

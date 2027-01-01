@@ -1,16 +1,31 @@
 # SnapperDrop 0.1.0 배포 절차
 
+## Four desktop channels
+
+[016](../specs/016-desktop-release/spec.md) adds three Unix targets. [Desktop verification](../.github/workflows/desktop.yml) runs on manual dispatch. It runs host tests, builds Windows GNU, checks both Apple targets and uploads temporary Windows, macOS and Linux test ZIPs. A candidate carries a distinct marker, cannot be signed by the release tool and never enables automatic checks. The workflow has read-only repository access and no signing credentials.
+
+1. Use a fresh version and the same source revision on each host. Run `cargo build --locked --features release-tools --bin snapper-release`. Run the resulting `target/debug/snapper-release` (`target\debug\snapper-release.exe` on Windows) from the repository root. The examples assume this executable is on PATH. `snapper-release --help` lists the commands. Outputs stay in ignored `artifacts/` directories.
+2. Run `snapper-release pack windows-x64 --candidate` on Windows or `snapper-release pack linux-x64 --candidate` on Linux x64. On a Mac, install both Rust targets and repeat for `macos-arm64` and `macos-x64`. Check the included dependency inventory. Validate the extracted app on each actual target. The candidate uses an ad hoc signature on macOS. Windows test ZIPs carry a candidate flag in both the executable and the companion documents.
+3. For distribution, replace `--candidate` with a reviewed notices file that includes each target dependency URL on its own line and the required license texts. On macOS set `SNAPPERDROP_APPLE_IDENTITY` to your Developer ID Application signing identity and `SNAPPERDROP_NOTARY_PROFILE` to your Keychain profile name. This step signs and submits to Apple for notarization, staples the ticket and runs Gatekeeper. Use it only for an authorized release. Review the final ZIP and checksum.
+4. Put the three reviewed package directories under `<set>/<channel>/`. Follow the Windows checklist below and place its ZIP and signed feed under `<set>/windows-x64/`. Retain each target’s SHA256SUMS.txt beside its ZIP. On the original Windows signing account run `snapper-release check-key`, `snapper-release inspect <channel> <set>/<channel>` and then `snapper-release sign <channel> <set>/<channel>` for each unsigned feed. Signing pins the OS, architecture, version, size, archive digest and executable digest. The key stays in Windows CNG. Keep test keys separate.
+5. Run `snapper-release assemble <set>` to verify all four ZIPs and signatures and produce `ready-v<version>/` with four ZIPs, four feeds and a combined checksum file. Run the native package checks using `SNAPPER_VERIFY_PACKAGE` on each host. Test an upgrade from the prior version, including startup failure and restoration, before publishing.
+6. After approval, attach only the nine verified files to the corresponding GitHub release. Confirm all checksums from the public URLs. Activate each channel by copying its signed JSON unchanged into `updates/` on main. Verify using `SNAPPER_VERIFY_LIVE` on the matching platform. A feed change can stop offers. Installed clients need a higher signed version to recover from a faulty release.
+
+The distribution directory is the update unit on Unix. Keep the original folder name. No update helper runs with elevated privileges. See [update behavior](UPDATES.md) and [remaining checks](../specs/016-desktop-release/results.md).
+
 ## Windows preview checklist
 
-1. Use a clean Windows 11 x64 GNU checkout. Run the [full desktop suite](DEVELOPMENT.md), inspect both language renders and record the [manual checks](ROADMAP.md). Document any untested cases in the preview notes.
-2. Review the Windows dependency licenses and runtime notices. For preview 2, the input was `THIRD-PARTY-NOTICES.txt` from [preview 1](https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.1), verified against its ZIP checksum. Check new dependencies, toolchain versions and notice texts separately. The script checks version coverage only.
-3. From the repository root run `./scripts/package-windows.ps1 -Notices <path-to-reviewed-notices>`. This runs release tests, builds with remapped paths and stripped symbols, packages four files, verifies extracted hashes and writes `SHA256SUMS.txt` in a fresh folder under `artifacts/`. Check architecture, DLL imports and debug argument rejection on the extracted executable.
+1. Use a clean Windows 11 x64 GNU checkout with `windres` on PATH and the `rust-docs` component installed. Run the [full desktop suite](DEVELOPMENT.md), inspect both language renders and record the [manual checks](ROADMAP.md). Document any untested cases in the preview notes.
+2. Review the Windows dependency licenses and runtime notices. For preview 2, the input was `THIRD-PARTY-NOTICES.txt` from [preview 1](https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.1), verified against its ZIP checksum. Check new dependencies, toolchain versions and notice texts separately. The [Rust release tool](../tools/release/main.rs) checks version coverage only.
+3. From the repository root run `snapper-release pack windows-x64 <path-to-reviewed-notices>`. This runs release tests, builds with remapped paths and stripped symbols, packages four files, verifies extracted hashes and writes `SHA256SUMS.txt` under `artifacts/release/<version>/windows-x64/`. Existing output directories are preserved. Check architecture, DLL imports and debug argument rejection on the extracted executable.
 4. Verify that both READMEs, the start guide, Cargo version, release notes and tag agree. Publish the ZIP and checksum as a new GitHub prerelease only after approval. Download anonymously and verify the checksum and source commit. Keep older release files intact.
 5. If a release must be withdrawn, redirect downloads to the previous known-good version and document why. Save captures and quit from the tray before switching versions.
 
 ## Portable update feed from Preview 4
 
-1. Package the Windows x64 ZIP and review its four files. On the original release account run `./scripts/sign-update.ps1 -PackageDirectory <output-folder>`. The non-exportable Windows CNG key stays in the user's key store. The script checks it against `src/updates/public-key.hex`. Never reinitialize a missing key on a new machine. If access is lost, existing clients will need a manual upgrade to a new trust anchor.
+The existing project is already pinned. Use `snapper-release check-key` to compare public keys. The explicit `init-key` command is for the first setup of an unpinned project only. It cannot replace an existing pin. Automated packaging and test jobs never initialize release keys.
+
+1. Package the Windows x64 ZIP and review its four files. On the original release account run `snapper-release check-key` and `snapper-release sign windows-x64 <output-folder>`. The non-exportable Windows CNG key stays in the user's key store. The tool checks its public coordinates against `src/updates/public-key.hex`. Never reinitialize a missing key on a new machine. If access is lost, existing clients will need a manual upgrade to a new trust anchor.
 2. Set `SNAPPER_VERIFY_PACKAGE` to the absolute output directory. Run `cargo test --locked verify_release_if_requested` and unset the variable. This checks the signature, archive, extraction, executable and rejection of tampering. Publish the ZIP, SHA256SUMS.txt and signed windows-x64.json under the matching release tag.
 3. After verifying the published files, copy the signed JSON unchanged to `updates/windows-x64.json` on main. This separate commit activates the update for older clients. Allow for GitHub caching. Set `SNAPPER_VERIFY_LIVE=1` and rerun the same test, then unset the variable. Verify a client on the previous version can update and restart. Never reuse a version number or sign a test payload with the release key.
 4. If a release is withdrawn, restore the previous signed feed and publish a higher version with the fix. Clients refuse downgrades. Publisher signing of Windows binaries is separate from update signing. MSIX does not use this feed.
@@ -21,27 +36,38 @@ Use the Windows SDK tools on PATH and the [reviewed notices](#windows-preview-ch
 
 ### Microsoft Store MSIX
 
-The local test manifest includes the disabled SnapperDrop.Startup task. The Store script excludes it from production while sign-in activation, policy and uninstall checks remain open. See [012 results](../specs/012-windows-integration/results.md).
+The local test manifest includes the disabled SnapperDrop.Startup task. The Rust packager excludes it from production while sign-in activation, policy and uninstall checks remain open. See [012 results](../specs/012-windows-integration/results.md).
 
-Run `./scripts/package-windows.ps1 -Notices $notices -StoreTest` for an unsigned packaging check. The local test identity is a placeholder. Do not install or submit this test artifact.
+Run `snapper-release msix windows-x64 --candidate` for an unsigned packaging check. The local test identity is a placeholder. Do not install or submit this test artifact.
 
 After registering and reserving **SnapperDrop**, copy the exact product identity from [Partner Center](https://partner.microsoft.com/dashboard) into an untracked file outside the repository. Supply `Name`, `Publisher`, `PublisherDisplayName` and `Version` as JSON strings. Use a monotonically increasing Store version such as `1.0.3.0` with a nonzero first component and a final zero. It is independent of the Cargo preview version.
 
-```powershell
-./scripts/package-windows.ps1 -Notices $notices -StoreIdentity $identityFile
+```text
+snapper-release msix windows-x64 <notices-file> --identity <identity-file>
 ```
 
-The script runs MakeAppx, unpacks the result and checks the identity and files. Test packaged activation, shortcuts, the tray, capture, clipboard and dragging on Windows before submission. Explain the restricted `runFullTrust` capability during review. SnapperDrop runs as a desktop Win32 application to register global shortcuts, maintain a tray icon, select a window and transfer PNG files to other applications. See the [Store readiness checklist](https://learn.microsoft.com/en-us/windows/apps/publish/store-readiness-checklist) and [Store signing rules](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements). Store signing does not cover the GitHub download.
+The Rust tool invokes MakeAppx.exe from the Windows SDK directly, unpacks the result and checks the identity and files. Test packaged activation, shortcuts, the tray, capture, clipboard and dragging on Windows before submission. Explain the restricted `runFullTrust` capability during review. SnapperDrop runs as a desktop Win32 application to register global shortcuts, maintain a tray icon, select a window and transfer PNG files to other applications. See the [Store readiness checklist](https://learn.microsoft.com/en-us/windows/apps/publish/store-readiness-checklist) and [Store signing rules](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements). Store signing does not cover the GitHub download.
 
 ### Signed portable ZIP
 
 Use a publicly trusted code-signing certificate available through the current user's Windows certificate store and key provider. Confirm that the publisher identity is suitable for public display. Keep PINs, tokens and private keys out of the repository. The certificate thumbprint selects the certificate. SHA-256 is used for the executable and RFC 3161 timestamp.
 
-```powershell
-./scripts/package-windows.ps1 -Notices $notices -SigningThumbprint $thumbprint -TimestampUrl $timestampUrl
+```text
+snapper-release pack windows-x64 <notices-file> --authenticode <certificate-thumbprint> <timestamp-url>
 ```
 
-Use the timestamp URL supplied by the certificate authority. With either signing argument present the script requires both and aborts on failure. [SignTool](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool) signs the staged EXE before compression. Both the staged and extracted binaries must pass verification with a matching signer and a timestamp. A remote service that does not expose a Windows key provider needs its own integration. Without signing arguments, ZIP packaging is allowed only for preview versions.
+Use the timestamp URL supplied by the certificate authority. With either signing argument present the Rust tool requires both and aborts on failure. [SignTool](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool) signs the staged EXE before compression. Both the staged and extracted binaries must pass verification with a matching signer and a timestamp. A remote service that does not expose a Windows key provider needs its own integration. Without signing arguments, ZIP packaging is allowed only for preview versions.
+
+## Rust 배포 도구
+
+프로젝트 루트에서 `cargo build --locked --features release-tools --bin snapper-release`로 도구를 빌드한다. Windows에서는 아래 명령으로 서명 없는 로컬 시험용 ZIP과 MSIX를 만든다. MSIX에는 Windows SDK의 MakeAppx.exe가 필요하다. 패키지를 설치하거나 스토어에 전송하지 않는다.
+
+```text
+target\debug\snapper-release.exe pack windows-x64 --candidate
+target\debug\snapper-release.exe msix windows-x64 --candidate
+```
+
+파일은 `artifacts/candidates/<version>/`에 저장된다. 정식 ZIP에는 검토한 고지문을 지정한다. 업데이트 서명용 CNG 키는 기존 키를 사용하며, `check-key`는 공개키만 대조한다. 인증서, 키, 스토어 계정 정보와 빌드 결과물은 Git에 올리지 않는다.
 
 ## Windows Iced 시험판
 
@@ -87,7 +113,7 @@ Use the timestamp URL supplied by the certificate authority. With either signing
 
 [Tauri 필수 구성](https://v2.tauri.app/start/prerequisites/)과 [Windows 설치 프로그램](https://v2.tauri.app/distribute/windows-installer/)을 참고한다. 의존성과 NSIS 도구, 오프라인 설치용 WebView2가 캐시에 없다면 빌드할 때 다운로드가 필요하다. 앱 실행이 오프라인에서도 가능한지는 설치본에서 별도로 확인한다.
 
-PowerShell에서 프로젝트 루트로 이동한다. `npm.cmd`는 실행 정책에 따라 `npm.ps1`을 실행할 수 없을 때도 사용할 수 있다.
+프로젝트 루트에서 실행한다.
 
 ```powershell
 node --version

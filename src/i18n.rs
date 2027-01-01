@@ -7,7 +7,7 @@ pub enum Language {
 }
 
 macro_rules! messages {
-    ($($name:ident, $ko:literal, $en:literal;)*) => {
+    ($test:ident; $($name:ident, $ko:literal, $en:literal;)*) => {
         impl Language {
             $(pub fn $name(self) -> &'static str {
                 match self { Self::Korean => $ko, Self::English => $en }
@@ -15,7 +15,7 @@ macro_rules! messages {
         }
         #[cfg(test)]
         #[test]
-        fn both_catalogs_are_complete() {
+        fn $test() {
             $(assert!(!Language::Korean.$name().trim().is_empty());
             let en = Language::English.$name();
             assert!(!en.trim().is_empty() && !en.chars().any(|c| ('가'..='힣').contains(&c)), "{en}");)*
@@ -24,6 +24,7 @@ macro_rules! messages {
 }
 
 messages! {
+    both_catalogs_are_complete;
     startup, "SnapperDrop을 시작할 수 없습니다. 실행 환경과 인자를 확인하세요.", "SnapperDrop could not start. Check the environment and arguments.";
     capture_start, "캡처를 시작하지 못했습니다. 다시 시도하세요.", "Could not start capture. Try again.";
     expired, "이미지의 보관 시간이 지났습니다.", "This image has expired.";
@@ -33,8 +34,6 @@ messages! {
     edited, "편집한 이미지를 복사하거나 드래그하세요.", "Copy or drag the edited image.";
     display_changed, "화면 설정이 바뀌었습니다. 다시 캡처하세요.", "Display changed. Capture again.";
     window_failed, "캡처할 창을 다시 선택하세요.", "Select the window again.";
-    unavailable, "이 캡처 방식은 현재 사용할 수 없습니다.", "Capture mode unavailable.";
-    denied, "캡처가 허용되지 않았습니다.", "Capture permission denied.";
     invalid_area, "캡처할 범위를 다시 선택하세요.", "Select the area again.";
     copy_failed, "복사하지 못했습니다. 다시 시도하세요.", "Copy failed. Try again.";
     cancelled, "캡처를 취소했습니다.", "Capture cancelled.";
@@ -105,6 +104,49 @@ messages! {
     cancel, "취소", "Cancel";
     resident, "×를 누르면 창만 닫히고 앱은 계속 실행됩니다.", "Closing the card keeps SnapperDrop running.";
     quit_app, "SnapperDrop 종료", "Quit SnapperDrop";
+}
+
+#[cfg(target_os = "macos")]
+messages! {
+    mac_permission_labels;
+    denied, "시스템 설정에서 화면 기록을 허용한 뒤 다시 시도하세요.", "Allow Screen Recording in System Settings and retry.";
+    unavailable, "시스템 캡처 도구를 열 수 없습니다.", "Could not open the system capture tool.";
+}
+
+#[cfg(not(target_os = "macos"))]
+messages! {
+    capture_permission_labels;
+    unavailable, "이 캡처 방식은 현재 사용할 수 없습니다.", "Capture mode unavailable.";
+    denied, "캡처가 허용되지 않았습니다.", "Capture permission denied.";
+}
+
+#[cfg(target_os = "linux")]
+messages! {
+    wayland_labels;
+    portal_area, "데스크톱 포털에서 영역 캡처를 지원하지 않습니다.", "The desktop portal cannot capture a region.";
+    portal_copy, "복사 실패. wl-clipboard 설치를 확인하세요.", "Copy failed. Check that wl-clipboard is installed.";
+}
+
+messages! {
+    update_catalogs_are_complete;
+    auto_check, "매일 자동 확인", "Check daily";
+    check_update, "업데이트 확인", "Check for updates";
+    checking, "확인 중…", "Checking…";
+    update_source, "GitHub에서 새 버전을 확인합니다.", "Check for new releases on GitHub.";
+    up_to_date, "최신 버전입니다.", "You’re up to date.";
+    update_badge, "새 버전", "Update available";
+    update_unavailable, "업데이트를 확인하지 못했습니다.", "Couldn’t check for updates.";
+    download, "업데이트 받기", "Download update";
+    downloading, "다운로드 및 검증 중…", "Downloading and verifying…";
+    install_update, "설치 후 재시작", "Install and restart";
+    restart_warning, "최근 목록이 비워집니다. 필요한 캡처를 먼저 저장하세요.", "Save captures first. Restarting clears recent items.";
+    update_failed, "업데이트 실패. 연결과 폴더 쓰기 권한을 확인하세요.", "Update failed. Check connection and write access.";
+    update_restored, "업데이트에 실패해 이전 버전으로 돌아왔습니다.", "Update failed. The previous version was restored.";
+}
+
+#[cfg(windows)]
+messages! {
+    windows_catalogs_are_complete;
     windows_integration, "Windows 통합", "Windows integration";
     print_capture, "Print Screen으로 새 캡처", "Use Print Screen to capture";
     while_running, "앱 실행 중에만 작동합니다. 기존 키", "While the app is running. Current key";
@@ -139,19 +181,16 @@ messages! {
     startup_path, "설정 → 앱 → 시작 프로그램", "Settings → Apps → Startup";
     use_tray, "트레이", "Tray";
     use_card, "카드", "Card";
-    auto_check, "매일 자동 확인", "Check daily";
-    check_update, "업데이트 확인", "Check for updates";
-    checking, "확인 중…", "Checking…";
-    update_source, "GitHub에서 새 버전을 확인합니다.", "Check for new releases on GitHub.";
-    up_to_date, "최신 버전입니다.", "You’re up to date.";
-    update_badge, "새 버전", "Update available";
-    update_unavailable, "업데이트를 확인하지 못했습니다.", "Couldn’t check for updates.";
-    download, "업데이트 받기", "Download update";
-    downloading, "다운로드 및 검증 중…", "Downloading and verifying…";
-    install_update, "설치 후 재시작", "Install and restart";
-    restart_warning, "최근 목록이 비워집니다. 필요한 캡처를 먼저 저장하세요.", "Save captures first. Restarting clears recent items.";
-    update_failed, "업데이트 실패. 연결과 폴더 쓰기 권한을 확인하세요.", "Update failed. Check connection and write access.";
-    update_restored, "업데이트에 실패해 이전 버전으로 돌아왔습니다.", "Update failed. The previous version was restored.";
+    area, "영역", "Area";
+    window, "창", "Window";
+    screen, "전체 화면", "Screen";
+    area_hint, "캡처할 영역을 드래그하세요.", "Drag to select an area.";
+    window_hint, "창을 클릭하세요. 가려진 부분도 함께 캡처됩니다.", "Click a window. Covered parts are included.";
+    screen_hint, "캡처할 화면을 클릭하세요.", "Click a screen to capture it.";
+}
+
+messages! {
+    settings_and_history_catalogs_are_complete;
     recent_title, "최근 10분 동안 캡처한 이미지", "Captures from the last 10 minutes";
     no_history, "최근 캡처가 없습니다.", "No recent captures.";
     latest, "1  (최신)", "1  (latest)";
@@ -160,18 +199,14 @@ messages! {
     unbound, "미등록", "Unbound";
     recent, "최근 캡처", "Recent";
     quit, "종료", "Quit";
-    area, "영역", "Area";
-    window, "창", "Window";
-    screen, "전체 화면", "Screen";
-    area_hint, "캡처할 영역을 드래그하세요.", "Drag to select an area.";
-    window_hint, "창을 클릭하세요. 가려진 부분도 함께 캡처됩니다.", "Click a window. Covered parts are included.";
-    screen_hint, "캡처할 화면을 클릭하세요.", "Click a screen to capture it.";
     language, "언어", "Language";
     system_label, "시스템", "System";
     copy_key, "복사 (카드)", "Copy (card)";
     reset, "기본값", "Reset";
     record, "키 입력…", "Press keys…";
     shortcuts, "단축키", "Shortcuts";
+    portal_keys, "전역 단축키는 시스템에서 관리합니다. 실행기에서도 캡처와 최근 캡처를 열 수 있습니다.", "Your desktop manages shortcuts. You can also use the app launcher.";
+    launcher, "앱을 다시 실행하면 최근 캡처가 열립니다.", "Relaunch SnapperDrop to open recent captures.";
     shortcut_help, "키를 눌러 변경하세요. 복사는 마지막 사진에 적용됩니다.", "Click a shortcut to change it. Copy uses the last image on the focused card.";
     record_help, "Ctrl 또는 Alt와 함께 키를 누르세요. Esc로 취소합니다.", "Press Ctrl or Alt with a key. Esc cancels.";
     invalid_key, "Ctrl+Shift와 영문, 숫자 또는 F1~F11 조합을 시도하세요.", "Try Ctrl+Shift with a letter, digit or F1–F11.";
@@ -188,6 +223,13 @@ messages! {
 
 impl Language {
     pub fn system() -> Self {
+        #[cfg(target_os = "macos")]
+        if let Some(language) = objc2_foundation::NSLocale::preferredLanguages().firstObject() {
+            return match language.to_string().split(['-', '_']).next() {
+                Some("ko") => Self::Korean,
+                _ => Self::English,
+            };
+        }
         #[cfg(windows)]
         {
             // SAFETY: This reads the current user's UI language and takes no pointers.

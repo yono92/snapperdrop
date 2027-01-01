@@ -5,7 +5,6 @@ mod iced_ui;
 mod platform;
 mod preferences;
 mod storage;
-#[cfg(windows)]
 mod updates;
 
 #[cfg(debug_assertions)]
@@ -16,7 +15,6 @@ fn fixture_count() -> Option<usize> {
 }
 
 pub fn run() {
-    #[cfg(windows)]
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--apply-update")) {
         let mut args = std::env::args_os().skip(2);
         let pid = args.next().and_then(|s| s.to_str()?.parse::<u32>().ok());

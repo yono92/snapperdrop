@@ -10,7 +10,6 @@ mod integration;
 #[cfg(test)]
 mod tests;
 mod tray;
-#[cfg(windows)]
 mod updates;
 mod work;
 
@@ -23,7 +22,7 @@ use crate::{
     platform::native::{self, Signal},
     storage::{cleanup, Store},
 };
-use iced::{event, keyboard, mouse, window, Event, Font, Point, Size, Subscription, Task};
+use iced::{event, keyboard, mouse, window, Event, Point, Size, Subscription, Task};
 use std::{
     path::PathBuf,
     sync::{
@@ -143,7 +142,6 @@ enum Control {
     Language(Locale),
     Record(Binding),
     ResetKey(Binding),
-    #[cfg(windows)]
     Update(updates::Intent),
     #[cfg(windows)]
     Windows(integration::Intent),
@@ -151,11 +149,11 @@ enum Control {
 }
 
 struct Startup {
+    base: PathBuf,
     prefs: Preferences,
     settings_file: Option<PathBuf>,
     fixtures: bool,
     first: Launch,
-    #[cfg(windows)]
     desktop: Option<native::desktop::Desktop>,
     events: Option<iced::futures::channel::mpsc::UnboundedReceiver<Signal>>,
 }
@@ -182,6 +180,8 @@ struct Trial {
     tray: bool,
     popup: Option<tray::Popup>,
     pending_tray: Option<(i32, i32)>,
+    #[cfg(unix)]
+    pending_settings: bool,
     keys: [bool; 2],
     prefs: Preferences,
     settings_file: Option<PathBuf>,
@@ -189,11 +189,9 @@ struct Trial {
     recording: Option<Binding>,
     binding: Option<(Binding, Shortcut)>,
     notice: &'static str,
-    #[cfg(windows)]
     updater: updates::Updater,
     #[cfg(windows)]
     windows: integration::Integration,
-    #[cfg(windows)]
     desktop: Option<native::desktop::Desktop>,
 }
 
@@ -215,11 +213,12 @@ enum Message {
     Finished(u64, Outcome),
     Selected(u64, Result<Arc<image::RgbaImage>, Code>),
     Completed(u64, work::ResultData),
-    #[cfg(windows)]
     Update(updates::Event),
     #[cfg(windows)]
     Windows(integration::Event),
     Tick,
+    #[cfg(target_os = "linux")]
+    DragTick,
 }
 
 // 작업 메시지에는 사진이 있을 수 있어 디버그 출력도 제한한다.
@@ -237,36 +236,25 @@ pub fn run() -> Result<(), Code> {
     let first = if fixtures {
         Launch::User(Action::Recent)
     } else {
-        #[cfg(windows)]
-        let launch = native::integration::launch_request();
-        #[cfg(not(windows))]
-        let launch = crate::domain::launch::parse(std::env::args_os().skip(1)).map(Launch::User);
-        launch.ok_or(Code::InvalidSelection)?
+        native::launch_request().ok_or(Code::InvalidSelection)?
     };
     let settings_file = Preferences::path();
     let prefs = Preferences::load(settings_file.as_deref());
-    #[cfg(windows)]
     let (desktop, events) = if fixtures {
         (None, None)
     } else {
         let Some((owner, stream)) = native::desktop::connect(first, prefs)? else { return Ok(()) };
         (Some(owner), Some(stream))
     };
-    #[cfg(not(windows))]
-    let events = if fixtures {
-        None
-    } else {
-        return Err(Code::AreaUnavailable);
-    };
     #[cfg(windows)]
     let _runtime = if fixtures { None } else { Some(native::selection::Runtime::start()?) };
     let boot = std::sync::Mutex::new(Some(Startup {
+        base: native::base()?,
         prefs,
         settings_file,
         fixtures,
         first,
         events,
-        #[cfg(windows)]
         desktop,
     }));
     iced::daemon(
@@ -275,7 +263,7 @@ pub fn run() -> Result<(), Code> {
         card::view,
     )
     .title("SnapperDrop")
-    .default_font(Font::with_name("Malgun Gothic"))
+    .default_font(native::FONT)
     .style(|_, theme| card::surface(theme))
     .subscription(Trial::subscription)
     .run()
@@ -284,11 +272,7 @@ pub fn run() -> Result<(), Code> {
 
 impl Trial {
     fn boot(start: Startup) -> (Self, Task<Message>) {
-        let root = std::env::temp_dir().join("SnapperDrop-006").join(if start.fixtures {
-            "fixtures-v1"
-        } else {
-            "transfers-v1"
-        });
+        let root = start.base.join(if start.fixtures { "fixtures-v1" } else { "transfers-v1" });
         Self::prepare(start, root)
     }
 
@@ -300,10 +284,8 @@ impl Trial {
         };
         let mut card = CardWindow::new(window::Id::unique());
         card.phase = Phase::Dormant;
-        #[cfg(windows)]
         let (tray, keys) = start.desktop.as_ref().map(|d| (d.tray, d.keys)).unwrap_or_default();
-        #[cfg(not(windows))]
-        let (tray, keys) = (false, [false; 2]);
+
         let mut state = Self {
             root,
             book,
@@ -325,6 +307,8 @@ impl Trial {
             tray,
             popup: None,
             pending_tray: None,
+            #[cfg(unix)]
+            pending_settings: false,
             keys,
             prefs: start.prefs,
             settings_file: start.settings_file,
@@ -332,12 +316,10 @@ impl Trial {
             recording: None,
             binding: None,
             notice: "",
-            #[cfg(windows)]
             updater: updates::Updater::new(),
             #[cfg(windows)]
             windows: integration::Integration::new(start.prefs, start.desktop.as_ref().and_then(|d| d.print)),
             fixtures: start.fixtures,
-            #[cfg(windows)]
             desktop: start.desktop,
         };
         let events = start.events.map(|s| Task::run(s, Message::Signal)).unwrap_or_default();
@@ -353,7 +335,6 @@ impl Trial {
             #[cfg(windows)]
             Launch::SignIn => state.show(Page::Main),
         };
-        #[cfg(windows)]
         let task =
             if state.desktop.is_some() { Task::batch([task, state.check_updates(false)]) } else { task };
         (state, Task::batch([task, events]))
@@ -377,7 +358,6 @@ impl Trial {
             Event::Window(window::Event::Closed) => Some(Message::Closed(id)),
             _ => None,
         });
-        #[cfg(windows)]
         let input = if self.desktop.is_some() && self.updater.portable && self.prefs.auto_update_check {
             Subscription::batch([
                 input,
@@ -390,6 +370,15 @@ impl Trial {
         let recovering = self.windows.recover_at.is_some();
         #[cfg(not(windows))]
         let recovering = false;
+        #[cfg(target_os = "linux")]
+        let input = if self.card.active.is_some() && native::wayland() {
+            Subscription::batch([
+                input,
+                iced::time::every(Duration::from_millis(16)).map(|_| Message::DragTick),
+            ])
+        } else {
+            input
+        };
         if !recovering && self.jobs.is_empty() && self.held.is_empty() {
             input
         } else {
@@ -472,6 +461,14 @@ impl Trial {
             let (id, open) = window::open(settings);
             self.card = CardWindow::new(id);
             self.pointer = false;
+            #[cfg(unix)]
+            if let Some(owner) = &self.desktop {
+                return open.discard().chain(owner.service.attach(id, self.lang)).map(Message::Ready);
+            }
+            #[cfg(target_os = "linux")]
+            if self.fixtures {
+                return open.then(native::attach_card).map(Message::Ready);
+            }
             return open.map(Message::Ready);
         }
         let id = self.card.key.id;
@@ -497,7 +494,8 @@ impl Trial {
     }
 
     fn reachable(&self) -> bool {
-        self.tray || self.keys[1]
+        // The Unix instance listener also accepts --recent from the app launcher.
+        self.tray || self.keys[1] || cfg!(unix) && self.desktop.is_some()
     }
 
     fn invoke(&mut self, action: Action) -> Task<Message> {
@@ -536,8 +534,11 @@ impl Trial {
                 self.card.gesture = None;
                 self.menu_open = open;
             }
-            Control::Quit if self.book.begin_quit().is_ok() => return iced::exit(),
-            #[cfg(windows)]
+            Control::Quit if self.book.begin_quit().is_ok() => {
+                #[cfg(target_os = "linux")]
+                native::wayland::detach();
+                return iced::exit();
+            }
             Control::Update(intent) => return self.update_intent(intent),
             #[cfg(windows)]
             Control::Windows(intent) => return self.windows_intent(intent),
@@ -547,8 +548,22 @@ impl Trial {
                 self.lang = locale.language();
                 self.status = "";
                 self.save_preferences();
+                #[cfg(unix)]
+                if let Some(owner) = &self.desktop {
+                    return owner.service.attach(self.card.key.id, self.lang).discard();
+                }
             }
             Control::Record(which) if self.page == Page::Settings && self.binding.is_none() => {
+                #[cfg(target_os = "linux")]
+                if which.index().is_some()
+                    && self.desktop.as_ref().is_some_and(|d| d.service.system_shortcuts())
+                {
+                    self.notice = self.lang.portal_keys();
+                    if let Some(d) = &self.desktop {
+                        d.service.configure();
+                    }
+                    return Task::none();
+                }
                 self.recording = Some(which);
                 self.notice = self.lang.record_help();
             }
@@ -620,6 +635,22 @@ impl Trial {
                 }
                 return self.invoke(action);
             }
+            #[cfg(unix)]
+            Signal::Settings => {
+                if self.card.active.is_none() {
+                    if self.work.is_some() || matches!(self.card.phase, Phase::Opening | Phase::Closing) {
+                        self.pending_settings = true;
+                    } else {
+                        return self.show(Page::Settings).chain(window::gain_focus(self.card.key.id));
+                    }
+                }
+            }
+            #[cfg(unix)]
+            Signal::Quit => return self.control(Control::Quit),
+            #[cfg(target_os = "linux")]
+            Signal::TrayUnavailable => self.tray = false,
+            #[cfg(target_os = "linux")]
+            Signal::PortalKeys(keys) => self.keys = keys,
             Signal::TrayReady => {
                 self.tray = true;
                 #[cfg(windows)]
@@ -627,6 +658,7 @@ impl Trial {
                     self.windows.recover_at = None;
                 }
             }
+            #[cfg(any(windows, test))]
             Signal::Tray { x, y } => return self.toggle_tray(x, y),
             Signal::Rebound(ok) => self.finish_binding(ok),
             Signal::Disconnected => {
@@ -684,16 +716,21 @@ impl Trial {
             }
         }
         match message {
+            #[cfg(target_os = "linux")]
+            Message::DragTick => native::wayland::dispatch(),
             #[cfg(windows)]
             Message::Windows(event) => return self.windows_event(event),
-            #[cfg(windows)]
             Message::Update(event) => return self.update_event(event),
             Message::Ready(id) if id == current && self.card.phase == Phase::Opening => {
                 self.card.phase = Phase::Ready;
-                #[cfg(windows)]
                 if self.desktop.is_some() {
                     static FIRST: std::sync::Once = std::sync::Once::new();
                     FIRST.call_once(crate::updates::acknowledge);
+                }
+                #[cfg(unix)]
+                if std::mem::take(&mut self.pending_settings) {
+                    self.deferred = None;
+                    return self.handle_signal(Signal::Settings);
                 }
                 let tray = self.pending_tray.take();
                 if let Some(action) = self.deferred.take() {
@@ -723,6 +760,8 @@ impl Trial {
                 self.card.press(key, target)
             }
             Message::Move(id, point) if id == current => {
+                #[cfg(target_os = "linux")]
+                native::wayland::dispatch();
                 self.pointer = true;
                 self.last_input = now;
                 if let Some(target) = self.card.moved(point) {
@@ -757,6 +796,11 @@ impl Trial {
             }
             Message::Key(id, key, modifiers) if id == current && self.card.phase == Phase::Ready => {
                 self.last_input = now;
+                #[cfg(target_os = "linux")]
+                if self.card.active.is_some() && key == keyboard::Key::Named(keyboard::key::Named::Escape) {
+                    native::cancel_drag();
+                    return Task::none();
+                }
                 if self.book.idle().is_err() {
                     return Task::none();
                 }
@@ -827,7 +871,7 @@ impl Trial {
                 };
                 self.last_input = now;
                 if self.card.complete(id) {
-                    return window::close(current);
+                    return self.close_card();
                 }
             }
             Message::Close(id) if id == current => return self.close(),
@@ -846,6 +890,11 @@ impl Trial {
                 }
                 if let Some(action) = self.deferred.take() {
                     return self.invoke(action);
+                }
+                #[cfg(unix)]
+                if self.pending_settings && self.work.is_none() {
+                    self.pending_settings = false;
+                    return self.show(Page::Settings);
                 }
                 if !self.reachable() && self.work.is_none() {
                     return self.show(Page::Settings);
@@ -923,10 +972,35 @@ impl Trial {
             return Task::none();
         }
         if self.card.request_close() {
-            window::close(self.card.key.id)
+            self.close_card()
         } else {
             Task::none()
         }
+    }
+
+    fn close_card(&self) -> Task<Message> {
+        #[cfg(target_os = "linux")]
+        native::wayland::detach();
+        window::close(self.card.key.id)
+    }
+
+    fn system_shortcuts(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        return self.desktop.as_ref().is_some_and(|d| d.service.system_shortcuts());
+        #[cfg(not(target_os = "linux"))]
+        false
+    }
+
+    fn shortcut_label(&self, which: Binding) -> String {
+        #[cfg(target_os = "linux")]
+        if let Some(i) = which.index().filter(|_| self.system_shortcuts()) {
+            return self
+                .desktop
+                .as_ref()
+                .and_then(|d| d.service.label(i))
+                .unwrap_or_else(|| self.lang.unbound().into());
+        }
+        self.prefs.get(which).label()
     }
 }
 

@@ -1,0 +1,21 @@
+[Desktop Entry]
+Type=Application
+Name=SnapperDrop
+Comment=Capture a region and drag PNG files to another app
+Comment[ko]=영역을 캡처하고 PNG 파일을 다른 앱으로 드래그합니다
+Exec=snapperdrop --recent
+TryExec=snapperdrop
+Icon=io.github.yono92.SnapperDrop
+Terminal=false
+Categories=Graphics;Utility;
+Actions=Capture;Recent;
+
+[Desktop Action Capture]
+Name=Capture region
+Name[ko]=영역 캡처
+Exec=snapperdrop --capture
+
+[Desktop Action Recent]
+Name=Recent captures
+Name[ko]=최근 캡처 열기
+Exec=snapperdrop --recent

@@ -1,6 +1,12 @@
-//! Portable Windows releases only. No image, preferences or user identifiers leave the machine.
+//! Only recognized portable distributions participate in update checks.
+#[cfg(unix)]
+mod archive;
+mod channel;
+use channel::Channel;
+#[cfg_attr(unix, path = "unix/crypto.rs")]
 mod crypto;
 mod http;
+#[cfg_attr(unix, path = "unix/install.rs")]
 mod install;
 
 pub(crate) use install::{acknowledge, apply, prepare, Staged};
@@ -13,17 +19,28 @@ use std::{
 };
 
 type Result<T> = io::Result<T>;
+#[cfg(unix)]
+const MAX_ZIP: usize = archive::MAX_SIZE;
+#[cfg(windows)]
 const MAX_ZIP: usize = 64 * 1024 * 1024;
-const FEED: &str = "/yono92/snapperdrop/main/updates/windows-x64.json";
+const CHANNEL: Channel = Channel::native();
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 fn invalid() -> io::Error {
     io::ErrorKind::InvalidData.into()
 }
 
+#[cfg(unix)]
+pub(crate) fn portable() -> bool {
+    install::portable()
+}
+
+#[cfg(windows)]
 pub(crate) fn portable() -> bool {
     use crate::platform::native::integration::{package, Package};
-    cfg!(target_arch = "x86_64") && package() == Package::Portable
+    cfg!(target_arch = "x86_64")
+        && option_env!("SNAPPERDROP_CANDIDATE").is_none()
+        && package() == Package::Portable
 }
 
 fn read(path: &Path, limit: usize) -> Result<Vec<u8>> {
@@ -79,10 +96,7 @@ impl Release {
         {
             return Err(invalid());
         }
-        let signed = format!(
-            "SnapperDrop-Windows-x64-v1\n{}\n{}\n{}\n{}",
-            self.version, self.size, self.sha256, self.exe_sha256
-        );
+        let signed = CHANNEL.message(&self.version, self.size, &self.sha256, &self.exe_sha256);
         crypto::verify(signed.as_bytes(), &self.signature)
     }
 
@@ -93,8 +107,7 @@ impl Release {
 
     fn download(&self) -> Result<Vec<u8>> {
         self.verify()?;
-        let path =
-            format!("/yono92/snapperdrop/releases/download/v{}/SnapperDrop-Windows-x64.zip", self.version);
+        let path = format!("/yono92/snapperdrop/releases/download/v{}/{}.zip", self.version, CHANNEL.stem);
         let data = http::get("github.com", &path, self.size)?;
         if data.len() != self.size {
             return Err(invalid());
@@ -105,7 +118,8 @@ impl Release {
 }
 
 fn fetch() -> Result<Release> {
-    let bytes = http::get("raw.githubusercontent.com", FEED, 4096)?;
+    let path = format!("/yono92/snapperdrop/main/updates/{}.json", CHANNEL.id);
+    let bytes = http::get("raw.githubusercontent.com", &path, 4096)?;
     let release: Release = serde_json::from_slice(&bytes)?;
     release.verify()?;
     Ok(release)
@@ -138,7 +152,10 @@ pub(crate) struct Checked {
 
 pub(crate) fn check(settings: Option<&Path>, manual: bool) -> Checked {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
+    #[cfg(windows)]
     let path = settings.map(|p| p.with_file_name("updates.json"));
+    #[cfg(unix)]
+    let path = settings.map(|p| p.with_file_name(format!("updates-{}.json", CHANNEL.id)));
     check_with(path.as_deref(), manual, now, fetch)
 }
 
@@ -219,15 +236,26 @@ mod tests {
             .is_ok());
     }
 
+    #[test]
+    fn released_windows_signature_is_bound_to_the_target() {
+        let r: Release = serde_json::from_str(include_str!("../../updates/windows-x64.json")).unwrap();
+        let message = Channel::WINDOWS.message(&r.version, r.size, &r.sha256, &r.exe_sha256);
+        crypto::verify(message.as_bytes(), &r.signature).unwrap();
+        for channel in [Channel::LINUX, Channel::MAC_ARM, Channel::MAC_INTEL] {
+            let other = channel.message(&r.version, r.size, &r.sha256, &r.exe_sha256);
+            assert!(crypto::verify(other.as_bytes(), &r.signature).is_err());
+        }
+    }
+
     // The release operator explicitly supplies a signed local package or requests a live smoke test.
     #[test]
     fn verify_release_if_requested() {
         if let Some(dir) = std::env::var_os("SNAPPER_VERIFY_PACKAGE") {
             let dir = Path::new(&dir);
             let mut r: Release =
-                serde_json::from_slice(&fs::read(dir.join("windows-x64.json")).unwrap()).unwrap();
+                serde_json::from_slice(&fs::read(dir.join(format!("{}.json", CHANNEL.id))).unwrap()).unwrap();
             assert!(!r.newer().unwrap());
-            let zip = fs::read(dir.join("SnapperDrop-Windows-x64.zip")).unwrap();
+            let zip = fs::read(dir.join(format!("{}.zip", CHANNEL.stem))).unwrap();
             install::test_unpack(&r, &zip);
             r.version = "99.0.0".into();
             assert!(r.newer().is_err());

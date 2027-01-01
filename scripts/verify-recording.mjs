@@ -34,17 +34,25 @@ async function inspect(file) {
   const frames = +stream.nb_frames
   assert.equal(pixels.length,frames * bits)
   let previous = 0, distinct = 0, longest = 0, repeated = 0
+  let firstRepeatFrame = null, skippedCounters = 0
   for(let i=0;i<pixels.length;i+=bits){
     let n=0
     for(let j=0;j<bits;j++) n |= Number(pixels[i+j]>127)<<j
     assert(n>0 && n>=previous, `${name} invalid counter at frame ${i/bits}`)
-    if(n!==previous){distinct++;repeated=0} else repeated++
+    if (n !== previous) {
+      if (previous) skippedCounters += n - previous - 1
+      distinct++
+      repeated = 0
+    } else {
+      firstRepeatFrame ??= i / bits
+      repeated++
+    }
     longest=Math.max(longest,repeated)
     previous=n
   }
   const effective=distinct / +stream.duration
   console.log(JSON.stringify({name,seconds:+stream.duration,frames,distinct,duplicates:frames-distinct,
-    longestRepeat:longest,effectiveFPS:+effective.toFixed(3),bytes:statSync(file).size}))
+    longestRepeat:longest,firstRepeatFrame,skippedCounters,effectiveFPS:+effective.toFixed(3),bytes:statSync(file).size}))
   if (Math.abs(effective - fps) > .05*fps) process.exitCode=1
 }
 

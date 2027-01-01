@@ -298,6 +298,69 @@ pub(super) fn test_unpack(release: &Release, bytes: &[u8]) {
 mod tests {
     use super::*;
 
+    // Only the disposable hosted job can launch a second copy of the application.
+    // Local runs verify the exact public files and staging without changing a live session.
+    #[test]
+    #[ignore = "requires two published Windows versions and network access"]
+    fn published_windows_restart() -> Result<()> {
+        use super::super::{http, version};
+
+        let Some(from) = env::var("SNAPPER_FROM").ok() else { return Ok(()) };
+        let to = env::var("SNAPPER_TO").map_err(|_| invalid())?;
+        assert!(version(&from)? < version(&to)?);
+        let fetch = |v: &str| -> Result<(Release, Vec<u8>)> {
+            let path = format!("/yono92/snapperdrop/releases/download/v{v}/windows-x64.json");
+            let release: Release = serde_json::from_slice(&http::get("github.com", &path, 4096)?)?;
+            assert_eq!(release.version, v);
+            let zip = release.download()?;
+            Ok((release, zip))
+        };
+        let (old, previous) = fetch(&from)?;
+        let (new, mut update) = fetch(&to)?;
+        let temp = tempfile::tempdir()?;
+        let installed = unpack(&old, &previous, temp.path())?;
+        let reference = unpack(&new, &update, temp.path())?;
+        let files = |dir: &Path| -> Result<Vec<Vec<u8>>> {
+            DOCS.map(|d| d.0).into_iter().chain([EXE]).map(|name| read(&dir.join(name), LIMIT)).collect()
+        };
+        let expected = match env::var("SNAPPER_SCENARIO").as_deref() {
+            Ok("damaged") => {
+                update[0] ^= 1;
+                files(installed.path())?
+            }
+            Ok("upgrade") => files(reference.path())?,
+            _ => return Err(invalid()),
+        };
+        let stage = Builder::new().prefix(PREFIX).rand_bytes(16).tempdir_in(installed.path())?;
+        let helper = stage.path().join(HELPER);
+        fs::copy(installed.path().join(EXE), &helper)?;
+        fs::write(stage.path().join("update.zip"), update)?;
+        fs::write(stage.path().join("release.json"), serde_json::to_vec(&new)?)?;
+        println!("Verified and staged {from} -> {to}");
+        if env::var("RUNNER_ENVIRONMENT").as_deref() != Ok("github-hosted") {
+            assert!(env::var_os("GITHUB_ACTIONS").is_none(), "requires a disposable hosted runner");
+            return Ok(());
+        }
+        // The helper waits for this short-lived process instead of the test process.
+        let mut parent = Command::new("rustc").arg("-V").spawn()?;
+        let mut child = Command::new(helper)
+            .current_dir(stage.path())
+            .args(["--apply-update", &parent.id().to_string()])
+            .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())
+            .spawn()?;
+        assert!(parent.wait()?.success());
+        assert!(child.wait()?.success());
+        // Only the primary app removes the stage, after its first card opens.
+        let deadline = Instant::now() + Duration::from_secs(45);
+        while stage.path().try_exists()? && Instant::now() < deadline {
+            sleep(Duration::from_millis(100));
+        }
+        assert!(!stage.path().try_exists()?, "the restarted app did not acknowledge and clean up");
+        assert!(files(installed.path())? == expected, "incorrect distribution after restart");
+        println!("First card acknowledged, staging removed, all four files matched");
+        Ok(())
+    }
+
     // Opt-in. Use two real public distributions with their original signatures.
     // Never launch over the user's single-instance app or modify its installation.
     #[test]

@@ -1,0 +1,38 @@
+name: Published Windows update
+on:
+  workflow_dispatch:
+    inputs:
+      previous:
+        description: Published starting version without the leading v
+        required: true
+        type: string
+      next:
+        description: Published destination version without the leading v
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  restart:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [upgrade, damaged]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check two signed public ZIPs and the first card after restart
+        shell: bash
+        env:
+          SNAPPER_FROM: ${{ inputs.previous }}
+          SNAPPER_TO: ${{ inputs.next }}
+          SNAPPER_SCENARIO: ${{ matrix.scenario }}
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
+          export PATH="/c/msys64/mingw64/bin:$PATH"
+          cargo +stable-x86_64-pc-windows-gnu test --locked --lib published_windows_restart -- --ignored --nocapture

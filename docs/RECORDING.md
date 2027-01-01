@@ -20,7 +20,7 @@ Choose **MP4** for H.264 or **WebM** for VP9. WebM needs libvpx-vp9 and uses lib
 
 ## Local requirements
 
-Use a trusted [FFmpeg](https://ffmpeg.org/download.html) build with libx264, PNG and GIF support. SnapperDrop checks an absolute `SNAPPERDROP_FFMPEG` override, the executable directory and absolute entries on PATH. It runs local subprocesses and does not download an encoder. The Preview 9 test packages ship without FFmpeg. On macOS the app also checks `/opt/homebrew/bin/ffmpeg` and `/usr/local/bin/ffmpeg`. For Store testing use an absolute path outside the installed package and restart the app after changing the environment.
+Use a trusted [FFmpeg](https://ffmpeg.org/download.html) build with libx264, PNG and GIF support. SnapperDrop checks an absolute `SNAPPERDROP_FFMPEG` override, the executable directory and absolute entries on PATH. It runs local subprocesses and does not download an encoder. Standard Preview 9 packages use external FFmpeg. The DEB requires the distribution package. Only the local Windows Media tests include the encoder. See [package details](FFMPEG.md). On macOS the app also checks `/opt/homebrew/bin/ffmpeg` and `/usr/local/bin/ffmpeg`. For Store testing use an absolute path outside the installed package and restart the app after changing the environment.
 
 | Desktop | Development path | Limits and dependencies |
 | --- | --- | --- |
@@ -45,7 +45,7 @@ For [MCP](MCP.md), enable local requests and **Allow selected video sharing**. K
 
 ## 한국어
 
-미리보기 9 시험 패키지에는 인코더가 포함되지 않습니다. libx264를 지원하는 FFmpeg를 설치하고 PATH에 추가하거나 `SNAPPERDROP_FFMPEG`에 절대 경로를 지정한 뒤 앱을 다시 시작하세요. GitHub 미리보기 7과 이전 Store 제출본에는 MP4 기능이 없습니다.
+미리보기 9 일반판은 외부 인코더를 사용합니다. DEB는 FFmpeg를 필수 의존성으로 설치하며, Windows 로컬 Media 시험본에만 인코더가 포함됩니다. [패키지별 안내](FFMPEG.md#한국어)를 확인하세요. libx264를 지원하는 FFmpeg를 설치하고 PATH에 추가하거나 `SNAPPERDROP_FFMPEG`에 절대 경로를 지정한 뒤 앱을 다시 시작하세요. GitHub 미리보기 7과 이전 Store 제출본에는 MP4 기능이 없습니다.
 
 MP4는 H.264와 AAC, WebM은 VP9과 Opus를 사용합니다. WebM에는 libvpx-vp9와 소리를 넣을 때 필요한 libopus가 있어야 합니다. WebM과 구간 저장은 CPU로 처리합니다. 첨부할 곳에서 WebM을 받지 않으면 MP4로 다시 저장하세요.
 

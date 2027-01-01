@@ -23,6 +23,14 @@ cargo test --locked --all-features -- --include-ignored --test-threads=1 --skip 
 
 The renderer writes images under `artifacts/009-windows/{en,ko}` and `artifacts/010-windows/{en,ko}`. Keep user screenshots out of fixtures. See [platform checks and next steps](ROADMAP.md) and the [release checklist](RELEASE.md).
 
+## Release readiness checks
+
+- Follow [FFmpeg packaging](FFMPEG.md) to exercise the two local Windows Media candidates. The standard ZIP and Store package use the external encoder. The Windows media smoke test also decodes both generated PCM impulses after AAC encoding and inspects the muted review.
+- Use the manual **Published Windows update** workflow with both published versions to check restart and recovery. Select `local_msix` to exercise package deployment on a disposable hosted Windows VM instead. That job creates a non-exportable test key for the LocalTest identity and removes its temporary certificate. It does not use the Store identity or produce release assets.
+- On a Linux Wayland session with Python 3 and PyGObject, run `python3 scripts/check-screencast-session.py`. It creates a portal session, declares the monitor source type and closes the session before Start. Verify consent, revocation, real capture and transfer separately on each desktop.
+- On Linux run `bash scripts/test-accessibility-linux.sh /absolute/path/to/snapperdrop`. Install Python 3 with pyatspi, GTK 3, AT-SPI, Xvfb, xauth, xdotool, dbus-run-session, fonts and a working Vulkan driver. It opens a private X11 display, checks a GTK positive control and measures four scale factors. A missing accessible button fails the test. This is a known failure in Preview 9. Names and text values are not logged.
+- For the real-time synthetic Windows endurance test, set `SNAPPERDROP_ENDURANCE=run` and `SNAPPERDROP_VIDEO_SAMPLE` to an existing empty directory, then run `cargo test --locked --release --lib storage::video::tests::continuous_half_hour -- --exact --ignored --nocapture`. Verify the resulting file with `node scripts/verify-recording.mjs <directory>/endurance.mp4`. The verifier needs ffprobe alongside FFmpeg or an explicit `SNAPPERDROP_FFPROBE`. Avoid relinking the same test executable while it runs.
+
 ## Preview 9 verification
 
 Start with `cargo test --locked --workspace --all-features`. The desktop workflow runs this on pull requests, main and the weekly schedule. Desktop transfers, private PipeWire, package checks and Windows codec tests run outside pull requests. The Mac SDK test feeds generated BGRA and timestamped PCM through the native adapter. Device acceptance is separate. Do not run every ignored test on a personal desktop.

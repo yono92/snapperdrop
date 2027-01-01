@@ -144,18 +144,35 @@ fn verify(xml: &str, expected: Option<&Identity>) -> Result<()> {
 }
 
 pub(super) fn package(stage: &Path, identity: Option<&Identity>) -> Result<()> {
+    package_files(stage, identity, false)
+}
+
+pub(super) fn media_candidate(stage: &Path) -> Result<()> {
+    package_files(stage, None, true)
+}
+
+pub(super) fn package_files(stage: &Path, identity: Option<&Identity>, media: bool) -> Result<()> {
+    if media && identity.is_some() {
+        return Err(io::Error::other("Media builds must use a local test identity"));
+    }
+    let mut files = PAYLOAD.to_vec();
+    if media {
+        files.extend_from_slice(super::media::EXTRAS);
+    }
     let xml = manifest(identity)?;
     verify(&xml, identity)?;
     let dir = tempfile::tempdir()?;
     let root = dir.path().join("source");
     let check = dir.path().join("unpacked");
     fs::create_dir_all(root.join("Assets"))?;
-    for name in PAYLOAD {
+    for &name in &files {
         let base = if name.starts_with("Assets/") { Path::new("packaging/windows") } else { stage };
         fs::copy(base.join(name), root.join(name))?;
     }
     fs::write(root.join("AppxManifest.xml"), xml)?;
-    let (folder, filename) = if identity.is_some() {
+    let (folder, filename) = if media {
+        ("windows-media-localtest-x64", "SnapperDrop-Media-LocalTest-x64.msix")
+    } else if identity.is_some() {
         ("windows-store-x64", "SnapperDrop-Store-x64.msix")
     } else {
         ("windows-localtest-x64", "SnapperDrop-LocalTest-x64.msix")
@@ -164,7 +181,7 @@ pub(super) fn package(stage: &Path, identity: Option<&Identity>) -> Result<()> {
     run(Command::new("makeappx.exe").args(["pack", "/d"]).arg(&root).arg("/p").arg(&path).arg("/o"))?;
     run(Command::new("makeappx.exe").args(["unpack", "/p"]).arg(&path).arg("/d").arg(&check).arg("/o"))?;
     verify(&fs::read_to_string(check.join("AppxManifest.xml"))?, identity)?;
-    for name in PAYLOAD {
+    for &name in &files {
         if fs::read(root.join(name))? != fs::read(check.join(name))? {
             return Err(io::Error::other(format!("MSIX payload mismatch for {name}")));
         }

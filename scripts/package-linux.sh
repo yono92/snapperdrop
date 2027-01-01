@@ -59,13 +59,14 @@ Section: graphics
 Priority: optional
 Architecture: amd64
 Maintainer: SnapperDrop contributors <yono92@users.noreply.github.com>
-Depends: libc6 (>= 2.35), libgcc-s1, libxkbcommon0, libx11-6, libxcursor1, libxi6, libxrandr2, libwayland-client0, libvulkan1, libfontconfig1
-Recommends: ffmpeg, xdg-desktop-portal, libpipewire-0.3-0, xdg-utils
+Depends: libc6 (>= 2.35), libgcc-s1, libxkbcommon0, libx11-6, libxcursor1, libxi6, libxrandr2, libwayland-client0, libvulkan1, libfontconfig1, ffmpeg
+Recommends: xdg-desktop-portal, libpipewire-0.3-0, gstreamer1.0-tools, gstreamer1.0-pipewire, gstreamer1.0-plugins-good, xdg-utils
 Description: Capture screenshots and drag files to other desktop apps
  Local screenshot and screen recording utility. Test candidate.
 EOF
 dpkg-deb --root-owner-group --build tree "result/$deb"
 dpkg-deb --info "result/$deb" >/dev/null
+dpkg-deb --field "result/$deb" Depends | tr ',' '\n' | grep -Ex '[[:space:]]*ffmpeg[[:space:]]*' >/dev/null
 dpkg-deb --extract "result/$deb" unpacked
 cmp snapperdrop unpacked/usr/bin/snapperdrop
 mv tree/DEBIAN control

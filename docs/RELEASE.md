@@ -1,5 +1,7 @@
 # SnapperDrop 0.1.0 배포 절차
 
+See [FFmpeg delivery and redistribution checks](FFMPEG.md) before packaging video support. Keep the local Windows Media archives outside release and Store inputs.
+
 ## Four desktop channels
 
 [016](../specs/016-desktop-release/spec.md) adds three Unix targets. [Desktop verification](../.github/workflows/desktop.yml) runs on manual dispatch. It runs host tests, builds Windows GNU, checks both Apple targets and uploads temporary Windows, macOS and Linux test ZIPs. A candidate carries a distinct marker, cannot be signed by the release tool and never enables automatic checks. The workflow has read-only repository access and no signing credentials.

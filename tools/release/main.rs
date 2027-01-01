@@ -29,6 +29,7 @@ snapper-release msix windows-x64 NOTICES|--candidate [--identity PARTNER_JSON]
 snapper-release inspect CHANNEL DIRECTORY
 snapper-release sign CHANNEL DIRECTORY
 snapper-release assemble DIRECTORY
+snapper-release media-candidate windows-x64 FFMPEG_VENDOR_ZIP [--msix]
 snapper-release check-key
 snapper-release init-key (unpinned initial setup only)
 Channels: windows-x64, macos-arm64, macos-x64, linux-x64";
@@ -49,6 +50,14 @@ fn main() -> Result<()> {
     }
     #[cfg(windows)]
     if let [action, id, notice, options @ ..] = &args[..] {
+        if id == "windows-x64" && action == "media-candidate" {
+            let msix = match options {
+                [] => false,
+                [flag] if flag == "--msix" => true,
+                _ => return Err(io::Error::other(USAGE)),
+            };
+            return windows::media::bundle(Path::new(notice), msix);
+        }
         if id == "windows-x64" && (action == "pack" || action == "msix") {
             return windows::build(action == "msix", Path::new(notice), options);
         }

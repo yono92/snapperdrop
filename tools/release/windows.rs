@@ -1,5 +1,6 @@
 //! Native Windows packaging. The application and ordinary builds never run this module.
 mod authenticode;
+pub(super) mod media;
 mod msix;
 pub(super) mod resources;
 

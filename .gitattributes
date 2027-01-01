@@ -3,3 +3,6 @@
 *.ico binary
 # Keep the signed feed byte-for-byte identical to the release asset.
 updates/*.json -text
+# Bash and Python fixtures are also run directly from Windows worktrees under WSL.
+scripts/*.sh text eol=lf
+scripts/*.py text eol=lf

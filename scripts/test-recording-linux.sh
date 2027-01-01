@@ -60,7 +60,10 @@ echo "Thunar copied the MP4 byte for byte"
 finish
 
 # The optional audio test creates its own server with no physical inputs or outputs.
-if [[ ${SNAPPERDROP_VIRTUAL_AUDIO:-} != run ]];then exit 0;fi
+case ${SNAPPERDROP_VIRTUAL_AUDIO:-} in
+  run|sync) ;;
+  *) exit 0 ;;
+esac
 export PULSE_RUNTIME_PATH="$work/pulse" PULSE_STATE_PATH="$work/state"
 mkdir -p "$PULSE_RUNTIME_PATH" "$PULSE_STATE_PATH"
 export PULSE_SERVER="unix:$work/run/pulse-lab" SNAPPERDROP_PULSE_LAB="unix:$work/run/pulse-lab"
@@ -79,6 +82,32 @@ kill -0 "$pid"
 [[ $(pactl list short sources | wc -l) = 2 ]]
 pactl list short sources | grep virtualout.monitor
 pactl list short sources | grep virtualmic.monitor
+# Long mode timestamps the generated signals with the same clock as the flashes.
+if [[ $SNAPPERDROP_VIRTUAL_AUDIO == sync ]]; then
+export SNAPPERDROP_SYNC=run
+cargo test --locked --lib isolated_pulse_sync --no-run
+for device in virtualmic virtualout;do
+  python3 - "$device" <<'PY' | pacat --latency-msec=20 --playback --device="$device" --rate=48000 --channels=2 --format=s16le >/dev/null 2>&1 &
+import os,sys,struct,time,fcntl,signal
+signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+fcntl.fcntl(1,fcntl.F_SETPIPE_SZ,4096)
+amplitude=(-4800,0) if sys.argv[1]=='virtualmic' else (0,4800)
+pulse=struct.pack('<hh',*amplitude)*96+bytes(384*4)
+silence=bytes(480*4)
+previous=int(time.time())
+for n in range(64000):
+    now=int(time.time())
+    os.write(1, pulse if now!=previous else silence)
+    previous=now
+PY
+done
+sleep 3
+[[ $(pactl list short sink-inputs | wc -l) = 2 ]]
+cargo test --locked --lib isolated_pulse_sync -- --ignored --test-threads=1 --nocapture
+node scripts/verify-recording-sync.mjs "$SNAPPERDROP_VIDEO_SAMPLE"
+exit 0
+fi
+
 for device in virtualmic virtualout;do
   python3 - "$device" <<'PY' | pacat --latency-msec=20 --playback --device="$device" --rate=48000 --channels=2 --format=s16le &
 import signal,struct,sys

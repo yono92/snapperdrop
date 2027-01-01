@@ -19,7 +19,7 @@ Use a trusted [FFmpeg](https://ffmpeg.org/download.html) build with libx264, PNG
 | Desktop | Development path | Limits and dependencies |
 | --- | --- | --- |
 | Windows 11 x64 | Region, window and display. WASAPI playback and microphone endpoints. | A working capture device and control-window exclusion are required. Optional pointer and shortcut effects are burned into the video. Shortcut badges need an eligible focused control inside the target. |
-| macOS 13+ | Native ScreenCaptureKit adapter and screen recording permission. | Build on a Mac with Xcode tools. FFmpeg AVFoundation microphone input only. System audio is unavailable. Shortcut badges require Accessibility and Input Monitoring access. The native adapter and its effects still need testing on a Mac. |
+| macOS 13+ | Native ScreenCaptureKit adapter and screen recording permission. | Build on a Mac with Xcode tools. FFmpeg AVFoundation microphone input only. System audio is unavailable. Shortcut badges require Accessibility and Input Monitoring access. Live screen access, device permissions and input effects still need an interactive Mac session. |
 | Linux X11 | Region, window and monitor. Optional cursor and click effects. No shortcut badges. | Requires XRandR and a composited window for window capture. Audio requires FFmpeg PulseAudio input. |
 | Linux Wayland | Confirm a single window or monitor in the desktop portal. | Requires ScreenCast, PipeWire and GStreamer with `gst-launch-1.0`, `pipewiresrc`, `videoconvert` and `pngenc`. The system pointer is optional if the portal offers it. No region, custom cursor, click or shortcut effects. Test on each compositor. |
 
@@ -27,7 +27,7 @@ A recording can contain up to nine million input pixels. Use a smaller target or
 
 ## Pointer and shortcut effects
 
-Turn on **Click ripples**, **Highlight cursor** or **Show shortcuts** for one recording. Open **Pointer and keys** to choose a size, gold/mint/pink accent, opacity (50/80/100%), duration (0.5/1.0/1.8 seconds) and bottom-left, center or right position for shortcut badges. These style choices persist. Each input switch starts off. A left click uses the accent, a right click uses orange, and a second press of the same button within 450 ms and six pixels adds a second ring. Very brief presses between captured frames can be missed.
+Turn on **Click ripples**, **Highlight cursor** or **Show shortcuts** for one recording. Open **Pointer and keys** to choose a size, gold/mint/pink accent, opacity (50/80/100%), duration (0.5/1.0/1.8 seconds) and bottom-left, center or right position for shortcut badges. These style choices persist. Each input switch starts off. A left click uses the accent, a right click uses orange, and a second press of the same button within 450 ms and six pixels adds a second ring. Brief presses between samples can be missed. X11 samples clicks independently of the video frame rate.
 
 Windows can show Ctrl+C, V, Z, X, Y, A, S and F combinations, Alt+Left/Right, Enter, Esc, Tab and arrows. The Mac adapter uses Command equivalents including Command+Shift+Z for redo. Badges require a supported, focused, non-editing control such as a list item, a tree or a button. The renderer clears the badge when eligibility is lost. It never displays ordinary typing or reads clipboard contents. **This protects only the badge.** Text and secrets visible on the screen can still be recorded. Review the output before sharing. A delayed audio source can leave gaps. Check playback if you see an audio warning.
 
@@ -51,7 +51,7 @@ Windows 테스트 폴더의 파일을 함께 두세요. GitHub 미리보기 7과
 ### 포인터와 키 표시
 
 - 녹화할 때 **클릭 파동**, **커서 강조**, **단축키 표시**를 각각 켭니다. 효과는 영상에 남고 다음 녹화에서 다시 꺼집니다. **포인터와 키 표시**를 펼치면 크기, 강조색, 불투명도, 지속 시간, 키 위치를 정할 수 있습니다. 스타일은 다음 실행에도 유지됩니다.
-- 왼쪽 클릭은 선택한 강조색, 오른쪽은 주황색입니다. 같은 버튼을 450ms 안에 6픽셀 이내에서 한 번 더 누르면 파동이 두 겹으로 보입니다. 프레임 사이의 짧은 입력은 빠질 수 있습니다.
+- 왼쪽 클릭은 선택한 강조색, 오른쪽은 주황색입니다. 같은 버튼을 450ms 안에 6픽셀 이내에서 한 번 더 누르면 파동이 두 겹으로 보입니다. 감지 주기보다 짧은 입력은 빠질 수 있습니다. X11에서는 녹화 프레임 속도와 별개로 클릭을 감지합니다.
 - Windows에서는 지원되는 목록·트리·버튼 등에 포커스가 있을 때 Ctrl+C·V·Z·X·Y·A·S·F, Alt+좌우, Enter, Esc, Tab, 방향키를 표시합니다. macOS의 Command 조합은 실제 Mac에서 검증이 필요합니다. 일반 문자와 텍스트 입력란은 키 표시에서 제외합니다. **화면에 보이는 민감한 내용은 영상에 그대로 들어갈 수 있습니다.**
 - Linux X11은 커서와 클릭 효과를 제공합니다. Wayland에서는 포털이 허용한 기본 커서만 표시합니다. Linux 키 표시는 지원하지 않습니다. 오디오 지연 경고가 뜨면 구간 끝과 재개 직후에 소리가 빠지지 않았는지 확인하세요.
 

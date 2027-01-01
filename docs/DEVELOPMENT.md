@@ -1,6 +1,6 @@
 # Building SnapperDrop
 
-Preview 6 provides Windows 11 x64 and experimental Linux x64 ZIPs. See [macOS and Linux](#macos-and-linux-development) for host requirements and development builds.
+Preview 7 provides Windows 11 x64 and experimental Linux x64 ZIPs. See [macOS and Linux](#macos-and-linux-development) for host requirements and development builds.
 
 ## Windows
 
@@ -18,24 +18,56 @@ Quit other versions from the tray before testing. The default action opens the m
 For the complete suite, use a Windows desktop with graphics support and the [local FFmpeg dependencies](RECORDING.md#local-requirements). The ignored tests draw synthetic cards in both languages, capture two overlapping test windows and temporarily register Ctrl + Alt + Shift + F5 and F6. They do not read user applications. Run them serially.
 
 ```powershell
-cargo test --locked --all-features -- --include-ignored --test-threads=1
+cargo test --locked --all-features -- --include-ignored --test-threads=1 --skip windows_local_audio_smoke --skip published_windows_restart --skip local_ocr_process
 ```
 
 The renderer writes images under `artifacts/009-windows/{en,ko}` and `artifacts/010-windows/{en,ko}`. Keep user screenshots out of fixtures. See [platform checks and next steps](ROADMAP.md) and the [release checklist](RELEASE.md).
 
 ## Recording tests
 
-Set `SNAPPERDROP_FFMPEG` to the absolute path of a trusted FFmpeg executable if it is outside PATH. The synthetic tests use generated frames and two PCM impulses. They never open a microphone or capture desktop audio. Run these commands with a fresh output directory if you want to keep the samples. Reusing a directory replaces test files with the same names.
+Use a local FFmpeg build with libx264, AAC, PNG and GIF support. Set `SNAPPERDROP_FFMPEG` to its absolute path if needed. The verification scripts use Node and ffprobe alongside FFmpeg. Set `SNAPPERDROP_FFPROBE` if they live in different directories.
+
+### Synthetic media and endurance
+
+Create a fresh directory for each run. These commands exclude the physical audio test, even if a previous shell left the opt-in variable set. The short suite includes 10 seconds of video, a five-second pause and 10 seconds of video. Other cases exercise static-frame audio review, silent export, trim, GIF, pointer effects and shortcut badges.
 
 ```powershell
 $env:SNAPPERDROP_VIDEO_SAMPLE = (New-Item -ItemType Directory -Path "artifacts/recording-$([guid]::NewGuid())").FullName
-cargo test --locked --release --lib storage::video::tests -- --include-ignored --test-threads=1 --nocapture
+cargo test --locked --release --lib storage::video::tests -- --include-ignored --test-threads=1 --nocapture --skip windows_local_audio_smoke --skip isolated_pulse --skip continuous_half_hour --skip rate_quality_matrix
+node scripts/verify-recording.mjs "$env:SNAPPERDROP_VIDEO_SAMPLE/pause-1080p.mp4"
 cargo test --locked --features card-preview --lib preview_video_story -- --ignored --test-threads=1
 cargo test --locked --test mcp_stdio
-ffprobe -v error -show_entries stream=codec_name,width,height,avg_frame_rate,duration,nb_frames "$env:SNAPPERDROP_VIDEO_SAMPLE/pause-1080p.mp4"
 ```
 
-The last command requires ffprobe on PATH. The 1080p pattern changes color after a five-second pause. Ten black or white squares in the top left encode the input sequence number from least to most significant bit. Repeated numbers expose duplicated frames even when the MP4 reports 30 FPS. See [test results](../specs/019-screen-recording/results.md).
+The optional runs take approximately 39 minutes in sequence. The [decoder](../scripts/verify-recording.mjs) checks the codec, geometry, frame rate, duration, frame count and the visible binary counter in every frame. It reports repeated frames and fails if the effective rate is outside ±5%. These tests measure the encoder with generated frames. Measure desktop acquisition separately.
+
+```powershell
+try {
+  $env:SNAPPERDROP_ENDURANCE = "run"
+  cargo test --locked --release --lib continuous_half_hour -- --ignored --nocapture
+  node scripts/verify-recording.mjs "$env:SNAPPERDROP_VIDEO_SAMPLE/endurance.mp4"
+  $env:SNAPPERDROP_MATRIX = "run"
+  cargo test --locked --release --lib rate_quality_matrix -- --ignored --nocapture
+  $samples = Get-ChildItem -LiteralPath $env:SNAPPERDROP_VIDEO_SAMPLE -Filter "matrix-*.mp4" | Select-Object -ExpandProperty FullName
+  if (@($samples).Count -ne 9) { throw "Incomplete recording matrix" }
+  node scripts/verify-recording.mjs @samples
+} finally {
+  Remove-Item Env:SNAPPERDROP_ENDURANCE, Env:SNAPPERDROP_MATRIX -ErrorAction SilentlyContinue
+}
+```
+
+### Desktop integration
+
+- **Windows**. Run `cargo test --locked --lib shell_folder_accepts_video -- --ignored` to exercise a temporary folder's Shell drop target. With `SNAPPERDROP_WGC_MOVIE=run`, `cargo test --locked --lib occluded_synthetic_window -- --ignored --nocapture` also records the covered test window through Windows Graphics Capture, pauses for one second, then checks the decoded MP4 on both sides of the pause. It needs an interactive desktop. The picker and a physical drag still need separate checks.
+- **macOS**. In [Desktop verification](../.github/workflows/desktop.yml), enable `mac_tests_only` to run on Apple Silicon and Intel without uploading packages. The [native fixture](../tests/macos-recording.m) passes a padded Core Video buffer through the ScreenCaptureKit delegate. The jobs check host architecture, run tests, open an app card and encode synthetic clips. They do not grant screen, microphone or accessibility permissions.
+- **Linux X11**. Run `bash scripts/test-recording-linux.sh` under an unprivileged account with Xvfb, xauth, dbus-run-session, xdotool, Firefox, Thunar, coreutils and FFmpeg. The script uses a private display, a fresh offline browser profile and a local [drop receiver](../tests/video-drop.html). It checks one MP4 by SHA-256 in Firefox and compares the copy in Thunar byte for byte. Use the printed temporary directory to inspect generated samples.
+- **Linux virtual audio**. Install PulseAudio, pactl, pacat and Python 3. Prefix that script with `SNAPPERDROP_VIRTUAL_AUDIO=run` for short channel-isolation checks or `SNAPPERDROP_VIRTUAL_AUDIO=sync` for the ten-minute test. Both use an isolated server with only two null sinks. Long mode runs four independent sessions with a 1.25-second pause in the middle. The [sync verifier](../scripts/verify-recording-sync.mjs) compares flashes to impulses at the beginning, before and after resuming, and near the end. It checks for unexpected channels and a maximum absolute offset of 100 ms. Never point the lab tests at a personal desktop or audio server.
+
+### Interactive acceptance
+
+Use generated patterns and a disposable folder. Exercise the [acceptance checklist](../specs/019-screen-recording/tasks.md) on each supported desktop. Confirm that ordinary typing, editable controls and password fields never produce badges. Check left, right and double clicks, scope boundaries, pause and resume, loss of focus and permission revocation. Verify the saved movie in a separate player. For browser testing, open the receiver locally with the expected SHA-256 in the URL fragment and drop the MP4 from the card.
+
+The ignored Windows test `windows_local_audio_smoke` uses real devices only when explicitly enabled. Get consent for each source and time window before using it. Never include user audio, private frames or temporary media in a commit. See the [verification record](../specs/019-screen-recording/results.md) for measured results and remaining checks.
 
 ## Release tooling
 

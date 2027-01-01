@@ -155,6 +155,50 @@ impl Window {
 #[cfg(test)]
 mod tests {
     use super::*;
+    // Exercise the post-picker recording path on this test's white window
+    // only. No desktop, pointer effects, keyboard or audio inputs are opened.
+    fn verify_occluded_movie(target: Window) {
+        use crate::storage::video::{preview, Options, Session, Stage};
+        use std::time::{Duration, Instant};
+        let screens = crate::platform::capture::screens().unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let session = Session::new(19, Options::default());
+        let clock = session.clone();
+        let timer = std::thread::spawn(move || {
+            let start = Instant::now();
+            while clock.stage() == Stage::Selecting {
+                assert!(start.elapsed() < Duration::from_secs(5));
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            assert!(clock.change(Stage::Live));
+            std::thread::sleep(Duration::from_secs(5));
+            assert!(clock.change(Stage::Paused));
+            std::thread::sleep(Duration::from_secs(1));
+            assert!(clock.change(Stage::Live));
+            std::thread::sleep(Duration::from_secs(5));
+            clock.stop();
+        });
+        let movie = super::super::video::record_selection(
+            super::super::Target::Window(target),
+            screens,
+            &session,
+            root.path(),
+        )
+        .unwrap();
+        timer.join().unwrap();
+        assert!(!movie.sound && !movie.interrupted);
+        assert!((movie.duration.as_secs_f64() - 10.).abs() < 0.25);
+        for ms in [500, 4800, 5200, 9500] {
+            let png = preview(&movie, Duration::from_millis(ms)).unwrap();
+            let img = image::load_from_memory(&png).unwrap().into_rgb8();
+            // The right half of the selected window is behind a black window.
+            for x in [img.width() / 4, 3 * img.width() / 4] {
+                assert!(img.get_pixel(x, img.height() / 2).0.iter().all(|v| *v > 240));
+            }
+        }
+        eprintln!("WGC occluded MP4 {:?}, passed both sides of pause", movie.duration);
+    }
+
     #[test]
     #[ignore = "Windows 11 대화형 세션에서 합성 창 두 개로 실제 WGC를 확인한다"]
     fn occluded_synthetic_window_uses_its_own_pixels() {
@@ -208,8 +252,13 @@ mod tests {
                 };
                 assert_eq!(target.process, std::process::id());
                 assert_eq!(target.rect.right - target.rect.left, 240);
+                let record = captured.is_empty()
+                    && std::env::var("SNAPPERDROP_WGC_MOVIE").as_deref() == Ok("run");
                 let worker = std::thread::spawn(move || {
                     SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+                    if record {
+                        verify_occluded_movie(target);
+                    }
                     if crate::storage::video::available() {
                         let stream = super::super::frame::Stream::start(target,true)?;
                         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);

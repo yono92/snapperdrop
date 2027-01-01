@@ -190,6 +190,15 @@ pub(crate) fn video(
     let selected = choose(&screens, false, mode)?;
     capture::wait_for_hide()?;
     check_layout(&screens)?;
+    record_selection(selected, screens, session, dir)
+}
+
+pub(super) fn record_selection(
+    selected: Target,
+    screens: Vec<Screen>,
+    session: &Session,
+    dir: &Path,
+) -> Result<Arc<Movie>, Code> {
     let mut stream = None;
     let mut overlay = Overlay::default();
     let mut clean = None;

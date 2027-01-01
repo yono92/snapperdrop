@@ -672,3 +672,79 @@ fn rate_quality_matrix() {
         }
     }
 }
+
+// Paired wall-clock flashes and sound impulses on private virtual devices only.
+#[test]
+#[cfg(target_os = "linux")]
+#[ignore = "AT-07. Requires an isolated PulseAudio server and timed signals over ten minutes"]
+fn isolated_pulse_sync() {
+    let Ok(socket) = std::env::var("SNAPPERDROP_PULSE_LAB") else {
+        return;
+    };
+    if std::env::var("SNAPPERDROP_SYNC").as_deref() != Ok("run") {
+        return;
+    }
+    assert!(socket.starts_with("unix:/tmp/snapper-recording.") && socket.ends_with("/run/pulse-lab"));
+    assert_eq!(std::env::var("PULSE_SERVER").unwrap(), socket);
+    let path = std::path::PathBuf::from(std::env::var_os("SNAPPERDROP_VIDEO_SAMPLE").unwrap());
+    let configs = [
+        ("silent", false, false),
+        ("mic", true, false),
+        ("output", false, true),
+        ("mix", true, true),
+    ];
+    thread::scope(|scope| {
+        for (name, microphone, system) in configs {
+            let dest = path.join(format!("sync-{name}.mp4"));
+            scope.spawn(move || {
+                let temp = tempfile::tempdir().unwrap();
+                let session = Session::new(
+                    1,
+                    Options {
+                        microphone,
+                        system,
+                        ..Default::default()
+                    },
+                );
+                let ctl = session.clone();
+                let worker = thread::spawn(move || {
+                    while ctl.stage() == Stage::Selecting {
+                        thread::sleep(Duration::from_millis(5));
+                    }
+                    assert!(ctl.change(Stage::Live));
+                    thread::sleep(Duration::from_secs(300));
+                    assert!(ctl.change(Stage::Paused));
+                    thread::sleep(Duration::from_millis(1250));
+                    assert!(ctl.change(Stage::Live));
+                    thread::sleep(Duration::from_secs(300));
+                    ctl.stop();
+                });
+                let dark = RgbaImage::from_pixel(160, 90, Rgba([16, 16, 16, 255]));
+                let light = RgbaImage::from_pixel(160, 90, Rgba([232, 232, 232, 255]));
+                let movie = session
+                    .capture(temp.path(), |live| {
+                        let now = std::time::SystemTime::now()
+                            .duration_since(std::time::UNIX_EPOCH)
+                            .unwrap();
+                        Ok(live.then(|| {
+                            if now.subsec_millis() < 200 {
+                                light.clone()
+                            } else {
+                                dark.clone()
+                            }
+                        }))
+                    })
+                    .unwrap();
+                worker.join().unwrap();
+                std::fs::copy(&movie.path, dest).unwrap();
+                eprintln!(
+                    "{name}: {:?}, delayed audio={}, delayed video={}",
+                    movie.duration, movie.audio_late, movie.dropped
+                );
+                assert!(!movie.interrupted && !movie.audio_late);
+                assert_eq!(movie.sound, microphone || system);
+                assert!((movie.duration.as_secs_f64() - 600.0).abs() < 0.15);
+            });
+        }
+    });
+}

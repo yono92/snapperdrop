@@ -85,7 +85,7 @@
 
 ### 미리보기 9 시험판
 
-[녹화 사용법](docs/RECORDING.md#한국어) · [도움말과 문제 해결](docs/SUPPORT.md#한국어) · [운영체제별 검증](specs/020-production-readiness/results.md) · [출시 전 검사](specs/021-release-readiness/results.md) · [FFmpeg 제공 방식](docs/FFMPEG.md#한국어)
+[녹화 사용법](docs/RECORDING.md#한국어) · [도움말과 문제 해결](docs/SUPPORT.md#한국어) · [운영체제별 검증](specs/020-production-readiness/results.md) · [출시 전 검사](specs/022-release-verification/results.md) · [FFmpeg 제공 방식](docs/FFMPEG.md#한국어)
 
 기본 카드에서 **F1**을 누르면 첫 안내를 다시 보거나 임시 파일 정리와 진단 보고서 저장을 할 수 있습니다. FFmpeg를 설치하면 MP4와 WebM으로 녹화하고 영상 카드를 끌어다 놓을 수 있습니다. MP4는 소프트웨어 인코딩이 기본이며 녹화 전 하드웨어 가속을 시험할 수 있습니다. Linux X11은 선택한 창의 단축키 표시를, Wayland는 포털로 공유한 모니터의 가장자리 자르기를 지원합니다. 공개 미리보기 7 ZIP과 기존 Store 제출본에는 이 기능이 없습니다.
 

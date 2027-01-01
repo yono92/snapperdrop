@@ -79,7 +79,7 @@ Choose **… → Capture tools** to pin the last image, join overlapping capture
 
 ### Preview 9 test builds
 
-[Recording guide](docs/RECORDING.md) · [Help and troubleshooting](docs/SUPPORT.md) · [Verification by platform](specs/020-production-readiness/results.md) · [Release checks](specs/021-release-readiness/results.md) · [FFmpeg packages](docs/FFMPEG.md)
+[Recording guide](docs/RECORDING.md) · [Help and troubleshooting](docs/SUPPORT.md) · [Verification by platform](specs/020-production-readiness/results.md) · [Release checks](specs/022-release-verification/results.md) · [FFmpeg packages](docs/FFMPEG.md)
 
 Press **F1** on the main card to reopen the guide, review temporary files or save a diagnostic report. With a local FFmpeg installation, record and drag MP4 or WebM clips. MP4 uses software encoding by default and can test hardware encoders before recording. On Linux, X11 can show verified shortcuts for a selected window. Wayland can crop a monitor shared through the desktop portal. The published Preview 7 ZIPs and the previous Store submission do not include the video recorder.
 

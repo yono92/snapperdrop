@@ -1,5 +1,11 @@
 # Platform status and release checks
 
+## Production readiness in development
+
+[020 · English scope](../specs/020-production-readiness/spec.en.md) · [한국어](../specs/020-production-readiness/spec.md) · [Implementation plan](../specs/020-production-readiness/plan.md) · [Acceptance checklist](../specs/020-production-readiness/tasks.md)
+
+The [Preview 9 test results](../specs/020-production-readiness/results.md) track onboarding, diagnostics, storage cleanup, release notes, issue templates, regression testing and accessibility. The same build includes hardware encoding, WebM, Linux AppImage and DEB packages, and macOS system audio. Candidate tests and interactive acceptance are tracked separately. Public release remains on hold.
+
 ## Screen recording in development
 
 [019 · Screen recording and MP4 drag and drop](../specs/019-screen-recording/spec.en.md) · [한국어](../specs/019-screen-recording/spec.md) · [Acceptance tests](../specs/019-screen-recording/tasks.md)

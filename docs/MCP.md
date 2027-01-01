@@ -31,7 +31,7 @@ Preview 7 has five screenshot tools. The recording development build adds a sixt
 | `capture_screen` | Capture one selected monitor on Windows or X11, the main display on macOS or potentially all displays on Wayland. Check the prompt before starting. |
 | `get_latest_capture` | Review the last image in the newest unexpired group. Requires recent access. |
 | `get_capture_group` | Review the entire newest group in order, up to five images. Requires both recent and group access. |
-| `request_video_review` | [Recording development builds](RECORDING.md) only. Requires video opt-in and the visible completed MP4 card. Review the selected range as an MP4 or up to five frames. |
+| `request_video_review` | [Recording development builds](RECORDING.md) only. Requires video opt-in and the visible completed MP4 or WebM card. Review the selected range as an MP4 or up to five frames. |
 
 A fresh MCP capture bypasses SnapperDrop history, automatic archives and clipboard. The OS or a capture portal may create its own file. To mask sensitive information, cancel, capture normally, apply the edit and request the latest image. Confirm the edited result before sharing. The requesting process runs under your account. SnapperDrop cannot verify which AI service receives the result. That service may store or upload it.
 
@@ -44,7 +44,7 @@ A fresh MCP capture bypasses SnapperDrop history, automatic archives and clipboa
 
 ## 한국어
 
-[화면 녹화 개발판](RECORDING.md#한국어)에는 여섯 번째 도구인 `request_video_review`가 있습니다. 녹화를 시작할 수 없으며, 영상 공유를 따로 켜고 MP4 카드를 열어 구간을 선택해야 합니다. 검토한 MP4나 최대 5장의 프레임만 한 번 전송합니다. 소리는 기본 제외합니다.
+[화면 녹화 개발판](RECORDING.md#한국어)에는 여섯 번째 도구인 `request_video_review`가 있습니다. 녹화를 시작할 수 없으며, 영상 공유를 따로 켜고 MP4 또는 WebM 카드를 열어 구간을 선택해야 합니다. 검토한 MP4나 최대 5장의 프레임만 한 번 전송합니다. 소리는 기본 제외합니다.
 
 Windows와 Linux 미리보기 7의 **설정 → AI 연동 (MCP)** 메뉴에서 사용할 수 있습니다. 이전 미리보기와 기존 Store 제출본에는 들어 있지 않습니다.
 

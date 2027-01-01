@@ -23,6 +23,31 @@ cargo test --locked --all-features -- --include-ignored --test-threads=1 --skip 
 
 The renderer writes images under `artifacts/009-windows/{en,ko}` and `artifacts/010-windows/{en,ko}`. Keep user screenshots out of fixtures. See [platform checks and next steps](ROADMAP.md) and the [release checklist](RELEASE.md).
 
+## Preview 9 verification
+
+Start with `cargo test --locked --workspace --all-features`. The desktop workflow runs this on pull requests, main and the weekly schedule. Desktop transfers, private PipeWire, package checks and Windows codec tests run outside pull requests. The Mac SDK test feeds generated BGRA and timestamped PCM through the native adapter. Device acceptance is separate. Do not run every ignored test on a personal desktop.
+
+The following checks use generated data. Set `SNAPPERDROP_FFMPEG` to an absolute path with H.264, VP9, AAC and Opus support. The render matrix also needs a graphics backend and writes 2× samples under `artifacts/020`.
+
+```sh
+cargo test --locked --all-features --lib support_dpi_matrix -- --ignored
+cargo test --locked --all-features --lib webm_ -- --ignored --test-threads=1
+cargo test --locked --all-features --lib compare_encoder_throughput -- --ignored --nocapture
+```
+
+On x86-64 Linux, use an empty destination and a trusted unmodified AppImage type-2 runtime. The packaging script pins asset 657374641 by SHA-256. Install Python 3, squashfs-tools, desktop-file-utils and dpkg. The isolated installation test ignores dependency resolution in its temporary root. Also test a normal package installation in a fresh VM before distribution.
+
+```sh
+cargo run --locked --features release-tools --bin snapper-release -- pack linux-x64 --candidate
+bash scripts/package-linux.sh artifacts/candidates/0.1.0-preview.9/linux-x64 /path/to/runtime-x86_64 artifacts/preview9-linux
+SNAPPERDROP_X11_TEST=1 bash scripts/test-linux-packages.sh artifacts/preview9-linux
+SNAPPERDROP_WEBM_TEST=1 bash scripts/test-recording-linux.sh
+```
+
+The optional X11 check needs Xvfb, xauth, dbus-run-session, xdotool, fonts and a working Vulkan backend. It uses a temporary home to exercise the first launch, diagnostic export failure and retry, an older settings version, a newer settings version and a corrupt file. To test an extracted ZIP directly, run `bash scripts/test-support-linux.sh /path/to/snapperdrop`.
+
+The scripts create test candidates. Before public release, review bundled notices and runtime redistribution, verify installation, access permissions and upgrades on clean machines and follow [the release checklist](RELEASE.md). See [020 results](../specs/020-production-readiness/results.md) for exclusions.
+
 ## Recording tests
 
 Use a local FFmpeg build with libx264, AAC, PNG and GIF support. Set `SNAPPERDROP_FFMPEG` to its absolute path if needed. The verification scripts use Node and ffprobe alongside FFmpeg. Set `SNAPPERDROP_FFPROBE` if they live in different directories.
@@ -134,6 +159,8 @@ cargo build --release --locked
 | `--fixtures=3` | 디버그 빌드에서만 합성 PNG 1~5장으로 드래그 시험 |
 
 ## 테스트
+
+미리보기 9의 합성 미디어, 배율별 화면, Linux 패키지 검사 명령은 [위의 실행 절차](#preview-9-verification)를 참고하세요. 장치 입력은 별도로 동의를 받은 경우만 시험합니다. 실제 사용자의 화면이나 소리가 있을 수 있는 환경에서는 무시된 시험 전체를 일괄 실행하지 마세요.
 
 ```powershell
 cargo test --locked

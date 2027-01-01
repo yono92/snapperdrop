@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Test only in a throwaway root. Never install packages into the host.
 set -euo pipefail
+scripts=$(cd "$(dirname "$0")" && pwd)
 dir=$(realpath "${1:?Pass the directory containing the DEB and AppImage}")
 (cd "$dir" && sha256sum -c SHA256SUMS.txt)
 work=$(mktemp -d)
@@ -34,6 +35,10 @@ for p in [pathlib.Path("squashfs-root/AppRun").resolve(), pathlib.Path(sys.argv[
     print([v["name"] for v in r[1]["result"]["tools"]],r[2]['error']['code'])
     assert len(r[1]['result']['tools'])==6 and r[2]['error']['code']==-32602
 PY
+if [[ ${SNAPPERDROP_X11_TEST:-} == 1 ]]; then
+  bash "$scripts/test-support-linux.sh" "$PWD/squashfs-root/AppRun"
+  bash "$scripts/test-support-linux.sh" "$root/usr/bin/snapperdrop"
+fi
 isolated_dpkg --remove snapperdrop
 test ! -e "$root/usr/bin/snapperdrop"
 grep -Fxq 'preserve me' "$root/home/test/Captures/example.mp4"

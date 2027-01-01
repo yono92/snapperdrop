@@ -71,6 +71,10 @@ Open **Settings → Windows integration** from the card or tray. Both features a
 
 ![Windows integration settings](assets/windows-en.png)
 
+### Local MCP integration · Development builds
+
+Use **Settings → AI integration (MCP)** to connect an AI client. Review a fresh capture or a recent group before sharing it once. The feature is off by default. [Connect a local client](docs/MCP.md)
+
 ## What stays on your PC
 
 - The last five groups are available for up to ten minutes after the last shot in each group. Closing the card leaves the app running. Quitting clears the list.

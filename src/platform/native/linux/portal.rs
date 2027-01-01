@@ -43,6 +43,7 @@ fn explicit_target(
         CaptureTarget::Area => AvailableTargets::AREA,
         CaptureTarget::Window => AvailableTargets::WINDOW,
         CaptureTarget::Screen => AvailableTargets::SCREEN,
+        CaptureTarget::DesktopPicker => return Err(Code::InvalidSelection),
     };
     (version >= 3 && supported.contains(requested)).then_some(requested).ok_or(Code::AreaUnavailable)
 }
@@ -54,8 +55,15 @@ async fn request(target: CaptureTarget) -> Result<PathBuf, Code> {
         Error::Zbus(_) => Code::AreaUnavailable,
         _ => fault(e),
     })?;
-    let requested = explicit_target(proxy.version(), proxy.available_targets().await.map_err(fault)?, target)?;
-    let options = ScreenshotOptions::default().set_target(requested);
+    // v2 only offers an interactive hint, with no way to force a specific target.
+    // Never silently broaden an area or window request to this separate option.
+    let options = if target == CaptureTarget::DesktopPicker && proxy.version() >= 2 {
+        ScreenshotOptions::default().set_interactive(true)
+    } else {
+        if proxy.version() < 3 { return Err(Code::AreaUnavailable); }
+        let requested = explicit_target(proxy.version(), proxy.available_targets().await.map_err(fault)?, target)?;
+        ScreenshotOptions::default().set_target(requested)
+    };
     let response = proxy.screenshot(None, options).await.map_err(fault)?.response().map_err(fault)?;
     local_path(response.uri().as_str())
 }

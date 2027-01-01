@@ -1,4 +1,8 @@
 mod bundle;
+pub(crate) mod exports;
+pub(crate) mod scroll;
+#[cfg(any(windows, target_os = "linux"))]
+pub(crate) mod series;
 pub(crate) mod composition;
 pub mod cleanup;
 
@@ -24,8 +28,8 @@ const FIXTURES: [&[u8]; LIMIT] = [
 #[derive(Clone)]
 struct Stored {
     png_ref: PathBuf,
-    thumbnail: Vec<u8>,
-    preview: Vec<u8>,
+    thumbnail: Arc<[u8]>,
+    preview: Arc<[u8]>,
     dimensions: (u32, u32),
     stamp: cleanup::Stamp,
 }
@@ -117,17 +121,24 @@ mod tests {
     }
 }
 
-fn png_preview(image: &DynamicImage, width: u32, height: u32) -> io::Result<Vec<u8>> {
+fn png_preview(image: &DynamicImage) -> io::Result<Arc<[u8]>> {
     let mut bytes = Cursor::new(Vec::new());
-    image.thumbnail(width.min(image.width()), height.min(image.height()))
-        .write_to(&mut bytes, ImageFormat::Png).map_err(io::Error::other)?;
-    Ok(bytes.into_inner())
+    image.write_to(&mut bytes, ImageFormat::Png).map_err(io::Error::other)?;
+    Ok(bytes.into_inner().into())
 }
 
 fn publish(session: &cleanup::Session, i: usize, image: DynamicImage, fixture: Option<&[u8]>) -> io::Result<Stored> {
     if image.width() == 0 || image.height() == 0 { return Err(io::ErrorKind::InvalidData.into()); }
-    let thumbnail = png_preview(&image, 720, 480)?;
-    let preview = png_preview(&image, 180, 120)?;
+    let (thumbnail, preview) = {
+        let small = image.thumbnail(720.min(image.width()), 480.min(image.height()));
+        let thumbnail = png_preview(&small)?;
+        let preview = if small.width() <= 180 && small.height() <= 120 {
+            thumbnail.clone()
+        } else {
+            png_preview(&small.thumbnail(180, 120))?
+        };
+        (thumbnail, preview)
+    };
     let path = session.path(i);
     let mut temp = cleanup::stage(&path)?;
     if let Some(original) = fixture {
@@ -203,7 +214,7 @@ impl Store {
         Self::build(root, |next| next.copy_from(self, Some(index))).map(Some)
     }
 
-    fn open(&self, i: usize) -> Result<File, Code> {
+    pub(crate) fn open(&self, i: usize) -> Result<File, Code> {
         let record = self.files.get(i).ok_or(Code::InvalidSelection)?;
         if !self.session.valid() || record.png_ref != self.session.path(i)
             || !record.stamp.matches(&record.png_ref) {
@@ -235,7 +246,7 @@ impl Store {
     }
 
     pub fn thumbnail(&self, i: usize) -> Result<Vec<u8>, Code> {
-        self.files.get(i).map(|p| p.thumbnail.clone()).ok_or(Code::InvalidSelection)
+        self.files.get(i).map(|p| p.thumbnail.to_vec()).ok_or(Code::InvalidSelection)
     }
 
     pub fn release(&self, holds: &[Duration], now: Instant) -> Option<cleanup::Retained> {

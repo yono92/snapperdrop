@@ -1,3 +1,4 @@
+mod ai;
 mod card;
 mod editor;
 mod shortcuts;
@@ -10,6 +11,7 @@ mod integration;
 #[cfg(test)]
 mod tests;
 mod tray;
+mod tools;
 mod updates;
 mod work;
 
@@ -116,6 +118,9 @@ impl CardWindow {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Page {
     Main,
+    Ai,
+    AiRequest,
+    Tools,
     #[cfg(unix)]
     Pick(bool),
     History,
@@ -131,7 +136,9 @@ enum Page {
 
 #[derive(Clone)]
 enum Control {
+    Ai(ai::Intent),
     Menu(bool),
+    Tool(tools::Action),
     Capture(bool),
     #[cfg(unix)]
     Pick(native::CaptureTarget),
@@ -163,6 +170,9 @@ struct Startup {
 }
 
 struct Trial {
+    mcp: Option<ai::Pending>,
+    mcp_failed: bool,
+    tools: tools::State,
     root: PathBuf,
     book: Library,
     card: CardWindow,
@@ -180,7 +190,6 @@ struct Trial {
     last_input: Instant,
     deferred: Option<Action>,
     capture_after_close: Option<u64>,
-    #[cfg(unix)]
     capture_target: native::CaptureTarget,
     work: Option<(u64, work::Kind)>,
     tray: bool,
@@ -203,6 +212,12 @@ struct Trial {
 
 #[derive(Clone)]
 enum Message {
+    AiRequest(Result<crate::mcp::Request, ()>),
+    AiPreview(u64, Result<Arc<ai::Preview>, Code>),
+    PinDrag(window::Id),
+    Text(u64, Result<String, Code>),
+    SavedCapture(u64, work::ResultData, bool),
+    Recorded(u64, Result<Option<Arc<image::RgbaImage>>, Code>),
     Ready(window::Id),
     MoveCard(Key),
     Press(Key, u64, Target),
@@ -295,6 +310,9 @@ impl Trial {
         let (tray, keys) = start.desktop.as_ref().map(|d| (d.tray, d.keys)).unwrap_or_default();
 
         let mut state = Self {
+            mcp: None,
+            mcp_failed: false,
+            tools: tools::State::default(),
             root,
             book,
             card,
@@ -312,7 +330,6 @@ impl Trial {
             deferred: None,
             work: None,
             capture_after_close: None,
-            #[cfg(unix)]
             capture_target: native::CaptureTarget::Area,
             tray,
             popup: None,
@@ -389,7 +406,10 @@ impl Trial {
         } else {
             input
         };
-        if !recovering && self.jobs.is_empty() && self.held.is_empty() {
+        let input = if self.desktop.is_some() && self.prefs.mcp_enabled && !self.mcp_failed {
+            Subscription::batch([input, Subscription::run(crate::mcp::listen).map(Message::AiRequest)])
+        } else { input };
+        if !recovering && self.mcp.is_none() && self.jobs.is_empty() && self.held.is_empty() {
             input
         } else {
             Subscription::batch([input, iced::time::every(Duration::from_secs(1)).map(|_| Message::Tick)])
@@ -402,7 +422,18 @@ impl Trial {
         let snapshot = self.book.snapshot(now);
         self.seq = snapshot.seq;
         self.jobs = snapshot.jobs;
-        self.job = self.jobs.iter().find(|j| Some(&j.id) == snapshot.active_job_id.as_ref()).cloned();
+        let job = self.jobs.iter().find(|j| Some(&j.id) == snapshot.active_job_id.as_ref()).cloned();
+        // Iced caches decoded images and texture uploads by handle. Paging or folding
+        // does not change the immutable PNGs belonging to this revision.
+        let unchanged = self.job.as_ref().zip(job.as_ref()).is_some_and(|(old, new)| {
+            old.id == new.id && old.revision == new.revision && old.photos == new.photos
+                && self.thumbnails.len() == new.photos.len()
+        });
+        self.job = job;
+        if unchanged {
+            self.retire(now);
+            return;
+        }
         self.thumbnails.clear();
         if let Some(job) = &self.job {
             for photo in &job.photos {
@@ -431,6 +462,9 @@ impl Trial {
     }
 
     fn show(&mut self, page: Page) -> Task<Message> {
+        if page != Page::AiRequest && self.work.is_none() {
+            self.dismiss_mcp(crate::mcp::Failure::Cancelled);
+        }
         #[cfg(windows)]
         {
             self.windows.recover_at = None;
@@ -512,9 +546,11 @@ impl Trial {
         if self.fixtures || self.book.idle().is_err() {
             return Task::none();
         }
+        // An explicit tray action supersedes a review. It must never inherit its capture mode.
+        self.dismiss_mcp(crate::mcp::Failure::Cancelled);
         match self.card.phase {
             Phase::Opening | Phase::Closing => {
-                if self.deferred.is_none() || action == Action::Capture {
+                if action == Action::Capture || (self.deferred.is_none() && self.pending_tray.is_none()) {
                     self.deferred = Some(action);
                 }
                 return Task::none();
@@ -540,6 +576,8 @@ impl Trial {
         }
         self.menu_open = false;
         match intent {
+            Control::Ai(action) => return self.mcp_intent(action),
+            Control::Tool(action) if self.page == Page::Tools && !self.fixtures => return self.tool(action),
             Control::Menu(open) if self.page == Page::Main && !self.fixtures => {
                 self.card.gesture = None;
                 self.menu_open = open;
@@ -636,6 +674,9 @@ impl Trial {
     }
 
     fn handle_signal(&mut self, signal: Signal) -> Task<Message> {
+        if self.mcp.is_some() && matches!(signal, Signal::Invoke(_) | Signal::Hotkey(_)) {
+            return Task::none();
+        }
         match signal {
             #[cfg(windows)]
             Signal::PrintScreen(id) => return self.print_pressed(id),
@@ -719,8 +760,45 @@ impl Trial {
     }
 
     fn update(&mut self, message: Message) -> Task<Message> {
+        let message = match message {
+            Message::AiRequest(request) => return self.mcp_request(request),
+            Message::AiPreview(id, result) => return self.mcp_preview(id, result),
+            other => other,
+        };
+        let task = self.dispatch(message);
+        if self.tools.pin.as_ref().is_some_and(|pin| {
+            !self.jobs.iter().any(|job| job.id == pin.source && job.revision == pin.revision)
+        }) {
+            return Task::batch([self.unpin(), task]);
+        }
+        task
+    }
+
+    fn dispatch(&mut self, message: Message) -> Task<Message> {
         let current = self.card.key.id;
         let now = Instant::now();
+        if matches!(&message, Message::Closed(id) if self.tools.closing_pin == Some(*id)) {
+            self.tools.closing_pin = None;
+            if self.card.phase == Phase::Dormant {
+                if let Some(ticket) = self.capture_after_close.take() {
+                    return self.select(ticket);
+                }
+            }
+            return Task::none();
+        }
+        if let Some(pin) = &self.tools.pin {
+            let id = pin.id;
+            match &message {
+                Message::PinDrag(w) if *w == id => return window::drag(id),
+                Message::Closed(w) if *w == id => {
+                    self.tools.pin = None;
+                    return Task::none();
+                }
+                Message::Close(w) | Message::Key(w, keyboard::Key::Named(keyboard::key::Named::Escape), _)
+                    if *w == id => return self.unpin(),
+                _ => {}
+            }
+        }
         if let Some(menu) = &mut self.popup {
             match message {
                 Message::Ready(id) if id == menu.id => return menu.ready(),
@@ -875,6 +953,9 @@ impl Trial {
                     }
                 }
                 if key == keyboard::Key::Named(keyboard::key::Named::Escape) {
+                    if self.page == Page::Ai {
+                        return self.show(Page::Settings);
+                    }
                     if self.page != Page::Main {
                         return self.control(Control::Page(Page::Main));
                     }
@@ -898,7 +979,6 @@ impl Trial {
             Message::Close(id) if id == current => return self.close(),
             Message::Closed(id) if id == current => {
                 self.recording = None;
-                self.pending_tray = None;
                 self.card.phase = Phase::Dormant;
                 self.pointer = false;
                 self.editor = None;
@@ -910,7 +990,11 @@ impl Trial {
                     return self.select(ticket);
                 }
                 if let Some(action) = self.deferred.take() {
+                    self.pending_tray = None;
                     return self.invoke(action);
+                }
+                if let Some((x, y)) = self.pending_tray.take() {
+                    return self.toggle_tray(x, y);
                 }
                 #[cfg(unix)]
                 if self.pending_settings && self.work.is_none() {
@@ -922,6 +1006,31 @@ impl Trial {
                 }
             }
             Message::Selected(id, response) => return self.selected(id, response),
+            Message::Text(id, result) => return self.finish_text(id, result),
+            Message::SavedCapture(id, result, failed) if self.work == Some((id, work::Kind::Capture)) => {
+                let task = self.complete_work(id, result);
+                if failed { self.status = self.lang.archive_failed(); }
+                return task;
+            }
+            Message::Recorded(id, result) if self.work == Some((id, work::Kind::Capture)) => {
+                #[cfg(any(windows, target_os = "linux"))]
+                { self.tools.series = None; }
+                match result {
+                    #[cfg(any(windows, target_os = "linux"))]
+                    Ok(None) => {
+                        self.book.abort(id);
+                        self.work = None;
+                        self.status = self.lang.gif_saved();
+                        return self.show(Page::Tools);
+                    }
+                    Err(Code::InvalidSelection) => {
+                        let task = self.complete_work(id, Err(Code::InvalidSelection));
+                        self.status = self.lang.series_failed();
+                        return task;
+                    }
+                    other => return self.selected(id, other.and_then(|picture| picture.ok_or(Code::CaptureFailed))),
+                }
+            }
             Message::Completed(id, response) => return self.complete_work(id, response),
             // Ready precedes the first paint on some compositors. Only inspect the
             // synthetic card, allowing a slow renderer several ticks to warm up.
@@ -949,6 +1058,11 @@ impl Trial {
     }
 
     fn tick(&mut self, now: Instant) -> Task<Message> {
+        if self.mcp_expired(now) {
+            self.dismiss_mcp(crate::mcp::Failure::Expired);
+            self.status = self.lang.ai_expired();
+            return self.show(Page::Main);
+        }
         #[cfg(windows)]
         if self.windows.recover_at.is_some_and(|deadline| now >= deadline) {
             self.windows.recover_at = None;
@@ -1004,6 +1118,7 @@ impl Trial {
         if self.work.is_some() || self.card.phase == Phase::Dormant {
             return Task::none();
         }
+        self.dismiss_mcp(crate::mcp::Failure::Cancelled);
         if !self.fixtures && !self.reachable() {
             self.status = self.lang.unreachable();
             if self.card.active.is_none() {

@@ -25,6 +25,54 @@ macro_rules! messages {
 
 messages! {
     both_catalogs_are_complete;
+    ai_title, "AI 연동 (MCP)", "AI integration (MCP)";
+    ai_enable, "이 PC에서 MCP 요청 받기", "Allow local MCP requests";
+    ai_recent, "최근 캡처 요청 허용", "Allow recent capture requests";
+    ai_groups, "최근 묶음 요청 허용", "Allow group requests";
+    ai_privacy, "이미지를 보낼 때마다 확인합니다.\nAI 앱이 이미지를 외부로 전송할 수 있습니다.", "Review each image before sharing. Your AI app may send it to an external service.";
+    ai_config, "연결 설정 복사", "Copy client configuration";
+    ai_config_help, "복사한 항목을 AI 앱의 MCP 설정에 추가하세요. 요청을 받을 때 SnapperDrop이 실행 중이어야 합니다.", "Add the copied entry to the client’s MCP settings. Keep SnapperDrop running for requests.";
+    ai_copied, "설정을 복사했습니다.", "Configuration copied.";
+    ai_save_failed, "저장할 수 없어 설정을 유지했습니다.", "Could not save. Settings are unchanged.";
+    ai_bind, "연결을 열지 못했습니다. 연동을 껐다가 다시 켜세요.", "Could not listen. Turn MCP off and on again.";
+    ai_request, "로컬 MCP 요청", "Local MCP request";
+    ai_check, "직접 요청한 경우에만 진행하세요. 연결한 AI 앱이 이미지를 외부로 전송할 수 있습니다.", "Continue only if you requested this. Your AI app may send these images to an external service.";
+    ai_choose, "촬영 후 전송할 이미지를 확인합니다. 최근 목록에는 저장하지 않습니다.", "Review the capture before sending. It won’t be saved in Recent.";
+    ai_start, "캡처 시작", "Start capture";
+    ai_preparing, "미리보기 준비 중…", "Preparing preview…";
+    ai_share, "이번만 전송", "Share once";
+    ai_failed, "이미지를 준비하지 못했습니다.", "Could not prepare images.";
+    ai_expired, "MCP 요청이 종료되었습니다.", "MCP request ended.";
+    ai_latest, "최근 묶음의 마지막 이미지", "Last image in the newest group";
+    ai_group, "최근 묶음 전체", "Newest capture group";
+    tools, "캡처 도구", "Capture tools";
+    pin_latest, "마지막 사진 고정", "Pin last image";
+    unpin, "고정 해제", "Unpin";
+    extract_text, "마지막 사진의 글자 복사", "Copy text from last image";
+    reading_text, "기기에서 글자를 읽는 중…", "Reading text locally…";
+    text_copied, "인식한 글자를 클립보드에 복사했습니다.", "Recognized text copied.";
+    ocr_missing, "Tesseract와 한국어 또는 영어 데이터가 필요합니다.", "Install Tesseract with English or Korean data.";
+    ocr_empty, "읽을 수 있는 글자가 없습니다.", "No text found.";
+    scroll_join, "겹치는 사진 이어 붙이기", "Stitch overlapping images";
+    series_failed, "영역 크기나 사진 간 겹침을 확인하세요.", "Check area size or overlap.";
+}
+
+#[cfg(any(windows, target_os = "linux"))]
+messages! {
+    timed_labels;
+    scroll_capture, "스크롤 캡처 · 6초", "Scrolling capture · 6 s";
+    record_gif, "GIF 녹화 · 5초", "Record GIF · 5 s";
+    series_help, "드래그한 영역만 기록합니다. 스크롤 캡처는 아래로 천천히 내리세요. Esc로 취소합니다. GIF는 보관 폴더에 저장됩니다.", "Drag a region. For scrolling, scroll down slowly. Esc cancels. GIFs go to the captures folder.";
+    gif_saved, "보관 폴더에 GIF를 저장했습니다.", "GIF saved in the captures folder.";
+}
+
+messages! {
+    shared_labels;
+    keep_on, "원본 자동 보관 끄기", "Stop saving originals";
+    keep_off, "앞으로 찍는 원본 자동 보관 켜기", "Keep future originals";
+    keep_warning, "켜면 편집 전 PNG가 암호화 없이 남습니다. 기록을 지워도 보관 파일은 직접 삭제해야 합니다.", "When enabled, unedited PNGs stay on disk unencrypted. Clearing Recent does not delete them.";
+    archive_failed, "캡처 완료 · 원본 보관 실패", "Captured · archive failed";
+    open_folder, "보관 폴더 열기", "Open captures folder";
     startup, "SnapperDrop을 시작할 수 없습니다. 실행 환경과 인자를 확인하세요.", "SnapperDrop could not start. Check the environment and arguments.";
     capture_start, "캡처를 시작하지 못했습니다. 다시 시도하세요.", "Could not start capture. Try again.";
     expired, "이미지의 보관 시간이 지났습니다.", "This image has expired.";
@@ -126,6 +174,7 @@ messages! {
 #[cfg(target_os = "linux")]
 messages! {
     wayland_labels;
+    system_picker, "시스템 선택기 · 전체 화면 포함 가능", "System picker · may capture all screens";
     portal_area, "포털에서 이 캡처 방식을 지원하지 않습니다.", "The portal does not support this capture mode.";
     desktop_screen, "전체 화면 캡처 (모든 모니터)", "Capture entire desktop (all displays)";
     choose_monitor, "전체 화면 · 모니터 클릭", "Full screen · Click a monitor";

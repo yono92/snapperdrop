@@ -80,6 +80,10 @@ impl Shortcut {
 pub struct Preferences {
     pub locale: Locale,
     pub auto_update_check: bool,
+    pub keep_captures: bool,
+    pub mcp_enabled: bool,
+    pub mcp_recent: bool,
+    pub mcp_groups: bool,
     #[cfg(windows)]
     pub print_screen_enabled: bool,
     #[cfg(windows)]
@@ -113,6 +117,10 @@ impl Default for Preferences {
         Self {
             locale: Locale::System,
             auto_update_check: true,
+            keep_captures: false,
+            mcp_enabled: false,
+            mcp_recent: false,
+            mcp_groups: false,
             #[cfg(windows)]
             print_screen_enabled: false,
             #[cfg(windows)]

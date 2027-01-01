@@ -23,12 +23,13 @@ mod macos;
 
 #[cfg(unix)]
 pub(crate) use host::select;
-#[cfg(unix)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CaptureTarget {
     Area,
     Window,
     Screen,
+    #[cfg(target_os = "linux")]
+    DesktopPicker,
 }
 #[cfg(windows)]
 pub(crate) use integration::launch_request;
@@ -38,6 +39,10 @@ use linux as host;
 use macos as host;
 #[cfg(windows)]
 pub(crate) use selection::select;
+#[cfg(windows)]
+pub(crate) use selection::record;
+#[cfg(target_os = "linux")]
+pub(crate) use linux::record;
 
 #[cfg(unix)]
 pub(crate) fn launch_request() -> Option<crate::domain::launch::Launch> {

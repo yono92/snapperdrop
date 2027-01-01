@@ -21,17 +21,40 @@ use zip::{write::SimpleFileOptions, ZipWriter};
 
 const TRIPLE: &str = "x86_64-pc-windows-gnu";
 
+// Dependency panic locations can contain absolute Cargo registry paths too.
+// A nested candidate checkout may share the enclosing project's Cargo cache.
+fn build_flags(project: &Path, cargo_home: Option<&Path>) -> String {
+    let root = project.ancestors().find(|p| {
+        p.join("Cargo.toml").is_file() && cargo_home.is_some_and(|home| home.starts_with(p))
+    }).unwrap_or(project);
+    let mut flags = vec![
+        "-Clink-self-contained=yes".to_owned(),
+        "-Clink-arg=-Wl,--stack,16777216".to_owned(),
+        format!("--remap-path-prefix={}=/snapperdrop", root.display()),
+    ];
+    if let Some(home) = cargo_home.filter(|home| home.is_absolute() && !home.starts_with(root)) {
+        flags.push(format!("--remap-path-prefix={}=/cargo", home.display()));
+    }
+    flags.join("\x1f")
+}
+
+#[test]
+fn release_flags_cover_separate_cargo_cache() {
+    let project = Path::new(r"C:\work\app");
+    let cache = Path::new(r"C:\Users\test user\.cargo");
+    let flags = build_flags(project, Some(cache));
+    assert!(flags.split('\x1f').any(|arg| arg == r"--remap-path-prefix=C:\work\app=/snapperdrop"));
+    assert!(flags.split('\x1f').any(|arg| arg == r"--remap-path-prefix=C:\Users\test user\.cargo=/cargo"));
+}
+
 fn binary(candidate: bool) -> Result<PathBuf> {
     if !output(Command::new("rustc").arg("-vV"))?.lines().any(|l| l == format!("host: {TRIPLE}")) {
         return Err(io::Error::other("Use the Windows x64 GNU toolchain"));
     }
     let target = pack::target_directory()?;
-    let flags = [
-        "-Clink-self-contained=yes".to_owned(),
-        "-Clink-arg=-Wl,--stack,16777216".to_owned(),
-        format!("--remap-path-prefix={}=/snapperdrop", env::current_dir()?.display()),
-    ]
-    .join("\x1f");
+    let home = env::var_os("CARGO_HOME").map(PathBuf::from)
+        .or_else(|| env::var_os("USERPROFILE").map(|p| PathBuf::from(p).join(".cargo")));
+    let flags = build_flags(&env::current_dir()?, home.as_deref());
     let cargo = |args: &[&str]| {
         let mut cmd = Command::new("cargo");
         cmd.args(args)

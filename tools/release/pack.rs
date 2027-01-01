@@ -156,6 +156,23 @@ fn linux(root: &Path, dest: &Path) -> Result<()> {
     zip.finish()?.sync_all()
 }
 
+#[cfg(any(unix, test))]
+fn verify_notarization(report: &[u8]) -> Result<()> {
+    let report: serde_json::Value = serde_json::from_slice(report).map_err(|_| invalid())?;
+    if report.get("status").and_then(|s| s.as_str()) != Some("Accepted") {
+        return Err(io::Error::other("Apple did not accept this submission. Check the notarytool log."));
+    }
+    Ok(())
+}
+
+#[test]
+fn notarization_requires_an_explicit_acceptance() {
+    assert!(verify_notarization(br#"{"status":"Accepted","message":"done"}"#).is_ok());
+    for report in [r#"{"status":"Invalid"}"#, r#"{"status":"In Progress"}"#, r#"{"message":"Accepted"}"#, ""] {
+        assert!(verify_notarization(report.as_bytes()).is_err());
+    }
+}
+
 #[cfg(unix)]
 fn macos(root: &Path, dest: &Path, candidate: bool) -> Result<()> {
     let icon = include_bytes!("../../icons/128x128.png");
@@ -209,14 +226,21 @@ fn macos(root: &Path, dest: &Path, candidate: bool) -> Result<()> {
     };
     if !candidate {
         let profile = env::var_os("SNAPPERDROP_NOTARY_PROFILE").ok_or_else(invalid)?;
+        run(Command::new("/usr/bin/codesign").args(["--verify", "--strict", "--deep"]).arg(root))?;
         let upload = dest.with_extension("notary.zip");
         compress(&upload)?;
-        run(Command::new("/usr/bin/xcrun")
+        let submission = Command::new("/usr/bin/xcrun")
             .args(["notarytool", "submit"])
             .arg(upload)
             .arg("--keychain-profile")
             .arg(profile)
-            .arg("--wait"))?;
+            .args(["--wait", "--output-format", "json"])
+            .stderr(std::process::Stdio::inherit())
+            .output()?;
+        if !submission.status.success() {
+            return Err(io::Error::other("notarytool submit failed"));
+        }
+        verify_notarization(&submission.stdout)?;
         for action in ["staple", "validate"] {
             run(Command::new("/usr/bin/xcrun").args(["stapler", action]).arg(root))?;
         }

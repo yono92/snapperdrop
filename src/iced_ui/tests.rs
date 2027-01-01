@@ -1,4 +1,5 @@
 use super::*;
+mod ai_sharing;
 
 #[cfg(windows)]
 mod integration;
@@ -131,6 +132,37 @@ fn tray_rejects_active_drag_and_unavailable_icon() {
     let _ = app.update(Message::Closed(id));
     let _ = app.update(Message::Signal(Signal::Tray { x: 0, y: 0 }));
     assert!(app.popup.is_none() && !app.tray && app.page == Page::Settings);
+}
+
+#[test]
+fn tray_request_survives_closing_and_a_later_recent_request() {
+    let (_root, mut app) = desktop();
+    let old = app.card.key.id;
+    let _ = app.capture(false);
+    let ticket = app.work.unwrap().0;
+    let _ = app.update(Message::Signal(Signal::Tray { x: -33, y: 123 }));
+    let _ = app.update(Message::Closed(old));
+    assert_eq!(app.pending_tray, Some((-33, 123)));
+    assert!(app.popup.is_none());
+    let _ = app.update(Message::Selected(ticket, Err(Code::Cancelled)));
+    let _ = app.update(Message::Signal(Signal::Invoke(Action::Recent)));
+    let _ = app.update(Message::Ready(app.card.key.id));
+    assert!(app.popup.is_some() && app.pending_tray.is_none());
+}
+
+#[test]
+fn navigating_and_folding_keep_the_same_thumbnail_handle() {
+    let (_root, mut app) = desktop();
+    capture_example(&mut app, Instant::now(), Capture::New {}, 32, 18);
+    let _ = app.show(Page::Main);
+    let before = app.thumbnails[0].id();
+    for page in [Page::Folded, Page::Settings, Page::Main] {
+        let _ = app.show(page);
+        assert_eq!(before, app.thumbnails[0].id());
+    }
+    capture_example(&mut app, Instant::now(), Capture::New {}, 32, 18);
+    let _ = app.show(Page::Main);
+    assert_ne!(before, app.thumbnails[0].id());
 }
 
 #[test]
@@ -697,6 +729,27 @@ fn shortcut_recording_cancels_and_conflicts_keep_the_old_binding() {
     assert_eq!(app.prefs.capture, changed);
     assert!(app.keys[0]);
     assert_eq!(app.prefs, Preferences::load(app.settings_file.as_deref()));
+}
+
+#[test]
+fn tools_require_explicit_archiving_and_hide_the_pin_before_capture() {
+    let (_root, mut app) = desktop();
+    assert!(!app.prefs.keep_captures);
+    capture_example(&mut app, Instant::now(), Capture::New {}, 32, 18);
+    let _ = app.show(Page::Tools);
+    let _ = app.control(Control::Tool(tools::Action::Keep));
+    assert!(Preferences::load(app.settings_file.as_deref()).keep_captures);
+    let _ = app.control(Control::Tool(tools::Action::Pin));
+    let pin = app.tools.pin.as_ref().unwrap().id;
+    let card = app.card.key.id;
+    let _ = app.capture(false);
+    let ticket = app.work.unwrap().0;
+    assert!(app.tools.pin.is_none());
+    let _ = app.update(Message::Closed(card));
+    assert_eq!(app.capture_after_close, Some(ticket));
+    let _ = app.update(Message::Closed(pin));
+    assert!(app.capture_after_close.is_none() && app.tools.closing_pin.is_none());
+    assert!(app.book.selecting(ticket));
 }
 
 #[test]

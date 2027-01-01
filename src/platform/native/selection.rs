@@ -246,9 +246,15 @@ impl Overlays {
     }
 }
 
-fn choose(screens: &[Screen]) -> Result<Target, Code> {
+fn choose(screens: &[Screen], area_only: bool, initial: Mode) -> Result<Target, Code> {
     let layers = Overlays::create(screens)?;
     let mut picker = Picker::default();
+    picker.set_mode(initial);
+    if area_only {
+        picker.toolbar = false;
+        // The bars were created visible. Hide them on the first display pass.
+        SCENE.set(Scene { toolbar: true, ..SCENE.get() });
+    }
     // SAFETY: 이 스레드가 소유한 모니터별 입력 창의 메시지만 촬영에 사용한다.
     unsafe {
         let mut pos = POINT::default();
@@ -265,7 +271,7 @@ fn choose(screens: &[Screen]) -> Result<Target, Code> {
                     if key == VK_ESCAPE {
                         return Err(Code::Cancelled);
                     }
-                    if picker.owner().is_some() || ev.lParam & (1 << 30) != 0 {
+                    if area_only || picker.owner().is_some() || ev.lParam & (1 << 30) != 0 {
                         continue;
                     }
                     match key {
@@ -333,7 +339,10 @@ fn choose(screens: &[Screen]) -> Result<Target, Code> {
     Err(Code::Cancelled)
 }
 
-pub fn select(lang: crate::i18n::Language) -> Result<image::RgbaImage, Code> {
+pub(crate) fn select(
+    lang: crate::i18n::Language,
+    target: super::CaptureTarget,
+) -> Result<image::RgbaImage, Code> {
     // SAFETY: 선택 스레드는 촬영 한 번 뒤 종료된다. 다른 창의 배율 설정을 바꾸지 않는다.
     if unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) }.is_null() {
         return Err(Code::DisplayChanged);
@@ -341,7 +350,12 @@ pub fn select(lang: crate::i18n::Language) -> Result<image::RgbaImage, Code> {
     capture::wait_for_hide()?;
     let screens = capture::screens()?;
     SCENE.set(Scene { lang, ..Scene::default() });
-    let target = choose(&screens)?;
+    let initial = match target {
+        super::CaptureTarget::Window => Mode::Window,
+        super::CaptureTarget::Screen => Mode::Monitor,
+        super::CaptureTarget::Area => Mode::Area,
+    };
+    let target = choose(&screens, false, initial)?;
     // choose가 모든 선택 창을 파괴한 뒤 합성 완료와 대상을 재확인한다.
     capture::wait_for_hide()?;
     check_layout(&screens)?;
@@ -351,4 +365,29 @@ pub fn select(lang: crate::i18n::Language) -> Result<image::RgbaImage, Code> {
     };
     check_layout(&screens)?;
     Ok(image)
+}
+
+pub(crate) fn record(output: crate::storage::series::Output) -> Result<Option<image::RgbaImage>, Code> {
+    // SAFETY: this dedicated selection worker terminates after this recording.
+    if unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) }.is_null() {
+        return Err(Code::DisplayChanged);
+    }
+    capture::wait_for_hide()?;
+    let screens = capture::screens()?;
+    let Target::Screen(index, pixels) = choose(&screens, true, Mode::Area)? else { return Err(Code::InvalidSelection) };
+    if u64::from(pixels.width) * u64::from(pixels.height) > 9_000_000 {
+        return Err(Code::InvalidSelection);
+    }
+    capture::wait_for_hide()?;
+    let screen = screens.get(index).ok_or(Code::DisplayChanged)?;
+    crate::storage::series::capture(output, || {
+        // SAFETY: only sample Escape while this explicitly requested clip is in progress.
+        if unsafe { GetAsyncKeyState(VK_ESCAPE.into()) } < 0 { return Err(Code::Cancelled); }
+        check_layout(&screens)
+    }, || {
+        check_layout(&screens)?;
+        let frame = screen.read(pixels)?;
+        check_layout(&screens)?;
+        Ok(frame)
+    })
 }

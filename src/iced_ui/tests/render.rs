@@ -21,6 +21,29 @@ fn frame(app: &Trial, renderer: &mut Renderer, theme: &Theme) -> image::RgbaImag
     frame_at(app, renderer, theme, 2.)
 }
 
+#[test]
+#[ignore = "Renders MCP panels with wgpu and synthetic pixels only"]
+fn preview_mcp_panels() {
+    let runtime = iced::executor::Default::new().unwrap();
+    let mut renderer = runtime.block_on(<Renderer as Headless>::new(native::FONT, Pixels(16.), None)).unwrap();
+    for lang in [Language::Korean, Language::English] {
+        let (_dir,mut app) = desktop();
+        app.lang = lang;
+        app.prefs.mcp_enabled = true;
+        let _ = app.show(Page::Ai);
+        render(&app,&mut renderer,&Theme::Light,"mcp");
+        let (req,_response) = crate::mcp::Request::new(crate::mcp::Tool::Region);
+        let id = req.id;
+        let _ = app.mcp_request(Ok(req));
+        render(&app,&mut renderer,&Theme::Dark,"mcp-request");
+        app.mcp.as_mut().unwrap().stage = ai::Stage::Preparing;
+        let pixels = image::RgbaImage::from_fn(400,220,|x,y| image::Rgba([x as u8,y as u8,132,255]));
+        let preview = ai::Preview::encode([Ok(pixels)]).unwrap();
+        let _ = app.mcp_preview(id,Ok(Arc::new(preview)));
+        render(&app,&mut renderer,&Theme::Light,"mcp-review");
+    }
+}
+
 fn frame_at(app: &Trial, renderer: &mut Renderer, theme: &Theme, scale: f32) -> image::RgbaImage {
     let (id, size) = target(app);
     let area = Rectangle::with_size(size);
@@ -191,8 +214,9 @@ fn check_single(app: &mut Trial, renderer: &Renderer) {
     assert!(matches!(menu, Message::Control(_, _, Control::Menu(true))));
     let _ = app.update(menu);
     assert!(matches!(click(app, renderer, 210., 63.), Message::Control(_, _, Control::Capture(false))));
-    assert!(matches!(click(app, renderer, 210., 95.), Message::Control(_, _, Control::Page(Page::Settings))));
-    assert!(matches!(click(app, renderer, 210., 129.), Message::Control(_, _, Control::Page(Page::Forget))));
+    assert!(matches!(click(app, renderer, 210., 90.), Message::Control(_, _, Control::Page(Page::Tools))));
+    assert!(matches!(click(app, renderer, 210., 122.), Message::Control(_, _, Control::Page(Page::Settings))));
+    assert!(matches!(click(app, renderer, 210., 154.), Message::Control(_, _, Control::Page(Page::Forget))));
     let dismiss = click(app, renderer, 45., 95.);
     assert!(matches!(dismiss, Message::Control(_, _, Control::Menu(false))));
     let _ = app.update(dismiss);
@@ -235,6 +259,7 @@ fn preview_card_states() {
         }
         for (page, name) in [
             (Page::Settings, "settings"),
+            (Page::Tools, "tools"),
             (Page::History, "history"),
             (Page::Folded, "folded"),
             (Page::Forget, "forget"),

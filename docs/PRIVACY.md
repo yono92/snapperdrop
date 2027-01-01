@@ -6,6 +6,16 @@
 
 SnapperDrop processes screen content on your PC when you start a capture and select a region, window or monitor. The content can include personal information, notifications and parts of a window hidden behind other windows. Press Esc to cancel before capture. You can preview, edit and export images locally. SnapperDrop has no sign-in, advertising, analytics or screenshot upload service. The app does not send captures or preferences to the developer or sell your data.
 
+### Preview 7 development builds
+
+Automatic archiving starts off. If enabled, future captures are copied as unencrypted PNGs **before edits** into `Captures` beside the settings file. A GIF recording always writes an unencrypted file there. Clear Recent, masking, expiry, disabling archiving and quitting leave these files in place. Open the captures folder and delete them manually. Review the folder before uninstalling.
+
+Recording starts when you finish selecting a region. Notifications and other content that appear there during the next five seconds (GIF) or six seconds (scrolling) may be included. Esc cancels. A pin shows a preview above other windows. When you choose OCR, the app supplies the last image to a locally installed Tesseract process and copies the result to the system clipboard. Clipboard history and sync settings may retain or share that text. Choosing the separate Wayland system picker can include all displays.
+
+### Optional local MCP integration
+
+In builds with [AI integration](MCP.md), the local listener and both history permissions start off. A local process in your session can request an image while the listener is enabled. SnapperDrop cannot verify the final AI service. Choose **Share once** only for a request you initiated. The previewed PNGs go to that process, which may upload or retain them. Cancelling returns no image. New MCP captures bypass the app’s recent list, clipboard and automatic archive. The operating system or portal can retain separate copies. Copying a connection entry places your executable path on the clipboard.
+
 ### Linux preview and macOS development builds
 
 The card asks for a capture mode. Confirming the main display on macOS starts capture immediately. On Wayland the full desktop can include all monitors. A window or region request never falls back to the full desktop. The system picker or desktop portal may retain a separate file under its own policies.
@@ -37,6 +47,16 @@ Finish pending transfers and save any images you want to keep. Allow the 15-minu
 ## 한국어
 
 SnapperDrop은 캡처에 포함된 개인정보를 미리보기, 편집, 복사와 파일 전달을 위해 이 PC에서 처리합니다. 앱은 캡처와 설정을 개발자에게 보내지 않으며 개인정보를 판매하지 않습니다. 운영체제별 확인 상태는 [검증 기록](VERIFICATION.md)에 있습니다.
+
+### Preview 7 개발판
+
+기본적으로 자동 보관은 꺼져 있습니다. 켜면 이후에 찍는 **가리기 전 원본**을 설정 파일 옆 `Captures` 폴더에 암호화하지 않은 PNG로 복사합니다. GIF 녹화 파일은 이 설정과 무관하게 같은 폴더에 암호화 없이 저장합니다. 최근 기록 삭제, 가리기, 만료, 보관 해제, 앱 종료 후에도 남습니다. 보관 폴더에서 직접 삭제하고 앱 제거 전에도 확인하세요.
+
+영역 선택 직후 GIF는 5초, 스크롤 캡처는 6초 동안 해당 영역에 표시되는 알림 등 다른 내용도 포함할 수 있습니다. Esc로 취소할 수 있습니다. 고정한 미리보기는 다른 창 위에 보입니다. 문자 인식을 누르면 마지막 사진을 PC에 설치된 Tesseract로 전달하고 결과를 클립보드에 복사합니다. 운영체제 설정에 따라 텍스트가 보관되거나 동기화될 수 있습니다. Wayland에서 별도의 시스템 선택기를 요청하면 모든 모니터가 포함될 수 있습니다.
+
+### 선택 기능인 로컬 MCP 연동
+
+[AI 연동](MCP.md#한국어)이 있는 빌드에서는 로컬 연결과 최근 사진·묶음 접근이 기본으로 꺼져 있습니다. 켜면 같은 세션의 로컬 프로세스가 이미지를 요청할 수 있습니다. 최종 수신 서비스를 확인할 수 없으므로 직접 요청한 경우에만 **이번만 전송**을 누르세요. 미리 본 PNG를 요청한 프로세스가 외부로 전송하거나 보관할 수 있습니다. 취소하면 이미지를 보내지 않습니다. 새 MCP 캡처는 앱의 최근 목록, 클립보드와 자동 보관 폴더에 남기지 않습니다. 운영체제와 포털은 별도 사본을 남길 수 있습니다. 연결 설정을 복사하면 실행 파일의 경로가 클립보드에 들어갑니다.
 
 ### Linux 공개판과 macOS 개발판
 

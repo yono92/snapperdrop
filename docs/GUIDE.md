@@ -2,6 +2,32 @@
 
 [English README](../README.md) · [한국어 사용법](../README.ko.md) · [Privacy policy](PRIVACY.md#english) · [한국어 개인정보 처리방침](PRIVACY.md#한국어)
 
+## Preview 7 development build · 캡처 도구
+
+Open **… → Capture tools**. The following features are for the development build. The linked Preview 6 downloads below do not include them.
+
+| Tool | How to use it |
+| --- | --- |
+| Pin | Pin the last image as a movable, always-on-top preview. Close with × or Esc. A new capture, a change to the group or its expiry removes the pin. |
+| Extract text | Copy text from the last image with a local Tesseract installation and English or Korean language data. Check the result before pasting it. |
+| Join | Add overlapping images of the same width in top-to-bottom order. Leave at least 16 identical pixel rows between successive views. A successful join creates a new group. |
+| Scrolling capture | On Windows or Linux X11, select only the scrolling content and scroll down slowly for six seconds. Exclude fixed headers, scrollbars and animation. Ambiguous overlaps cancel the join. |
+| Record GIF | On Windows or Linux X11, drag a region to start a five-second silent recording. Esc cancels. The result is saved in Captures at up to 1280 × 720, about eight frames per second. |
+| Keep future originals | Off by default. Turn on to keep each new PNG before editing. Open the captures folder to review and delete saved files. Clearing Recent has no effect on this folder. |
+
+Tesseract is optional and is not bundled. The Windows build looks for `%ProgramFiles%\Tesseract-OCR\tesseract.exe`. Unix builds check `/usr/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. Install `kor` or `eng` language data or both. On Wayland, **System picker** allows the desktop to choose the target and can include all screens. Area and window requests still need explicit portal support.
+
+### 개발판 사용법
+
+**… → 캡처 도구**를 여세요. 아래 기능은 Preview 7 개발판에 들어 있습니다.
+
+- 마지막 사진을 작은 미리보기 창으로 고정할 수 있습니다. 새 캡처를 시작하거나 해당 묶음을 수정·삭제하면 고정이 풀립니다. 만료되거나 Esc를 눌러도 닫힙니다.
+- 문자 인식은 위 경로에 설치한 Tesseract와 한국어 또는 영어 언어 데이터를 사용합니다. 인식된 텍스트는 클립보드로 복사됩니다.
+- Windows와 Linux X11에서는 머리글과 스크롤 막대를 뺀 영역을 드래그한 다음 6초 동안 아래로 천천히 내리세요. 모든 플랫폼에서 같은 폭의 사진을 위부터 순서대로 묶어 이어 붙일 수도 있습니다. 연속된 사진 사이에 최소 16줄의 동일한 픽셀이 필요합니다. 겹치는 위치가 모호하면 중단합니다.
+- Windows와 Linux X11의 GIF 녹화는 영역을 선택하면 바로 시작합니다. 5초간 소리 없이 초당 약 8장, 최대 1280 × 720으로 저장합니다. 녹화와 스크롤 캡처는 Esc로 취소합니다.
+- 원본 자동 보관은 기본 꺼짐입니다. 켜면 이후 촬영한 편집 전 PNG가 저장됩니다. GIF는 이 설정과 관계없이 저장됩니다. 두 종류 모두 최근 기록을 지워도 남습니다. **보관 폴더 열기**에서 직접 삭제하세요.
+- Wayland에서 **시스템 선택기**를 직접 누르면 데스크톱이 지원하는 선택기를 요청합니다. 전체 화면이 포함될 수 있습니다. 영역·창 버튼은 해당 모드를 지원하는 포털에서만 작동합니다.
+
 ## Choosing a capture on Windows
 
 Use the tray’s **New capture** command or your capture shortcut. Press 1 and drag within one display, press 2 and click a window, or press 3 and click the monitor to capture. **Tab** toggles the toolbar. **Esc** cancels. A window capture can include content hidden behind another window. A monitor capture can include notifications.

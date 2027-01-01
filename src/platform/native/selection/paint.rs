@@ -10,7 +10,7 @@ use windows_sys::{
 };
 
 pub(super) const CLEAR: u32 = 0x00ff00ff;
-const FRAME: [u32; 4] = [0x022920, 0x69ffbc, 0x69ffbc, 0x69ffbc];
+const STROKE: i32 = 4;
 const WIDTH: i32 = 332;
 const HEIGHT: i32 = 76;
 const ITEMS: [(i32, i32, Button); 4] = [
@@ -104,7 +104,7 @@ pub(super) fn shade_changes(
     };
 
     // 테두리는 사각형 안쪽으로 그려지므로 이동 거리와 이전·새 테두리 폭을 포함한다.
-    let stroke = FRAME.len() as i32;
+    let stroke = STROKE;
     let outer = BoxPx {
         left: a.left.min(b.left),
         top: a.top.min(b.top),
@@ -291,15 +291,21 @@ pub(super) unsafe fn shade(dc: HDC, dirty: RECT, origin: RECT, highlight: Option
             if bounds.right <= bounds.left || bounds.bottom <= bounds.top {
                 return;
             }
-            SetDCBrushColor(dc, CLEAR);
-            FillRect(dc, &bounds, brush);
-            for c in FRAME {
-                SetDCBrushColor(dc, color(c));
-                FrameRect(dc, &bounds, brush);
-                InflateRect(&mut bounds, -1, -1);
-                if bounds.right <= bounds.left || bounds.bottom <= bounds.top {
+            // Clip each nested fill before handing it to GDI. Adjacent strokes of
+            // the same colour share one brush change. The inner fill is the colour key.
+            for (ink, inset) in [(color(0x022920), 1), (color(0x69ffbc), STROKE - 1), (CLEAR, 0)] {
+                let area = RECT {
+                    left: bounds.left.max(dirty.left),
+                    top: bounds.top.max(dirty.top),
+                    right: bounds.right.min(dirty.right),
+                    bottom: bounds.bottom.min(dirty.bottom),
+                };
+                if area.right <= area.left || area.bottom <= area.top {
                     break;
                 }
+                SetDCBrushColor(dc, ink);
+                FillRect(dc, &area, brush);
+                InflateRect(&mut bounds, -inset, -inset);
             }
         }
     }

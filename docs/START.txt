@@ -1,4 +1,4 @@
-SnapperDrop | Windows 11 x64 | Preview 6
+SnapperDrop | Windows 11 x64 | Preview 7
 
 Extract all files and run SnapperDrop.exe. If an older
 version is running, save your images and quit from the tray before switching.
@@ -8,6 +8,16 @@ Use + Add capture to collect up to five screenshots in the same group.
 Drag a thumbnail into a folder or attachment area. Ctrl + Shift + F10 opens
 the latest card. Ctrl + C copies its last image while the main card has focus.
 Use Settings in the tray to change language and shortcuts.
+
+Preview 7 · Open … > Capture tools to pin the last preview, copy text with
+local Tesseract or save future originals. Saving is off by default. When on,
+unedited PNGs stay unencrypted in Captures even after clearing Recent.
+Select a region to record a 5-second GIF or scroll down slowly for 6 seconds.
+Esc cancels. GIFs are always saved in Captures. Use Open captures folder.
+
+Optional AI integration (MCP) starts off. Enable it in Settings only for a
+trusted local client. Review each request before choosing Share once. That
+client may upload or keep the image. See the project guide at docs/MCP.md.
 
 Recent groups expire after 10 minutes. Masking creates a new image and keeps
 the original until removal or expiry. Temporary PNGs are unencrypted. Dropped
@@ -32,6 +42,16 @@ Ctrl + Shift + F9를 누르고 영역(1), 창(2), 전체 화면(3)을 선택하�
 사진을 폴더나 첨부 영역에 끌어다 놓으세요. Ctrl + Shift + F10으로 최근
 카드를 엽니다. 기본 카드가 활성화된 상태에서 Ctrl + C로 마지막 사진을
 복사합니다. 트레이 설정에서 언어와 단축키를 바꿀 수 있습니다.
+
+… > 캡처 도구에서 고정, 로컬 Tesseract 문자 인식, 원본 자동 보관을 선택합니다.
+자동 보관은 기본 꺼짐입니다. 켜면 가리기 전 PNG가 암호화 없이 남습니다.
+영역을 드래그해 GIF를 5초 녹화하거나 6초 동안 천천히 아래로 스크롤하세요.
+Esc로 취소합니다. GIF와 보관한 원본은 최근 기록과 별개로 저장됩니다.
+‘보관 폴더 열기’에서 확인하고 직접 지우세요.
+
+설정의 AI 연동(MCP)은 기본으로 꺼져 있습니다. 신뢰하는 앱을 사용할 때만
+켜세요. 직접 요청한 사진인지 확인한 뒤 ‘이번만 전송’을 누르세요.
+연결된 앱이 이미지를 외부에 전송하거나 보관할 수 있습니다.
 
 최근 작업은 최대 10분간 보관합니다. 가리기를 적용해도 삭제 또는 만료 전까지
 원본이 남습니다. 임시 PNG는 암호화되지 않으며 전달한 파일은 15분 이상 남을

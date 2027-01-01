@@ -44,6 +44,6 @@ impl Store {
             }
             paths.push(file.png_ref.clone());
         }
-        Ok((paths, self.files[first].preview.clone()))
+        Ok((paths, self.files[first].preview.to_vec()))
     }
 }

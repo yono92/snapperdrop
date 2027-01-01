@@ -25,12 +25,15 @@ fn rect((ax, ay): (i16, i16), (bx, by): (i16, i16)) -> Option<Rectangle> {
 }
 
 fn outline(r: Rectangle) -> [Rectangle; 4] {
-    let (w, h) = (r.width.min(2), r.height.min(2));
+    // Keep the outline outside the captured pixels. An X11 client without backing
+    // storage can leave the overlay's colour in exposed pixels until it repaints.
+    let x = r.x - 2;
+    let width = r.width + 4;
     [
-        Rectangle { height: h, ..r },
-        Rectangle { width: w, ..r },
-        Rectangle { y: r.y + (r.height - h) as i16, height: h, ..r },
-        Rectangle { x: r.x + (r.width - w) as i16, width: w, ..r },
+        Rectangle { x, y: r.y - 2, width, height: 2 },
+        Rectangle { x, width: 2, ..r },
+        Rectangle { x, y: r.y + r.height as i16, width, height: 2 },
+        Rectangle { x: r.x + r.width as i16, width: 2, ..r },
     ]
 }
 
@@ -39,6 +42,15 @@ fn unavailable<T>(_: T) -> Code {
 }
 
 pub(super) fn capture(target: CaptureTarget) -> Result<RgbaImage, Code> {
+    if target == CaptureTarget::DesktopPicker { return Err(Code::AreaUnavailable); }
+    capture_request(target, None)?.ok_or(Code::CaptureFailed)
+}
+
+pub(super) fn record(output: crate::storage::series::Output) -> Result<Option<RgbaImage>, Code> {
+    capture_request(CaptureTarget::Area, Some(output))
+}
+
+fn capture_request(target: CaptureTarget, output: Option<crate::storage::series::Output>) -> Result<Option<RgbaImage>, Code> {
     let (conn, index) = x11rb::connect(None).map_err(unavailable)?;
     let screen = &conn.setup().roots[index];
     let root = screen.root;
@@ -56,11 +68,36 @@ pub(super) fn capture(target: CaptureTarget) -> Result<RgbaImage, Code> {
     if layout()? != before {
         return Err(Code::DisplayChanged);
     }
-    let pixels = read(&conn, screen, source, bounds)?;
-    if layout()? != before {
-        return Err(Code::DisplayChanged);
+    if let Some(output) = output {
+        if u64::from(bounds.width) * u64::from(bounds.height) > 9_000_000 {
+            return Err(Code::InvalidSelection);
+        }
+        // Release normal keyboard input. Grab only Escape for the bounded recording.
+        let first = conn.setup().min_keycode;
+        let map = conn.get_keyboard_mapping(first, conn.setup().max_keycode - first + 1)
+            .map_err(unavailable)?.reply().map_err(unavailable)?;
+        let escape = map.keysyms.chunks(usize::from(map.keysyms_per_keycode).max(1))
+            .position(|group| group.first() == Some(&0xff1b)).ok_or(Code::AreaUnavailable)? as u8 + first;
+        conn.grab_key(false,root,ModMask::ANY,escape,GrabMode::ASYNC,GrabMode::ASYNC)
+            .map_err(unavailable)?.check().map_err(unavailable)?;
+        return crate::storage::series::capture(output, || {
+            while let Some(ev) = conn.poll_for_event().map_err(unavailable)? {
+                if matches!(ev, Event::KeyPress(k) if k.detail == escape) {
+                    return Err(Code::Cancelled);
+                }
+            }
+            if layout()? != before { return Err(Code::DisplayChanged); }
+            Ok(())
+        }, || {
+            if layout()? != before { return Err(Code::DisplayChanged); }
+            let pixels = read(&conn, screen, source, bounds)?;
+            if layout()? != before { return Err(Code::DisplayChanged); }
+            Ok(pixels)
+        });
     }
-    Ok(pixels)
+    let pixels = read(&conn, screen, source, bounds)?;
+    if layout()? != before { return Err(Code::DisplayChanged); }
+    Ok(Some(pixels))
 }
 
 fn clicked(
@@ -92,7 +129,7 @@ fn clicked(
             }).ok_or(Code::DisplayChanged)?;
             Ok((root, Rectangle { x: m.x, y: m.y, width: m.width, height: m.height }))
         }
-        CaptureTarget::Area => Err(Code::InvalidSelection),
+        CaptureTarget::Area | CaptureTarget::DesktopPicker => Err(Code::InvalidSelection),
     }
 }
 
@@ -117,7 +154,7 @@ fn pick(conn: &RustConnection, screen: &Screen, target: CaptureTarget) -> Result
         0,
         WindowClass::INPUT_OUTPUT,
         screen.root_visual,
-        &CreateWindowAux::new().override_redirect(1).background_pixel(0x00c6a5),
+        &CreateWindowAux::new().override_redirect(1).save_under(1).background_pixel(0x00c6a5),
     )
     .map_err(unavailable)?
     .check()
@@ -180,6 +217,8 @@ fn pick(conn: &RustConnection, screen: &Screen, target: CaptureTarget) -> Result
                     return clicked(conn, root, target, e);
                 }
                 let bounds = rect(start.unwrap(), (e.root_x, e.root_y)).ok_or(Code::InvalidSelection)?;
+                // Expose events from earlier drag positions can require a repaint.
+                std::thread::sleep(std::time::Duration::from_millis(20));
                 return Ok((root, bounds));
             }
             Event::Error(_) => return Err(Code::CaptureFailed),
@@ -215,4 +254,12 @@ fn reversed_drag_preserves_extent_and_empty_regions_are_rejected() {
     assert_eq!((forward.x, forward.y, forward.width, forward.height), (5, 8, 35, 52));
     assert!(rect((1, 8), (1, 11)).is_none());
     assert!(rect((-1, 5), (20, 30)).is_none());
+    for r in [forward, rect((0, 0), (1, 1)).unwrap(), rect((0, 0), (32767, 32767)).unwrap()] {
+        for edge in outline(r) {
+            assert!(i32::from(edge.x) + i32::from(edge.width) <= i32::from(r.x)
+                || i32::from(edge.y) + i32::from(edge.height) <= i32::from(r.y)
+                || edge.x >= r.x + r.width as i16
+                || edge.y >= r.y + r.height as i16);
+        }
+    }
 }

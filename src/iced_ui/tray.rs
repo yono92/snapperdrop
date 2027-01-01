@@ -106,7 +106,7 @@ impl Trial {
         }
         // 선택 창을 닫은 후 픽셀 읽기·저장·카드 생성 중에 들어온 요청을 한 번만 실행한다.
         // 촬영이 끝나기 전에 메뉴가 사진에 들어가지 않도록 새 카드의 Ready까지 기다린다.
-        if self.card.phase == Phase::Opening
+        if matches!(self.card.phase, Phase::Opening | Phase::Closing)
             || (self.card.phase == Phase::Dormant
                 && matches!(self.work, Some((_, super::work::Kind::Capture))))
         {

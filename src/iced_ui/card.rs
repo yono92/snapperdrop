@@ -1,6 +1,7 @@
 #[cfg(windows)]
 mod integration;
 mod style;
+mod ai;
 use super::{tray, Binding, Control, Locale, Message, Page, Preferences, Size, Target, Trial, LIMIT};
 use iced::{
     border, mouse,
@@ -111,9 +112,17 @@ pub(super) fn layout(state: &Trial) -> window::Settings {
         let height = match state.page {
             #[cfg(windows)]
             Page::Integration => 516.,
-            Page::Settings if state.updater.portable => 460.,
-            Page::Settings => 384.,
+            Page::Settings if state.updater.portable => 500.,
+            Page::Settings => 424.,
+            Page::Ai => 426.,
+            Page::AiRequest if state.mcp.as_ref().is_some_and(|p| {
+                matches!(p.stage, super::ai::Stage::Ask)
+            }) => 280.,
+            Page::AiRequest => 426.,
+            Page::Tools => 512.,
             Page::History => 158. + 43. * state.jobs.len().max(1) as f32,
+            #[cfg(target_os = "linux")]
+            Page::Pick(_) if super::native::wayland() => 302.,
             #[cfg(unix)]
             Page::Pick(_) => 244.,
             Page::Folded => 56.,
@@ -233,7 +242,7 @@ fn header(state: &Trial) -> Element<'_, Message> {
             head = head.push(control(
                 state,
                 row![symbol(BACK, 13.), text(back).size(12)].spacing(5).align_y(Alignment::Center),
-                Control::Page(Page::Main),
+                Control::Page(if state.page == Page::Ai { Page::Settings } else { Page::Main }),
                 Kind::Plain,
             ));
         }
@@ -381,12 +390,13 @@ fn main_card(state: &Trial) -> Element<'_, Message> {
     };
     let mut entries = column![
         entry(CAPTURE, state.lang.capture(), Control::Capture(false), Kind::Plain),
+        entry(EDIT, state.lang.tools(), Control::Page(Page::Tools), Kind::Plain),
         entry(SETTINGS, state.lang.settings(), Control::Page(Page::Settings), Kind::Plain)
     ];
     if state.job.is_some() {
         entries = entries.push(entry(TRASH, state.lang.forget(), Control::Page(Page::Forget), Kind::Danger));
     }
-    let popup = container(entries).padding(4).width(152).style(|theme: &iced::Theme| {
+    let popup = container(entries).padding(4).width(174).style(|theme: &iced::Theme| {
         let p = palette(theme);
         container::Style::default()
             .background(p.paper)
@@ -406,7 +416,7 @@ fn main_card(state: &Trial) -> Element<'_, Message> {
         base,
         opaque(dismiss),
         container(opaque(popup)).align_right(Fill).padding(iced::Padding {
-            top: 44.,
+            top: 35.,
             right: 26.,
             ..Default::default()
         })
@@ -418,6 +428,41 @@ fn content(state: &Trial) -> Column<'_, Message> {
     let count = state.thumbnails.len();
     let mut body = column![header(state)].spacing(8);
     match state.page {
+        Page::Ai => return body.push(ai::panel(state)),
+        Page::AiRequest => return body.push(ai::review(state)),
+        Page::Tools => {
+            use super::tools::Action;
+            let lang = state.lang;
+            let item = |label, intent| action(state, label, Control::Tool(intent), false).width(Fill);
+            body = body.push(text(lang.tools()).size(15).font(BOLD));
+            if !state.status.is_empty() {
+                body = body.push(text(state.status).size(12).style(subtle));
+            }
+            if state.tools.pin.is_some() {
+                body = body.push(item(lang.unpin(),Action::Pin));
+            } else if count > 0 {
+                body = body.push(item(lang.pin_latest(),Action::Pin));
+            }
+            if count > 0 {
+                body = body.push(item(lang.extract_text(),Action::Ocr));
+            }
+            if count > 1 {
+                body = body.push(item(lang.scroll_join(),Action::Join));
+            }
+            #[cfg(windows)]
+            let can_record = true;
+            #[cfg(target_os = "linux")]
+            let can_record = !super::native::wayland();
+            #[cfg(any(windows,target_os = "linux"))]
+            if can_record {
+                body = body.push(text(lang.series_help()).size(12).style(subtle))
+                    .push(row![item(lang.scroll_capture(),Action::Scroll),item(lang.record_gif(),Action::Record)].spacing(6));
+            }
+            let keep = if state.prefs.keep_captures { lang.keep_on() } else { lang.keep_off() };
+            return body.push(text(lang.keep_warning()).size(12).style(subtle))
+                .push(item(keep,Action::Keep))
+                .push(item(lang.open_folder(),Action::Folder));
+        }
         Page::Editor => {
             use super::editor::Command as Edit;
             use crate::domain::composition::{Layout, Tool};
@@ -651,6 +696,7 @@ fn content(state: &Trial) -> Column<'_, Message> {
                 .size(12)
                 .style(subtle),
             );
+            body = body.push(action(state, l.ai_title(), Control::Page(Page::Ai), false).width(Fill));
             let quit = action(state, l.quit_app(), Control::Quit, false).width(Fill);
             #[cfg(windows)]
             return body.push(
@@ -682,11 +728,16 @@ fn content(state: &Trial) -> Column<'_, Message> {
             };
             #[cfg(target_os = "macos")]
             let screen = lang.main_screen();
-            return body
+            body = body
                 .push(text(title).size(14).font(BOLD))
                 .push(action(state, lang.area(), Control::Pick(CaptureTarget::Area), true).width(Fill))
                 .push(action(state, lang.window(), Control::Pick(CaptureTarget::Window), false).width(Fill))
                 .push(action(state, screen, Control::Pick(CaptureTarget::Screen), false).width(Fill));
+            #[cfg(target_os = "linux")]
+            if super::native::wayland() {
+                body = body.push(action(state, lang.system_picker(), Control::Pick(CaptureTarget::DesktopPicker), false).width(Fill));
+            }
+            return body;
         }
         Page::History => {
             body = body.push(text(state.lang.recent_title()).size(13).style(subtle));
@@ -805,13 +856,25 @@ fn tray_menu(state: &Trial, menu: &tray::Popup) -> Element<'static, Message> {
 }
 
 pub(super) fn view(state: &Trial, id: window::Id) -> Element<'_, Message> {
+    if let Some(pin) = state.tools.pin.as_ref().filter(|pin| pin.id == id) {
+        let handle = mouse_area(container(text("SnapperDrop").size(12)).center_y(30).width(Fill))
+            .interaction(mouse::Interaction::Move).on_press(Message::PinDrag(id));
+        let close = button(text("×").size(15)).padding([3,9]).on_press(Message::Close(id));
+        let preview = image(pin.image.clone()).width(Fill).height(Fill).content_fit(iced::ContentFit::Contain);
+        return container(column![row![handle,close].align_y(Alignment::Center),preview])
+            .padding([0,4]).width(Fill).height(Fill).style(frame).into();
+    }
+    if id == state.card.key.id && matches!(state.page, Page::Tools | Page::Ai | Page::AiRequest) {
+        let tools = container(content(state)).padding([0,PAD as u16]).width(Fill);
+        return container(iced::widget::scrollable(tools).height(Fill))
+            .width(Fill).height(Fill).style(frame).into();
+    }
     if let Some(menu) = state.popup.as_ref().filter(|menu| menu.id == id) {
         return tray_menu(state, menu);
     }
     if id != state.card.key.id {
         return Space::new().into();
     }
-    #[cfg(windows)]
     if state.page == Page::Settings {
         let settings = container(content(state)).padding([0, PAD as u16]).width(Fill);
         return container(iced::widget::scrollable(settings).id("windows-settings").height(Fill))

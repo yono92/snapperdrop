@@ -169,7 +169,12 @@ fn check_with(
         .and_then(|p| read(p, 8192).ok())
         .and_then(|buf| serde_json::from_slice(&buf).ok())
         .unwrap_or_default();
-    if manual || cache.checked == 0 || cache.checked > now || now - cache.checked >= 86400 {
+    // A corrupt cache or an offline launch must not suppress a full day of updates.
+    if cache.release.as_ref().is_some_and(|release| release.verify().is_err()) {
+        cache = Cache::default();
+    }
+    let interval = if cache.failed { 3600 } else { 86400 };
+    if manual || cache.checked == 0 || cache.checked > now || now - cache.checked >= interval {
         cache.checked = now;
         match fetch().and_then(|r| r.verify().map(|_| r)) {
             Ok(release) => {
@@ -213,7 +218,9 @@ mod tests {
         let path = Some(file.as_path());
         let offline = || Err(invalid());
         assert!(check_with(path, false, 100, offline).failed);
-        assert!(check_with(path, false, 86499, || panic!()).failed);
+        assert!(check_with(path, false, 3699, || panic!()).failed);
+        assert!(check_with(path, false, 3700, offline).failed);
+        assert_eq!(serde_json::from_slice::<Cache>(&fs::read(&file).unwrap()).unwrap().checked, 3700);
         assert!(check_with(path, false, 86500, offline).failed);
         assert!(check_with(path, true, 86501, offline).failed);
         assert!(check_with(path, false, 20, offline).failed);
@@ -231,6 +238,15 @@ mod tests {
             signature: "0".repeat(128),
         };
         assert!(r.newer().is_err());
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("updates.json");
+        Cache { checked: 100, release: Some(r.clone()), failed: false }.save(&path).unwrap();
+        let mut requested = false;
+        let result = check_with(Some(&path), false, 101, || {
+            requested = true;
+            Err(invalid())
+        });
+        assert!(requested && result.failed && result.offer.is_none());
         assert!(crypto::matches(b"altered", &r.sha256).is_err());
         assert!(crypto::matches(b"abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
             .is_ok());

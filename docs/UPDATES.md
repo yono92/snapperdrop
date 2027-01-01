@@ -1,5 +1,11 @@
 # Portable desktop updates
 
+## Preview 7 development changes
+
+After a successful check, automatic checks wait 24 hours. After a failure, they can retry at the first scheduled check at least one hour later. The app verifies cached release signatures before using the saved timestamp. A damaged cache triggers a fresh check. Manual checks bypass this timer. Test candidates do not use the public update channel.
+
+자동 확인에 성공하면 24시간을 기다립니다. 실패하면 한 시간 이상 지난 뒤 첫 정기 확인 때 다시 시도합니다. 저장한 버전 안내의 서명이 유효하지 않으면 이전 확인 시각을 무시하고 다시 조회합니다. 수동 확인에는 이 대기 시간이 적용되지 않습니다. 로컬 테스트용 패키지에서는 공개 업데이트 채널을 사용하지 않습니다.
+
 ## Linux preview and macOS development builds
 
 Preview 6 adds a Linux x64 feed. The macOS feeds are inactive. Test candidates, unpackaged builds and folders with unrecognized files do not opt into the new feeds. Official Unix packages require an intact, user-owned `SnapperDrop.app` or `SnapperDrop` directory, a writable parent, system curl at `/usr/bin/curl` and support for atomic directory exchange. macOS additionally checks the signature and Gatekeeper assessment. Keep personal files outside the application directory.

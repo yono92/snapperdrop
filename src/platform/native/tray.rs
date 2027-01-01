@@ -27,9 +27,14 @@ pub(crate) fn position_card(window: &dyn window::Window, size: Size) -> bool {
     // SAFETY: 펼치기 전의 모니터를 기준으로 테두리 없는 카드의 위치와 크기를 한 번에 바꾼다.
     unsafe {
         let monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-        let dpi = GetDpiForWindow(hwnd);
-        if dpi == 0 || monitor.is_null() || GetMonitorInfoW(monitor, &mut info) == 0 {
+        if monitor.is_null() || GetMonitorInfoW(monitor, &mut info) == 0 {
             return false;
+        }
+        // During a move the HWND can still report the previous display's scale.
+        let (mut dpi, mut dy) = (0, 0);
+        if GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi, &mut dy) < 0 || dpi == 0 {
+            dpi = GetDpiForWindow(hwnd);
+            if dpi == 0 { return false; }
         }
         let r = card_bounds(info.rcWork, size, dpi);
         SetWindowPos(
@@ -50,8 +55,8 @@ fn bounds(point: POINT, work: RECT, size: Size, dpi: u32) -> RECT {
         let pad = px(6.).min(((max - min - len) / 2).max(0));
         at.clamp(min + pad, (max - pad - len).max(min + pad))
     };
-    let width = px(size.width);
-    let height = px(size.height);
+    let width = px(size.width).min(work.right - work.left);
+    let height = px(size.height).min(work.bottom - work.top);
     let above = point.y - px(8.) - height;
     let y = if above >= work.top { above } else { point.y + px(8.) };
     let left = fit(point.x - width / 2, work.left, work.right, width);
@@ -95,6 +100,13 @@ mod tests {
             assert_eq!(r.right - r.left, (size.width * 1.5) as i32);
             assert_eq!(r.bottom - r.top, (size.height * 1.5) as i32);
         }
+    }
+
+    #[test]
+    fn menu_never_extends_past_a_small_high_dpi_work_area() {
+        let work = RECT { left: -750, right: -150, top: -240, bottom: 190 };
+        let menu = bounds(POINT { x: -755, y: 205 }, work, Size::new(276., 224.), 288);
+        assert_eq!((menu.left, menu.top, menu.right, menu.bottom), (-750, -240, -150, 190));
     }
 
     #[test]

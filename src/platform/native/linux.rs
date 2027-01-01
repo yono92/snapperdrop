@@ -35,6 +35,11 @@ pub(crate) fn wayland() -> bool {
         || std::env::var_os("XDG_SESSION_TYPE").as_deref() == Some("wayland".as_ref())
 }
 
+pub(crate) fn record(output: crate::storage::series::Output) -> Result<Option<image::RgbaImage>, Code> {
+    if wayland() { return Err(Code::AreaUnavailable); }
+    selection::record(output)
+}
+
 pub(crate) fn attach_card(id: window::Id) -> Task<window::Id> {
     if wayland() {
         window::run(id, move |window| {

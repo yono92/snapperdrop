@@ -11,7 +11,7 @@ pub(super) enum Kind {
 }
 pub(super) type ResultData = Result<Option<Arc<Store>>, Code>;
 
-fn background<T: Send + 'static>(
+pub(super) fn background<T: Send + 'static>(
     job: impl FnOnce() -> Result<T, Code> + Send + 'static,
     finish: impl Fn(Result<T, Code>) -> Message + Send + 'static,
 ) -> Task<Message> {
@@ -28,16 +28,13 @@ fn save(id: u64, job: impl FnOnce() -> ResultData + Send + 'static) -> Task<Mess
 
 impl Trial {
     pub(super) fn capture(&mut self, append: bool) -> Task<Message> {
-        #[cfg(unix)]
-        return self.start_capture(append, native::CaptureTarget::Area);
-        #[cfg(windows)]
-        self.start_capture(append)
+        self.start_capture(append, native::CaptureTarget::Area)
     }
 
     pub(super) fn start_capture(
         &mut self,
         append: bool,
-        #[cfg(unix)] target: native::CaptureTarget,
+        target: native::CaptureTarget,
     ) -> Task<Message> {
         if self.fixtures || self.work.is_some() || self.card.active.is_some() {
             return Task::none();
@@ -53,26 +50,29 @@ impl Trial {
             return Task::none();
         };
         self.work = Some((id, Kind::Capture));
-        #[cfg(unix)]
-        {
-            self.capture_target = target;
-        }
+        self.capture_target = target;
         #[cfg(windows)]
         {
             self.windows.recover_at = None;
         }
         self.deferred = None;
+        let unpin = self.unpin();
         if self.card.phase == Phase::Dormant {
-            return self.select(id);
+            return unpin.chain(self.select(id));
         }
         self.capture_after_close = Some(id);
         if self.card.request_close() {
-            return self.close_card();
+            return unpin.chain(self.close_card());
         }
-        Task::none()
+        unpin
     }
 
-    pub(super) fn select(&self, id: u64) -> Task<Message> {
+    pub(super) fn select(&mut self, id: u64) -> Task<Message> {
+        // Both windows must acknowledge closure before reading the screen.
+        if self.tools.closing_pin.is_some() {
+            self.capture_after_close = Some(id);
+            return Task::none();
+        }
         #[cfg(test)]
         if self.desktop.is_none() {
             // State-machine tests inject Selected. Never open a picker on the user's desktop.
@@ -81,17 +81,17 @@ impl Trial {
         if !self.book.selecting(id) || self.card.phase != Phase::Dormant {
             return Task::none();
         }
+        #[cfg(any(windows, target_os = "linux"))]
+        if let Some(output) = self.tools.series.take() {
+            return background(
+                move || native::record(output).map(|image| image.map(Arc::new)),
+                move |result| Message::Recorded(id, result),
+            );
+        }
         let lang = self.lang;
-        #[cfg(unix)]
         let target = self.capture_target;
         background(
-            move || {
-                #[cfg(windows)]
-                let image = native::select(lang);
-                #[cfg(unix)]
-                let image = native::select(lang, target);
-                image.map(Arc::new)
-            },
+            move || native::select(lang, target).map(Arc::new),
             move |r| Message::Selected(id, r),
         )
     }
@@ -104,6 +104,11 @@ impl Trial {
         if self.work != Some((id, Kind::Capture)) || !self.book.selecting(id) {
             return Task::none();
         }
+        if self.mcp.as_ref().is_some_and(|pending| {
+            matches!(pending.stage, ai::Stage::Selecting(t) if t == id)
+        }) {
+            return self.mcp_selected(id, response);
+        }
         let image = match response {
             Ok(image) => image,
             Err(code) => return self.complete_work(id, Err(code)),
@@ -113,10 +118,16 @@ impl Trial {
             Err(code) => return self.complete_work(id, Err(code)),
         };
         let root = self.root.clone();
-        save(id, move || {
+        let keep = self.prefs.keep_captures;
+        let settings = self.settings_file.clone();
+        background(move || {
             let pixels = Arc::try_unwrap(image).map_err(|_| Code::CaptureFailed)?;
             let files = Store::captured(&root, parent.as_deref(), pixels)?;
-            Ok(Some(Arc::new(files)))
+            let failed = keep && files.archive_last(settings.as_deref()).is_err();
+            Ok((Arc::new(files), failed))
+        }, move |result| match result {
+            Ok((files,failed)) => Message::SavedCapture(id,Ok(Some(files)),failed),
+            Err(code) => Message::Completed(id,Err(code)),
         })
     }
 

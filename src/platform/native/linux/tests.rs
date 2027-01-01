@@ -32,6 +32,52 @@ fn isolated_wayland_clipboard_and_missing_portal() {
 }
 
 #[test]
+#[ignore = "Moves a synthetic striped window on a private Xvfb display"]
+fn isolated_x11_scroll_keeps_each_row_once() {
+    assert_eq!(std::env::var("SNAPPERDROP_XVFB").as_deref(), Ok("isolated"));
+    assert!(!wayland());
+    let (conn, screen) = x11rb::connect(None).unwrap();
+    let root = conn.setup().roots[screen].root;
+    let win = conn.generate_id().unwrap();
+    let gc = conn.generate_id().unwrap();
+    // Use a backing pixmap so Xvfb can repaint the rows exposed by the outline
+    // when they subsequently scroll into view. An unpainted X11 window has
+    // undefined pixels in those rows.
+    let stripes = conn.generate_id().unwrap();
+    conn.create_pixmap(conn.setup().roots[screen].root_depth, stripes, root, 320, 200)
+        .unwrap().check().unwrap();
+    conn.create_gc(gc, stripes, &CreateGCAux::new()).unwrap().check().unwrap();
+    for y in 0..200 {
+        conn.change_gc(gc, &ChangeGCAux::new().foreground(y as u32)).unwrap();
+        conn.poly_fill_rectangle(stripes, gc, &[Rectangle { x: 0, y, width: 320, height: 1 }]).unwrap();
+    }
+    conn.create_window(
+        0, win, root, 0, 100, 320, 200, 0, WindowClass::INPUT_OUTPUT, 0,
+        &CreateWindowAux::new().override_redirect(1).background_pixmap(stripes),
+    ).unwrap().check().unwrap();
+    conn.map_window(win).unwrap().check().unwrap();
+    let input = |kind, detail, x, y| {
+        conn.xtest_fake_input(kind, detail, CURRENT_TIME, root, x, y, 0).unwrap().check().unwrap();
+    };
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || tx.send(selection::record(crate::storage::series::Output::Scroll)).unwrap());
+    std::thread::sleep(Duration::from_millis(300));
+    input(MOTION_NOTIFY_EVENT, 0, 32, 120);
+    input(BUTTON_PRESS_EVENT, 1, 0, 0);
+    input(MOTION_NOTIFY_EVENT, 0, 152, 180);
+    input(BUTTON_RELEASE_EVENT, 1, 0, 0);
+    for offset in [25, 48] {
+        std::thread::sleep(Duration::from_millis(900));
+        conn.configure_window(win, &ConfigureWindowAux::new().y(100 - offset)).unwrap().check().unwrap();
+    }
+    let image = rx.recv_timeout(Duration::from_secs(8)).unwrap().unwrap().unwrap();
+    assert_eq!(image.dimensions(), (120, 108));
+    for (_, y, pixel) in image.enumerate_pixels() {
+        assert_eq!(pixel.0, [0, 0, (20 + y) as u8, 255]);
+    }
+}
+
+#[test]
 #[ignore = "Injects pointer events into a dedicated Xvfb test display"]
 fn isolated_x11_capture_clipboard_and_copy_drop() {
     assert_eq!(std::env::var("SNAPPERDROP_XVFB").as_deref(), Ok("isolated"));
@@ -70,6 +116,30 @@ fn isolated_x11_capture_clipboard_and_copy_drop() {
     let pixels = rx.recv_timeout(Duration::from_secs(3)).unwrap().unwrap();
     assert_eq!(pixels.dimensions(), (120, 60));
     assert!(pixels.pixels().all(|px| px.0 == [20, 131, 238, 255]));
+    let clips = tempfile::tempdir().unwrap();
+    let output = crate::storage::series::Output::Gif(clips.path().to_owned());
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || tx.send(selection::record(output)).unwrap());
+    std::thread::sleep(Duration::from_millis(250));
+    input(MOTION_NOTIFY_EVENT, 0, 32, 20);
+    input(BUTTON_PRESS_EVENT, 1, 0, 0);
+    input(MOTION_NOTIFY_EVENT, 0, 152, 80);
+    input(BUTTON_RELEASE_EVENT, 1, 0, 0);
+    std::thread::sleep(Duration::from_millis(900));
+    conn.unmap_window(win).unwrap().check().unwrap();
+    assert!(rx.recv_timeout(Duration::from_secs(8)).unwrap().unwrap().is_none());
+    let clip = clips.path().read_dir().unwrap().next().unwrap().unwrap().path();
+    let mut reader = gif::DecodeOptions::new().read_info(std::fs::File::open(clip).unwrap()).unwrap();
+    let mut ticks = 0u32;
+    let mut colors = std::collections::HashSet::new();
+    while let Some(frame) = reader.read_next_frame().unwrap() {
+        assert_eq!((frame.width, frame.height), (120, 60));
+        ticks += u32::from(frame.delay);
+        colors.insert(frame.buffer[0]);
+    }
+    assert_eq!(colors.len(), 2);
+    assert!((495..=502).contains(&ticks), "duration in centiseconds: {ticks}");
+    conn.map_window(win).unwrap().check().unwrap();
     let click = |target, x, y| {
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || tx.send(selection::capture(target)).unwrap());

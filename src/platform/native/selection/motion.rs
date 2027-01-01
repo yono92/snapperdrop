@@ -125,6 +125,34 @@ mod tests {
     use windows_sys::Win32::System::Threading::GetCurrentThreadId;
 
     #[test]
+    #[ignore = "Times the real Windows timer and message queue, without moving the cursor"]
+    fn profile_drag_dispatch() {
+        for hz in [60, 144, 240] {
+            let mut frames = DragFrames::new(hz).unwrap();
+            let mut intervals = Vec::with_capacity(180);
+            let mut previous = Instant::now();
+            frames.advance(previous);
+            for n in 0..180 {
+                // Simulate a burst between presentations and then a stationary pointer.
+                for i in 0..8 {
+                    let event = MSG { message: WM_MOUSEMOVE, lParam: n * 8 + i, ..MSG::default() };
+                    if !frames.defer(event, Instant::now()) {
+                        assert_eq!(i, 0);
+                    }
+                }
+                let event = next_message(Some(&mut frames)).unwrap();
+                let now = Instant::now();
+                assert_eq!(event.lParam, n * 8 + 7);
+                intervals.push(now - previous);
+                previous = now;
+            }
+            intervals.sort_unstable();
+            let late = intervals.iter().filter(|&&t| t > frames.period * 3 / 2).count();
+            eprintln!("{hz} Hz dispatch, median {:?}, p95 {:?}, late {late}/180", intervals[90], intervals[171]);
+        }
+    }
+
+    #[test]
     fn cadence_follows_the_monitor_and_skips_missed_frames() {
         assert!(DragFrames::new(0).is_none());
         assert!(DragFrames::new(1).is_none());

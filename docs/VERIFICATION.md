@@ -1,5 +1,20 @@
 # SnapperDrop 0.1.0 검증 기록
 
+## 2027-01-01 · 0.1.0-preview.7 공개판
+
+[공개 파일과 체크섬](https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.7) · [소스 변경 내역](https://github.com/yono92/snapperdrop/compare/v0.1.0-preview.6...v0.1.0-preview.7) · [네 플랫폼 검증](https://github.com/yono92/snapperdrop/actions/runs/53107166670) · [Windows 업데이트 시험](https://github.com/yono92/snapperdrop/actions/runs/53108261022)
+
+공개 태그는 `7f34ab8`이다. [캡처 도구](../specs/018-capture-tools/spec.md)와 [선택적 MCP 연동](MCP.md)을 모두 포함한다. 공개한 ZIP 두 개, 서명된 버전 안내 두 개, 합산 체크섬 파일을 로그인 없이 내려받아 로컬 원본과 대조했다. 두 ZIP의 실행 파일에서 MCP 초기화와 도구 5개 조회를 확인했다. 외부 AI 서비스에 실제 캡처를 전송하지 않았다.
+
+| 배포 파일 | SHA-256 |
+| --- | --- |
+| SnapperDrop-Windows-x64.zip | `fb1c1423c8ba1cb7020dbbd4d88cd9c4c171db9c989ca3baf4178c39ddec8b2e` |
+| SnapperDrop-Linux-x64.zip | `466d23e8d35d8aa19fe7024d996810cf7735b1d3853272547404f463a16f16f4` |
+
+- Windows에서 데스크톱 시험 138개, 배포 도구 시험 9개와 MCP 표준 입출력 시험을 통과했다. 최적화 빌드의 앱 시험은 129개를 통과했다. 서명된 미리보기 6과 7의 파일로 교체, 실패 후 복구 및 사용자 파일 보존을 확인했다. 공개 EXE에 Authenticode 서명은 없다. 로컬 MSIX는 생성·압축 해제만 검사했으며 배포에서 제외했다.
+- Linux에서 X11 앱 시험 120개, 배포 도구 시험 4개, MCP 표준 입출력 시험과 Weston 클립보드·포털 오류 시험을 통과했다. 실제 미리보기 6 실행 파일에 손상된 패키지를 전달했을 때 이전 버전이 다시 열렸다. 정상 패키지로 교체한 뒤 미리보기 7의 카드가 열렸다. 각 경우 설치된 파일 전체를 원본 ZIP과 비교했다.
+- macOS 두 아키텍처에서 테스트 카드 창을 띄웠다. Developer ID 서명, 공증과 실제 화면 기록 권한 시험은 남아 있어 공개하지 않았다.
+
 ## 2027-01-01 · 0.1.0-preview.7 캡처 도구 개발판
 
 [018 캡처 도구](../specs/018-capture-tools/spec.md)의 변경을 공개판에서 분리해 로컬로 검증했다. 같은 작업 폴더에서 개발 중인 MCP 기능은 이 후보의 대상에서 제외했다. 아래 수치는 공개판 성능 보증이나 실물 모니터에서 측정한 FPS가 아니다.

@@ -4,7 +4,7 @@
 
 ## Share a screenshot with an AI app
 
-Use a build with **Settings → AI integration (MCP)**. This feature is in development. Earlier public releases and the previously submitted Store package do not contain it.
+In Preview 7 for Windows or Linux, open **Settings → AI integration (MCP)**. Earlier previews and the previously submitted Store package do not contain this feature.
 
 1. Open SnapperDrop. Enable **Allow local MCP requests**. Leave recent captures and groups off unless you want to share them.
 2. Choose **Codex**, **Claude Desktop**, **Cursor** or **VS Code** to copy a configuration using the running executable’s absolute path. Merge the entry with existing settings. Preserve other servers. Reload the client.
@@ -43,7 +43,7 @@ A fresh MCP capture bypasses SnapperDrop history, automatic archives and clipboa
 
 ## 한국어
 
-**설정 → AI 연동 (MCP)** 메뉴가 있는 개발 빌드에서 사용할 수 있습니다. 이전 공개판과 기존 Store 제출본에는 들어 있지 않습니다.
+Windows와 Linux 미리보기 7의 **설정 → AI 연동 (MCP)** 메뉴에서 사용할 수 있습니다. 이전 미리보기와 기존 Store 제출본에는 들어 있지 않습니다.
 
 1. SnapperDrop을 열고 **이 PC에서 MCP 요청 받기**를 켭니다. 이전 사진을 공유할 때만 최근 캡처를 허용하세요. 묶음을 보내려면 최근 묶음 요청도 허용해야 합니다.
 2. AI 앱 이름을 눌러 설정을 복사합니다. 위 표에서 해당 앱의 설정 파일을 찾고 기존 항목을 유지한 채 SnapperDrop 항목만 추가합니다. AI 앱에서 MCP 설정을 다시 불러옵니다.

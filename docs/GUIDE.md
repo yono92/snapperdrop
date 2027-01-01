@@ -2,9 +2,9 @@
 
 [English README](../README.md) · [한국어 사용법](../README.ko.md) · [Privacy policy](PRIVACY.md#english) · [한국어 개인정보 처리방침](PRIVACY.md#한국어)
 
-## Preview 7 development build · 캡처 도구
+## Capture tools
 
-Open **… → Capture tools**. The following features are for the development build. The linked Preview 6 downloads below do not include them.
+Open **… → Capture tools** on the card in Preview 7. For optional AI sharing, see [MCP setup](MCP.md).
 
 | Tool | How to use it |
 | --- | --- |
@@ -17,9 +17,9 @@ Open **… → Capture tools**. The following features are for the development b
 
 Tesseract is optional and is not bundled. The Windows build looks for `%ProgramFiles%\Tesseract-OCR\tesseract.exe`. Unix builds check `/usr/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. Install `kor` or `eng` language data or both. On Wayland, **System picker** allows the desktop to choose the target and can include all screens. Area and window requests still need explicit portal support.
 
-### 개발판 사용법
+### 캡처 도구
 
-**… → 캡처 도구**를 여세요. 아래 기능은 Preview 7 개발판에 들어 있습니다.
+미리보기 7의 카드에서 **… → 캡처 도구**를 여세요. AI 앱에 사진을 공유하려면 [MCP 연결 방법](MCP.md#한국어)을 확인하세요.
 
 - 마지막 사진을 작은 미리보기 창으로 고정할 수 있습니다. 새 캡처를 시작하거나 해당 묶음을 수정·삭제하면 고정이 풀립니다. 만료되거나 Esc를 눌러도 닫힙니다.
 - 문자 인식은 위 경로에 설치한 Tesseract와 한국어 또는 영어 언어 데이터를 사용합니다. 인식된 텍스트는 클립보드로 복사됩니다.
@@ -36,9 +36,9 @@ Choose **+ Add capture** to take another screenshot in the same group. **New cap
 
 ## Linux x64
 
-Extract the [Linux preview](https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.6/SnapperDrop-Linux-x64.zip) into a writable folder. Open a terminal there and run `./SnapperDrop/snapperdrop --recent`. Keep the extracted directory intact. Run the same command to reopen a hidden card if your desktop has no status icon. The binary requires glibc 2.35 or newer and a graphical session. We tested on Ubuntu 22.04 with isolated X11 displays. Wayland requires a Screenshot portal v3 or newer that supports the selected mode. Install `wl-clipboard` for Wayland copy. [Updates and recovery](UPDATES.md)
+Extract the [Linux preview](https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.7/SnapperDrop-Linux-x64.zip) into a writable folder. Open a terminal there and run `./SnapperDrop/snapperdrop --recent`. Keep the extracted directory intact. Run the same command to reopen a hidden card if your desktop has no status icon. The binary requires glibc 2.35 or newer and a graphical session. We tested on Ubuntu 22.04 with isolated X11 displays. On Wayland, the system picker requires Screenshot portal v2 or newer. Specific capture modes require v3 and support for the selected mode. Install `wl-clipboard` for Wayland copy. [Updates and recovery](UPDATES.md)
 
-[Linux 실험판](https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.6/SnapperDrop-Linux-x64.zip)을 쓰기 가능한 폴더에 풀고 그 위치에서 `./SnapperDrop/snapperdrop --recent`를 실행하세요. 트레이에 아이콘이 안 보이면 같은 명령으로 카드를 다시 열 수 있습니다. 압축을 푼 폴더 이름과 내용은 유지하세요. glibc 2.35 이상과 그래픽 세션이 필요합니다. Ubuntu 22.04의 격리된 X11 환경에서 확인했습니다. Wayland에서는 선택한 방식을 지원하는 Screenshot 포털 v3 이상이 필요하고 클립보드 복사에는 `wl-clipboard`가 필요합니다.
+[Linux 실험판](https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.7/SnapperDrop-Linux-x64.zip)을 쓰기 가능한 폴더에 풀고 그 위치에서 `./SnapperDrop/snapperdrop --recent`를 실행하세요. 트레이에 아이콘이 안 보이면 같은 명령으로 카드를 다시 열 수 있습니다. 압축을 푼 폴더 이름과 내용은 유지하세요. glibc 2.35 이상과 그래픽 세션이 필요합니다. Ubuntu 22.04의 격리된 X11 환경에서 확인했습니다. Wayland 시스템 선택기는 Screenshot 포털 v2 이상에서 요청할 수 있습니다. 개별 캡처 방식은 해당 방식을 지원하는 v3 이상이 필요합니다. 복사에는 `wl-clipboard`가 필요합니다.
 
 ## Linux preview and macOS development builds
 

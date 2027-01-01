@@ -1,6 +1,6 @@
 # Portable desktop updates
 
-## Preview 7 development changes
+## Preview 7 retry behavior
 
 After a successful check, automatic checks wait 24 hours. After a failure, they can retry at the first scheduled check at least one hour later. The app verifies cached release signatures before using the saved timestamp. A damaged cache triggers a fresh check. Manual checks bypass this timer. Test candidates do not use the public update channel.
 

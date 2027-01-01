@@ -6,7 +6,7 @@
 
 SnapperDrop processes screen content on your PC when you start a capture and select a region, window or monitor. The content can include personal information, notifications and parts of a window hidden behind other windows. Press Esc to cancel before capture. You can preview, edit and export images locally. SnapperDrop has no sign-in, advertising, analytics or screenshot upload service. The app does not send captures or preferences to the developer or sell your data.
 
-### Preview 7 development builds
+### Capture tools in Preview 7
 
 Automatic archiving starts off. If enabled, future captures are copied as unencrypted PNGs **before edits** into `Captures` beside the settings file. A GIF recording always writes an unencrypted file there. Clear Recent, masking, expiry, disabling archiving and quitting leave these files in place. Open the captures folder and delete them manually. Review the folder before uninstalling.
 
@@ -48,7 +48,7 @@ Finish pending transfers and save any images you want to keep. Allow the 15-minu
 
 SnapperDrop은 캡처에 포함된 개인정보를 미리보기, 편집, 복사와 파일 전달을 위해 이 PC에서 처리합니다. 앱은 캡처와 설정을 개발자에게 보내지 않으며 개인정보를 판매하지 않습니다. 운영체제별 확인 상태는 [검증 기록](VERIFICATION.md)에 있습니다.
 
-### Preview 7 개발판
+### 미리보기 7의 캡처 도구
 
 기본적으로 자동 보관은 꺼져 있습니다. 켜면 이후에 찍는 **가리기 전 원본**을 설정 파일 옆 `Captures` 폴더에 암호화하지 않은 PNG로 복사합니다. GIF 녹화 파일은 이 설정과 무관하게 같은 폴더에 암호화 없이 저장합니다. 최근 기록 삭제, 가리기, 만료, 보관 해제, 앱 종료 후에도 남습니다. 보관 폴더에서 직접 삭제하고 앱 제거 전에도 확인하세요.
 

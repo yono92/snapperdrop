@@ -12,13 +12,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.6/SnapperDrop-Windows-x64.zip"><img src="assets/download-ko.svg" width="332" alt="Windows 11 x64용 미리보기 6 다운로드 (ZIP)"></a>
+  <a href="https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.7/SnapperDrop-Windows-x64.zip"><img src="assets/download-ko.svg" width="332" alt="Windows 11 x64용 미리보기 7 다운로드 (ZIP)"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.6/SnapperDrop-Linux-x64.zip">Linux x64 ZIP (실험판)</a> &nbsp;·&nbsp;
+  <a href="https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.7/SnapperDrop-Linux-x64.zip">Linux x64 ZIP (실험판)</a> &nbsp;·&nbsp;
   <a href="docs/GUIDE.md#linux-x64">Linux 실행 방법</a> &nbsp;·&nbsp;
-  <a href="https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.6">미리보기 6 · SHA-256</a> &nbsp;·&nbsp;
+  <a href="https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.7">미리보기 7 · SHA-256</a> &nbsp;·&nbsp;
   <a href="https://github.com/yono92/snapperdrop/releases">모든 버전</a> &nbsp;·&nbsp;
   <a href="docs/PRIVACY.md#한국어">개인정보 처리방침</a> &nbsp;·&nbsp;
   <a href="https://github.com/yono92/snapperdrop/issues/new/choose">문제 신고</a>
@@ -77,7 +77,13 @@
 
 ![Windows 통합 설정](assets/windows-ko.png)
 
-### 로컬 MCP 연동 · 개발 빌드
+### 캡처 도구
+
+**… → 캡처 도구**에서 마지막 사진을 고정하거나 겹치는 사진을 이어 붙일 수 있습니다. Tesseract를 설치하면 사진의 글자를 복사할 수 있습니다. Windows와 Linux X11에서는 5초 GIF 녹화와 6초 스크롤 캡처도 지원합니다. [사용법과 OCR 설치 경로](docs/GUIDE.md#캡처-도구)
+
+원본 자동 보관은 기본으로 꺼져 있습니다. 켜면 편집 전 PNG가 저장됩니다. GIF는 항상 저장됩니다. 최근 기록을 지워도 두 파일은 남으므로 보관 폴더에서 직접 삭제하세요.
+
+### 로컬 MCP 연동
 
 **설정 → AI 연동 (MCP)**에서 AI 앱을 연결할 수 있습니다. 새 캡처 또는 최근 묶음을 미리 보고 요청마다 한 번만 전송합니다. 기본으로 꺼져 있습니다. [연결 방법](docs/MCP.md#한국어)
 

@@ -12,13 +12,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.6/SnapperDrop-Windows-x64.zip"><img src="assets/download-en.svg" width="332" alt="Download Preview 6 for Windows 11 x64 (ZIP)"></a>
+  <a href="https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.7/SnapperDrop-Windows-x64.zip"><img src="assets/download-en.svg" width="332" alt="Download Preview 7 for Windows 11 x64 (ZIP)"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.6/SnapperDrop-Linux-x64.zip">Linux x64 ZIP (experimental)</a> &nbsp;·&nbsp;
+  <a href="https://github.com/yono92/snapperdrop/releases/download/v0.1.0-preview.7/SnapperDrop-Linux-x64.zip">Linux x64 ZIP (experimental)</a> &nbsp;·&nbsp;
   <a href="docs/GUIDE.md#linux-x64">Linux setup</a> &nbsp;·&nbsp;
-  <a href="https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.6">Preview 6 · SHA-256</a> &nbsp;·&nbsp;
+  <a href="https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.7">Preview 7 · SHA-256</a> &nbsp;·&nbsp;
   <a href="https://github.com/yono92/snapperdrop/releases">All releases</a> &nbsp;·&nbsp;
   <a href="docs/GUIDE.md">User guide</a> &nbsp;·&nbsp;
   <a href="https://github.com/yono92/snapperdrop/issues/new/choose">Report a bug</a>
@@ -71,7 +71,13 @@ Open **Settings → Windows integration** from the card or tray. Both features a
 
 ![Windows integration settings](assets/windows-en.png)
 
-### Local MCP integration · Development builds
+### Capture tools
+
+Choose **… → Capture tools** to pin the last image, join overlapping captures or copy text using local Tesseract. Windows and Linux X11 also support a five-second GIF and a six-second scrolling capture. [Instructions and OCR requirements](docs/GUIDE.md#capture-tools)
+
+**Keep future originals** starts off. When enabled, it saves unedited PNGs. GIFs are always saved. Clearing Recent leaves these files in the captures folder until you delete them.
+
+### Local MCP integration
 
 Use **Settings → AI integration (MCP)** to connect an AI client. Review a fresh capture or a recent group before sharing it once. The feature is off by default. [Connect a local client](docs/MCP.md)
 

@@ -241,7 +241,6 @@ messages! {
     video_short, "녹화 중단 · 저장 가능한 구간만 보관했습니다.", "Interrupted · Only playable footage was saved.";
     video_drop, "일부 프레임이 누락되었습니다.", "Some frames were missed.";
     video_audio_late, "소리가 늦거나 일부 빠졌을 수 있습니다. 공유 전에 재생해 보세요.", "Audio may be late or incomplete. Play the clip before sharing.";
-    video_screen, "전체 화면", "Screen";
     video, "화면 녹화", "Record screen";
     video_key, "녹화 선택 / 정지", "Record / Stop";
     video_pause_key, "일시정지 / 재개", "Pause / Resume";
@@ -295,6 +294,7 @@ messages! {
     wayland_labels;
     system_picker, "시스템 선택기 · 전체 화면 포함 가능", "System picker · may capture all screens";
     portal_area, "포털에서 이 캡처 방식을 지원하지 않습니다.", "The portal does not support this capture mode.";
+    video_screen, "전체 화면", "Screen";
     desktop_screen, "전체 화면 캡처 (모든 모니터)", "Capture entire desktop (all displays)";
     choose_monitor, "전체 화면 · 모니터 클릭", "Full screen · Click a monitor";
     portal_copy, "복사 실패. wl-clipboard 설치를 확인하세요.", "Copy failed. Check that wl-clipboard is installed.";

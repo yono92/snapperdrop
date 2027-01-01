@@ -100,10 +100,16 @@ static bool sd_stereo(const AudioBufferList *list, size_t frames, int16_t *out) 
     if(!count)return;
     struct { AudioBufferList list; AudioBuffer extra; } buffers={0};
     CMBlockBufferRef block=NULL;
-    OSStatus status=CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer(sample,NULL,&buffers.list,
+    size_t needed=0;
+    OSStatus status=CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer(sample,&needed,&buffers.list,
         sizeof(buffers),NULL,NULL,kCMSampleBufferFlag_AudioBufferList_Assure16ByteAlignment,&block);
     NSMutableData *pcm=[NSMutableData dataWithLength:(NSUInteger)count*4];
-    bool valid=status==noErr && sd_stereo(&buffers.list,(size_t)count,pcm.mutableBytes);
+    bool valid=status==noErr && needed<=sizeof(buffers) && sd_stereo(&buffers.list,(size_t)count,pcm.mutableBytes);
+#ifdef SD_TEST_SAMPLE
+    fprintf(stderr,"PCM status %d, required %zu, buffers %u, channels %u, bytes %u, valid %d\n",
+        (int)status,needed,buffers.list.mNumberBuffers,buffers.list.mBuffers[0].mNumberChannels,
+        buffers.list.mBuffers[0].mDataByteSize,valid);
+#endif
     if(block)CFRelease(block);
     double pts=CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sample));
     if(!valid || !isfinite(pts)){self.failed=YES; return;}

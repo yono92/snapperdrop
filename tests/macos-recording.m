@@ -1,5 +1,6 @@
 // Exercise the native capture callback with a real Core Media sample on a
 // hosted Mac. This path never opens a screen, a device, or an input monitor.
+#define SD_TEST_SAMPLE 1
 #import "../src/platform/native/macos/recording.m"
 #include <assert.h>
 
@@ -62,6 +63,10 @@ int main(void) {
             [rec acceptAudio:audio];
             uint64_t age = 0;
             int16_t result[4] = {0};
+            assert(CMSampleBufferGetNumSamples(audio) == 2);
+            assert(!rec.failed);
+            assert(rec.pcm.length == sizeof(result));
+            assert(fabs(rec.firstAudioTime - CMTimeGetSeconds(stamp)) < 0.001);
             assert(sd_audio(handle, result, 4, &age) == 4);
             assert(!memcmp(result, pcm, sizeof(result)));
             assert(sd_audio(handle, result, 4, &age) == 0);

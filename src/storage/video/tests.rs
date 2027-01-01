@@ -81,32 +81,60 @@ fn mute_by_default_and_mux_only_selected_audio() {
     }
 }
 
+// Keep the nominal movie length testable even on hosts that coalesce long
+// sleeps. Measure actual transitions independently of Clock::elapsed.
+fn pause_sequence(
+    session: &Arc<Session>,
+    segment: Duration,
+    pause: Duration,
+) -> thread::JoinHandle<Duration> {
+    let controller = session.clone();
+    thread::spawn(move || {
+        while controller.stage() == Stage::Selecting {
+            thread::sleep(Duration::from_millis(5));
+        }
+        let hold = |stage, duration: Duration| {
+            assert!(controller.change(stage));
+            let start = controller.snapshot().since;
+            while let Some(left) = duration.checked_sub(start.elapsed()) {
+                thread::sleep(left.min(Duration::from_millis(50)));
+            }
+            start
+        };
+        let start = hold(Stage::Live, segment);
+        let paused = hold(Stage::Paused, pause);
+        let resumed = hold(Stage::Live, segment);
+        controller.stop();
+        let stopped = controller.snapshot().since;
+        controller.stop(); // Stopping twice must not change the timeline.
+        assert!(resumed - paused >= pause);
+        let first = paused - start;
+        let second = stopped - resumed;
+        assert!(first >= segment && second >= segment);
+        eprintln!("live {first:?} + {second:?}, paused {:?}", resumed - paused);
+        first + second
+    })
+}
+
+fn check_live_time(session: &Session, encoded: Duration, live: Duration) {
+    let frame = Duration::from_nanos(1_000_000_000u64.div_ceil(session.options.rate.fps().into()));
+    assert!(
+        encoded.abs_diff(live) <= frame,
+        "encoded {encoded:?}, live {live:?}, tolerance {frame:?}"
+    );
+}
+
 #[test]
 #[ignore = "Runs local FFmpeg with synthetic frames only"]
 fn recording_pipeline() {
     let dir = tempfile::tempdir().unwrap();
     media::preflight(dir.path()).unwrap();
     let session = Session::new(7, Options::default());
-    let controller = session.clone();
-    let worker = thread::spawn(move || {
-        while controller.stage() == Stage::Selecting {
-            thread::sleep(Duration::from_millis(10));
-        }
-        // Sleep can overrun on a busy host. Measure the two live intervals
-        // from transition timestamps, independently of Clock::elapsed.
-        assert!(controller.change(Stage::Live));
-        let start = controller.snapshot().since;
-        thread::sleep(Duration::from_millis(800));
-        assert!(controller.change(Stage::Paused));
-        let pause = controller.snapshot().since;
-        thread::sleep(Duration::from_millis(400));
-        assert!(controller.change(Stage::Live));
-        let resume = controller.snapshot().since;
-        thread::sleep(Duration::from_millis(800));
-        controller.stop();
-        let stop = controller.snapshot().since;
-        (pause - start, resume - pause, stop - resume)
-    });
+    let worker = pause_sequence(
+        &session,
+        Duration::from_millis(800),
+        Duration::from_millis(400),
+    );
     let movie = session
         .capture(dir.path(), |live| {
             if !live {
@@ -120,16 +148,9 @@ fn recording_pipeline() {
             Ok(Some(RgbaImage::from_pixel(159, 89, Rgba(pixel))))
         })
         .unwrap();
-    let (first, paused, second) = worker.join().unwrap();
+    check_live_time(&session, movie.duration, worker.join().unwrap());
     assert!(movie.format != Format::Gif && !movie.sound && !movie.interrupted);
-    assert!(first >= Duration::from_millis(800) && second >= Duration::from_millis(800));
-    assert!(paused >= Duration::from_millis(400));
-    let frame = Duration::from_nanos(1_000_000_000u64.div_ceil(session.options.rate.fps().into()));
-    assert!(
-        movie.duration.abs_diff(first + second) <= frame,
-        "encoded {:?}, live {first:?} + {second:?}, paused {paused:?}, tolerance {frame:?}",
-        movie.duration
-    );
+    assert!((1.5..1.85).contains(&movie.duration.as_secs_f64()));
     let start = Duration::from_millis(1000);
     let end = Duration::from_millis(1400);
     let trim = edit(&movie, start, end, Format::Mp4, Rate::Low).unwrap();
@@ -177,20 +198,7 @@ fn full_hd_pause_resume() {
     let dir = tempfile::tempdir().unwrap();
     media::preflight(dir.path()).unwrap();
     let session = Session::new(8, Options::default());
-    let controller = session.clone();
-    let worker = thread::spawn(move || {
-        while controller.stage() == Stage::Selecting {
-            thread::sleep(Duration::from_millis(5));
-        }
-        assert!(controller.change(Stage::Live));
-        thread::sleep(Duration::from_secs(10));
-        assert!(controller.change(Stage::Paused));
-        thread::sleep(Duration::from_secs(5));
-        assert!(controller.change(Stage::Live));
-        thread::sleep(Duration::from_secs(10));
-        controller.stop();
-        controller.stop();
-    });
+    let worker = pause_sequence(&session, Duration::from_secs(10), Duration::from_secs(5));
     // Reuse two test patterns so pixel generation does not dominate the debug build.
     let first = RgbaImage::from_raw(1920, 1080, [230, 12, 12, 255].repeat(1920 * 1080)).unwrap();
     let second = RgbaImage::from_raw(1920, 1080, [12, 12, 230, 255].repeat(1920 * 1080)).unwrap();
@@ -216,9 +224,13 @@ fn full_hd_pause_resume() {
             Ok(Some(frame))
         })
         .unwrap();
-    worker.join().unwrap();
+    check_live_time(&session, movie.duration, worker.join().unwrap());
     assert!(!movie.interrupted && !movie.sound);
-    assert!((movie.duration.as_secs_f64() - 20.0).abs() <= 0.25);
+    assert!(
+        (movie.duration.as_secs_f64() - 20.0).abs() <= 0.25,
+        "expected a 20-second sample, got {:?}",
+        movie.duration
+    );
     assert_eq!(dir.path().read_dir().unwrap().count(), 1);
     for seconds in [0, 9, 11, 19] {
         let png = preview(&movie, Duration::from_secs(seconds)).unwrap();

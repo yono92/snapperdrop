@@ -2,20 +2,59 @@ name: Published Windows update
 on:
   workflow_dispatch:
     inputs:
+      local_msix:
+        description: Test local MSIX installation on a disposable runner instead of public ZIPs
+        type: boolean
+        default: false
       previous:
         description: Published starting version without the leading v
-        required: true
+        required: false
         type: string
       next:
         description: Published destination version without the leading v
-        required: true
+        required: false
         type: string
 
 permissions:
   contents: read
 
 jobs:
+  msix:
+    if: inputs.local_msix
+    runs-on: windows-latest
+    timeout-minutes: 50
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Locate the Windows SDK and isolate build paths
+        shell: pwsh
+        run: |
+          $sdk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" |
+            Sort-Object { [version]$_.Directory.Parent.Name } -Descending | Select-Object -First 1
+          if (!$sdk) { throw 'Missing Windows SDK' }
+          $sdk.DirectoryName >> $env:GITHUB_PATH
+          'C:\msys64\mingw64\bin' >> $env:GITHUB_PATH
+          "CARGO_HOME=$env:RUNNER_TEMP/cargo" >> $env:GITHUB_ENV
+          "RUSTUP_HOME=$env:RUNNER_TEMP/rustup" >> $env:GITHUB_ENV
+          "TMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+          "TEMP=$env:RUNNER_TEMP" >> $env:GITHUB_ENV
+      - name: Build the local test identity only
+        shell: bash
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
+          rustup override set stable-x86_64-pc-windows-gnu
+          rustup component add rust-docs
+          cargo run --locked --features release-tools --bin snapper-release -- msix windows-x64 --candidate
+      - name: Test MSIX deployment on the disposable runner
+        shell: powershell
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: .\scripts\test-msix-hosted.ps1
   restart:
+    if: ${{ !inputs.local_msix }}
     runs-on: windows-latest
     timeout-minutes: 25
     strategy:
@@ -33,6 +72,7 @@ jobs:
           SNAPPER_TO: ${{ inputs.next }}
           SNAPPER_SCENARIO: ${{ matrix.scenario }}
         run: |
+          test -n "$SNAPPER_FROM" && test -n "$SNAPPER_TO" || { echo "Specify both published versions"; exit 1; }
           rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
           export PATH="/c/msys64/mingw64/bin:$PATH"
           cargo +stable-x86_64-pc-windows-gnu test --locked --lib published_windows_restart -- --ignored --nocapture

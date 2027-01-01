@@ -16,7 +16,11 @@
 | Linux 배율 | [회귀 검사](../../scripts/test-accessibility-linux.sh)에서 AT-SPI 리더가 활성화된 전용 세션을 사용했다. 세 패키지 각각 100·125·150·200%에서 창 크기, Tab 초점, 언어 선택과 한·영 버튼 이름을 검증했다. 총 12개 조합 통과. |
 | Linux Wayland | 격리된 GNOME Shell 42.9 및 KWin 5.24.7에서 ZIP·DEB·AppImage 추출본의 창 제목과 렌더링 버퍼를 확인했다. 각 포털에서 CreateSession, SelectSources, Close가 성공했다. Plasma 셸 초기화 경고가 있었다. |
 | Windows 패키지 | 일반 ZIP·Store용 MSIX의 EXE와 고지문이 같았다. 일반 ZIP, Store MSIX, 시험용 Media ZIP·MSIX를 풀고 각각 MCP 6개 도구와 임의 경로 거부를 확인했다. 동봉판은 일반 업데이트 검사와 Store 식별자 입력 시 거부됐다. |
-| FFmpeg | 원본 5개와 두 번의 독립 빌드를 대조했다. 실행 파일 해시가 같았다. 동봉 ZIP과 MSIX마다 미디어 검사 6건 통과. 합성 AAC 입력 두 신호를 양쪽 채널에서 디코딩하고 무음 검토본에서 음성 트랙이 제거된 것을 확인했다. |
+| FFmpeg | 원본 5개를 대조하고 소스 ZIP을 빈 디렉터리에 풀어 오프라인으로 빌드했다. 같은 도구 버전에서 실행 파일, 입력 ZIP, 소스 ZIP이 바이트 단위로 일치했다. 동봉 ZIP과 MSIX마다 미디어 검사 6건 통과. 합성 AAC 입력 두 신호를 양쪽 채널에서 디코딩하고 무음 검토본에서 음성 트랙이 제거된 것을 확인했다. |
+
+## 소스 재빌드에서 발견한 문제
+
+첫 소스 ZIP에는 libvpx의 임시 경로를 고정하는 명령이 누락돼 재빌드한 실행 파일의 해시가 달랐다. [빌드 명령](../../scripts/ffmpeg/build.sh)과 [묶음 생성 검사](../../scripts/ffmpeg/assemble.py)를 보완하고 두 ZIP과 Media 시험본을 다시 생성했다. [최종 해시](../../docs/FFMPEG.md#matched-build-for-trial-022)에 대응하는 파일만 검증에 사용한다. 일반 Windows ZIP과 Store 패키지에는 이 인코더가 없다.
 
 ## 한계와 다음 검증
 

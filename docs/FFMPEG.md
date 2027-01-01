@@ -35,8 +35,8 @@ Use the release-mode Rust library test executable from the same source revision.
 | Build | FFmpeg 9.1 for Windows x64 with GPL and version 3 features. Network protocols and nonfree mode disabled. CPU encoding only. |
 | Independent inputs | FFmpeg 9.1, x264 0.165.3223 revision 0480cb0, libvpx 1.17.0, Opus 1.6.1 and zlib 1.3.2 |
 | Encoder SHA-256 | `7b51b6d89f298cc582b7ae618c65fffba517fc922b06e8cc4e929db848b986c8` |
-| Input ZIP SHA-256 | `172c4755c15d9e06fa7224c182cf95e8af370c1c0f9f7900a96ef1e21c2872ee` |
-| Source ZIP SHA-256 | `c8d1b0961dcc5ab6a780bbdbb31d4f4b5e2c6902bceff796f4f00c88ff0546c8` |
+| Input ZIP SHA-256 | `720799046911a1840cbb647ff34320b9f71147f4a97b4c0c709abec0a419aa8d` |
+| Source ZIP SHA-256 | `f5a5c29315a93c341a126dad24eed88e723b56646c6d4d943c4bda689e1cec33` |
 | Source filename | `SnapperDrop-FFmpeg-9.1-windows-x64-sources.zip` |
 | Included with executable | GPLv3 text, component notices, source filename and digest, usage restrictions |
 

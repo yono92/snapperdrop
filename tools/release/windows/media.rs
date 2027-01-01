@@ -6,11 +6,11 @@ use std::io::Read;
 use zip::ZipArchive;
 
 const VENDOR: &str = "snapperdrop-ffmpeg-9.1";
-const ARCHIVE_SHA: &str = "172c4755c15d9e06fa7224c182cf95e8af370c1c0f9f7900a96ef1e21c2872ee";
+const ARCHIVE_SHA: &str = "720799046911a1840cbb647ff34320b9f71147f4a97b4c0c709abec0a419aa8d";
 const ENCODER_SHA: &str = "7b51b6d89f298cc582b7ae618c65fffba517fc922b06e8cc4e929db848b986c8";
 const VENDOR_BYTES: u64 = 12_721_056;
 const SOURCE: &str = "SnapperDrop-FFmpeg-9.1-windows-x64-sources.zip";
-const SOURCE_SHA: &str = "c8d1b0961dcc5ab6a780bbdbb31d4f4b5e2c6902bceff796f4f00c88ff0546c8";
+const SOURCE_SHA: &str = "f5a5c29315a93c341a126dad24eed88e723b56646c6d4d943c4bda689e1cec33";
 pub(super) const EXTRAS: &[&str] = &[
     "ffmpeg.exe",
     "FFmpeg-GPLv3.txt",

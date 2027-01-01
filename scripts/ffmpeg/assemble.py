@@ -54,6 +54,8 @@ def assemble(compiler_docs):
     gpl = Path("work/ffmpeg/COPYING.GPLv3").read_bytes()
     if binary[:2] != b"MZ" or b"Version 3, 29 June 2007" not in gpl:
         raise ValueError("Invalid executable or GPL text")
+    if b"--prefix=/snapper-codecs " not in binary:
+        raise ValueError("Rebuild with the normalized libvpx configuration")
     write_zip(Path(SOURCE), sources)
     digest = sha256(Path(SOURCE).read_bytes()).hexdigest()
     banner = (

@@ -52,6 +52,9 @@ echo "Opus built"
     CROSS=$triplet- ./configure --prefix="$prefix" --target=x86_64-win64-gcc --as=nasm \
       --disable-examples --disable-tools --disable-docs --disable-unit-tests --disable-vp8 \
       --disable-webm-io --enable-vp9-highbitdepth --enable-static --disable-shared
+    # Keep the scratch directory out of the embedded libvpx configuration.
+    sed -i 's|--prefix=[^ ]* |--prefix=/snapper-codecs |' vpx_config.c
+    grep -Fq -- '--prefix=/snapper-codecs ' vpx_config.c
     make -j"$jobs"
     make install
 ) >logs/vpx 2>&1

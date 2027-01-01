@@ -46,7 +46,8 @@ jobs:
         run: cargo test --locked --all-features
       - name: Check Apple target
         if: runner.os == 'macOS'
-        run: rustc -vV | grep -Fx "host: ${{ matrix.target }}"
+        run: |
+          rustc -vV | grep -Fx "host: ${{ matrix.target }}"
       - name: Open a synthetic capture card on the native Mac
         if: runner.os == 'macOS'
         timeout-minutes: 10

@@ -14,9 +14,16 @@
 | Linux x64 | 앱 128건, 배포 도구 4건, MCP 통합 1건 통과. 기본 제외 30건. 새 ZIP과 DEB·AppImage 추출본의 실행 파일이 일치했다. 임시 dpkg 루트에서 설치·재설치·제거와 별도 파일 보존을 확인했다. |
 | Linux 접근성 | [AccessKit 어댑터](../../src/iced_ui/accessibility.rs)가 키보드 메뉴를 AT-SPI로 제공한다. 첫 화면에서 GTK 대조 창은 노드 6개와 이름 있는 버튼 1개, 앱은 노드 7개와 이름 있는 버튼 3개를 노출했다. 언어 선택은 별도의 선택 컨트롤이다. |
 | Linux 배율 | [회귀 검사](../../scripts/test-accessibility-linux.sh)에서 AT-SPI 리더가 활성화된 전용 세션을 사용했다. 세 패키지 각각 100·125·150·200%에서 창 크기, Tab 초점, 언어 선택과 한·영 버튼 이름을 검증했다. 총 12개 조합 통과. |
+| Linux Orca | 격리된 X 서버에서 Orca 42.0의 음성·점자 출력을 끄고 첫 화면을 Tab으로 순회했다. ZIP·DEB·AppImage 추출본에서 각각 네 배율로 검사했다. 발화 로그에서 한국어·English와 선택 상태, 첫 캡처 시작·설정·건너뛰기 및 영어 버튼 세 개의 이름을 확인했다. |
+| Linux 드래그 | [격리된 X 서버 검사](https://github.com/yono92/snapperdrop/actions/runs/53185639872/job/164699140602)에서 Firefox가 MP4·WebM의 SHA-256을 대조했고 Thunar가 두 파일을 바이트 단위로 동일하게 복사했다. Firefox 종료 직후 X 서버가 재설정되지 않도록 시험 스크립트를 수정했다. |
 | Linux Wayland | 격리된 GNOME Shell 42.9 및 KWin 5.24.7에서 ZIP·DEB·AppImage 추출본의 창 제목과 렌더링 버퍼를 확인했다. 각 포털에서 CreateSession, SelectSources, Close가 성공했다. Plasma 셸 초기화 경고가 있었다. |
 | Windows 패키지 | 일반 ZIP·Store용 MSIX의 EXE와 고지문이 같았다. 일반 ZIP, Store MSIX, 시험용 Media ZIP·MSIX를 풀고 각각 MCP 6개 도구와 임의 경로 거부를 확인했다. 동봉판은 일반 업데이트 검사와 Store 식별자 입력 시 거부됐다. |
+| Store MSIX | 로컬 검토본에서 7개 파일의 블록 461개를 SHA-256으로 대조했다. 아이콘 크기 3종, en-US와 ko-KR, x64, runFullTrust 한 개와 시작 작업 제외를 확인했다. Partner Center의 현재 제출 버전과 Microsoft 인증은 미확인이다. |
 | FFmpeg | 원본 5개를 대조하고 소스 ZIP을 빈 디렉터리에 풀어 오프라인으로 빌드했다. 같은 도구 버전에서 실행 파일, 입력 ZIP, 소스 ZIP이 바이트 단위로 일치했다. 동봉 ZIP과 MSIX마다 미디어 검사 6건 통과. 합성 AAC 입력 두 신호를 양쪽 채널에서 디코딩하고 무음 검토본에서 음성 트랙이 제거된 것을 확인했다. |
+
+## 녹화 시간 검증
+
+첫 [Apple Silicon 실행](https://github.com/yono92/snapperdrop/actions/runs/53185202997/job/164697746662)에서 짧은 일시정지 시험이 1.5~1.85초 범위를 벗어났다. 재실행에서는 통과했다. 첫 실행에 실제 전환 시각이 남지 않아 원인은 단정하지 않았다. [회귀 검사](../../src/storage/video/tests.rs)는 이제 두 녹화 구간의 전환 시각으로 실제 길이를 계산한다. 일시정지 구간은 제외하고 영상 길이와 한 프레임 이내로 일치해야 한다.
 
 ## 소스 재빌드에서 발견한 문제
 

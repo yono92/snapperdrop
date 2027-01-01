@@ -92,13 +92,20 @@ fn recording_pipeline() {
         while controller.stage() == Stage::Selecting {
             thread::sleep(Duration::from_millis(10));
         }
-        controller.change(Stage::Live);
+        // Sleep can overrun on a busy host. Measure the two live intervals
+        // from transition timestamps, independently of Clock::elapsed.
+        assert!(controller.change(Stage::Live));
+        let start = controller.snapshot().since;
         thread::sleep(Duration::from_millis(800));
-        controller.change(Stage::Paused);
+        assert!(controller.change(Stage::Paused));
+        let pause = controller.snapshot().since;
         thread::sleep(Duration::from_millis(400));
-        controller.change(Stage::Live);
+        assert!(controller.change(Stage::Live));
+        let resume = controller.snapshot().since;
         thread::sleep(Duration::from_millis(800));
         controller.stop();
+        let stop = controller.snapshot().since;
+        (pause - start, resume - pause, stop - resume)
     });
     let movie = session
         .capture(dir.path(), |live| {
@@ -113,9 +120,16 @@ fn recording_pipeline() {
             Ok(Some(RgbaImage::from_pixel(159, 89, Rgba(pixel))))
         })
         .unwrap();
-    worker.join().unwrap();
+    let (first, paused, second) = worker.join().unwrap();
     assert!(movie.format != Format::Gif && !movie.sound && !movie.interrupted);
-    assert!((1.5..1.85).contains(&movie.duration.as_secs_f64()));
+    assert!(first >= Duration::from_millis(800) && second >= Duration::from_millis(800));
+    assert!(paused >= Duration::from_millis(400));
+    let frame = Duration::from_nanos(1_000_000_000u64.div_ceil(session.options.rate.fps().into()));
+    assert!(
+        movie.duration.abs_diff(first + second) <= frame,
+        "encoded {:?}, live {first:?} + {second:?}, paused {paused:?}, tolerance {frame:?}",
+        movie.duration
+    );
     let start = Duration::from_millis(1000);
     let end = Duration::from_millis(1400);
     let trim = edit(&movie, start, end, Format::Mp4, Rate::Low).unwrap();

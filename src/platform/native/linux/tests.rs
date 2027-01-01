@@ -138,4 +138,46 @@ fn isolated_x11_capture_clipboard_and_copy_drop() {
     }
     assert!(matches!(worker.join().unwrap(), Outcome::Dropped));
     assert!(paths[0].is_file());
+
+    // GTK asks for the URI list before accepting a copy. A hover must not
+    // reveal any filenames. Only the renewed offer after button-up may do so.
+    input(BUTTON_PRESS_EVENT, 1, 0, 0);
+    let payload = list.clone();
+    let worker = std::thread::spawn(move || xdnd::send(&payload).unwrap());
+    let end = Instant::now() + Duration::from_secs(5);
+    let mut released = false;
+    let mut read_after_release = false;
+    loop {
+        assert!(Instant::now() < end, "no copy after GTK preflight");
+        match conn.poll_for_event().unwrap() {
+            Some(Event::ClientMessage(e)) if e.type_ == position => {
+                source = e.data.as_data32()[0];
+                if read_after_release {
+                    reply(source, accepted, [win, 1, 0, 0, copy]);
+                } else {
+                    conn.convert_selection(win, selection, uri, uri, CURRENT_TIME).unwrap().check().unwrap();
+                }
+            }
+            Some(Event::SelectionNotify(e)) if !released => {
+                assert_eq!(e.property, NONE);
+                reply(source, accepted, [win, 0, 0, 0, 0]);
+                input(BUTTON_RELEASE_EVENT, 1, 0, 0);
+                released = true;
+            }
+            Some(Event::SelectionNotify(e)) => {
+                assert_eq!(e.property, uri);
+                let data = conn.get_property(false, win, uri, uri, 0, 4096).unwrap().reply().unwrap();
+                assert_eq!(data.value, list);
+                read_after_release = true;
+                reply(source, accepted, [win, 0, 0, 0, 0]);
+            }
+            Some(Event::ClientMessage(e)) if e.type_ == drop => {
+                assert!(read_after_release);
+                reply(source, finished, [win, 1, copy, 0, 0]);
+                break;
+            }
+            _ => std::thread::sleep(Duration::from_millis(4)),
+        }
+    }
+    assert!(matches!(worker.join().unwrap(), Outcome::Dropped));
 }

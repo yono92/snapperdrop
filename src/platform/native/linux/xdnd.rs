@@ -161,12 +161,20 @@ pub(super) fn send(list: &[u8]) -> Result<Outcome> {
     let mut accepted = false;
     let mut sent = false;
     let mut dropped = false;
+    let mut requested_uris = false;
+    let mut released_to = None;
+    let mut recheck = None;
     let mut deadline = Instant::now() + Duration::from_secs(120);
     while Instant::now() < deadline {
         while let Some(event) = src.conn.poll_for_event()? {
             match event {
                 Event::SelectionClear(_) => return Ok(Outcome::Cancelled),
-                Event::SelectionRequest(e) => sent |= src.selection(e, dropped.then_some(list))?,
+                Event::SelectionRequest(e) => {
+                    if e.target == a.UriList && target.is_some() {
+                        requested_uris = true;
+                    }
+                    sent |= src.selection(e, (released_to.is_some() || dropped).then_some(list))?;
+                }
                 Event::ClientMessage(e) if e.window == window && e.format == 32 => {
                     let data = e.data.as_data32();
                     let Some(to) = target.filter(|t| t.window == data[0]) else { continue };
@@ -187,6 +195,20 @@ pub(super) fn send(list: &[u8]) -> Result<Outcome> {
                 }
                 return Ok(Outcome::Cancelled);
             }
+            if let Some((to, xy)) = released_to {
+                // Keep the destination fixed after release, even if the pointer moves.
+                if accepted {
+                    src.message(to, a.XdndDrop, [0, CURRENT_TIME, 0, 0])?;
+                    dropped = true;
+                    deadline = Instant::now() + Duration::from_secs(10);
+                } else if sent && recheck.is_some_and(|time| Instant::now() >= time) {
+                    // Recheck once after the file manager has inspected the list.
+                    src.message(to, a.XdndPosition, [0, xy, CURRENT_TIME, a.XdndActionCopy])?;
+                    recheck = None;
+                }
+                std::thread::sleep(Duration::from_millis(8));
+                continue;
+            }
             let pointer = src.conn.query_pointer(src.root)?.reply()?;
             let xy = (u32::from(pointer.root_x as u16) << 16) | u32::from(pointer.root_y as u16);
             let down = pointer.mask.contains(KeyButMask::BUTTON1);
@@ -197,6 +219,7 @@ pub(super) fn send(list: &[u8]) -> Result<Outcome> {
                         src.message(old, a.XdndLeave, [0; 4])?;
                     }
                     accepted = false;
+                    requested_uris = false;
                     target = next;
                     if let Some(to) = target {
                         src.message(to, a.XdndEnter, [to.version << 24, a.UriList, 0, 0])?;
@@ -209,6 +232,15 @@ pub(super) fn send(list: &[u8]) -> Result<Outcome> {
                         src.message(to, a.XdndDrop, [0, CURRENT_TIME, 0, 0])?;
                         dropped = true;
                         deadline = Instant::now() + Duration::from_secs(10);
+                    } else if requested_uris {
+                        // GTK file managers can require URIs before accepting a copy.
+                        // Offer again only after button-up so a hover reveals no path.
+                        src.message(to, a.XdndLeave, [0; 4])?;
+                        src.message(to, a.XdndEnter, [to.version << 24, a.UriList, 0, 0])?;
+                        src.message(to, a.XdndPosition, [0, xy, CURRENT_TIME, a.XdndActionCopy])?;
+                        released_to = Some((to, xy));
+                        recheck = Some(Instant::now() + Duration::from_millis(80));
+                        deadline = Instant::now() + Duration::from_secs(2);
                     } else {
                         src.message(to, a.XdndLeave, [0; 4])?;
                         return Ok(Outcome::Cancelled);
@@ -220,6 +252,10 @@ pub(super) fn send(list: &[u8]) -> Result<Outcome> {
             }
         }
         std::thread::sleep(Duration::from_millis(8));
+    }
+    if let Some((to, _)) = released_to.filter(|_| !dropped) {
+        src.message(to, a.XdndLeave, [0; 4])?;
+        return Ok(Outcome::Cancelled);
     }
     Ok(Outcome::Failed)
 }

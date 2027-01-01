@@ -1,4 +1,4 @@
-use super::{Action, Code, Events, Labels, Preferences, Signal};
+use super::{Action, CaptureTarget, Code, Events, Labels, Preferences, Signal};
 use ashpd::{
     desktop::{
         global_shortcuts::{GlobalShortcuts, NewShortcut, Shortcut},
@@ -34,27 +34,34 @@ fn local_path(uri: &str) -> Result<PathBuf, Code> {
     Ok(OsString::from_vec(bytes).into())
 }
 
-fn area_supported(version: u32, targets: AvailableTargets) -> bool {
-    version >= 3 && targets.contains(AvailableTargets::AREA)
+fn explicit_target(
+    version: u32,
+    supported: AvailableTargets,
+    target: CaptureTarget,
+) -> Result<AvailableTargets, Code> {
+    let requested = match target {
+        CaptureTarget::Area => AvailableTargets::AREA,
+        CaptureTarget::Window => AvailableTargets::WINDOW,
+        CaptureTarget::Screen => AvailableTargets::SCREEN,
+    };
+    (version >= 3 && supported.contains(requested)).then_some(requested).ok_or(Code::AreaUnavailable)
 }
 
-async fn request() -> Result<PathBuf, Code> {
+async fn request(target: CaptureTarget) -> Result<PathBuf, Code> {
     // Don't leave a cached portal connection tied to this short-lived worker runtime.
     let bus = ashpd::zbus::Connection::session().await.map_err(|_| Code::AreaUnavailable)?;
     let proxy = ScreenshotProxy::with_connection(bus).await.map_err(|e| match e {
         Error::Zbus(_) => Code::AreaUnavailable,
         _ => fault(e),
     })?;
-    if !area_supported(proxy.version(), proxy.available_targets().await.map_err(fault)?) {
-        return Err(Code::AreaUnavailable);
-    }
-    let options = ScreenshotOptions::default().set_target(AvailableTargets::AREA);
+    let requested = explicit_target(proxy.version(), proxy.available_targets().await.map_err(fault)?, target)?;
+    let options = ScreenshotOptions::default().set_target(requested);
     let response = proxy.screenshot(None, options).await.map_err(fault)?.response().map_err(fault)?;
     local_path(response.uri().as_str())
 }
 
-pub(super) fn capture() -> Result<image::RgbaImage, Code> {
-    let path = super::runtime()?.block_on(request())?;
+pub(super) fn capture(target: CaptureTarget) -> Result<image::RgbaImage, Code> {
+    let path = super::runtime()?.block_on(request(target))?;
     super::unix::read_png(&path)
 }
 
@@ -147,10 +154,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_accept_explicit_area_and_local_file() {
-        assert!(!area_supported(2, AvailableTargets::AREA));
-        assert!(!area_supported(3, AvailableTargets::SCREEN | AvailableTargets::WINDOW));
-        assert!(area_supported(3, AvailableTargets::AREA));
+    fn never_request_a_different_or_implicit_target() {
+        let all = AvailableTargets::AREA | AvailableTargets::WINDOW | AvailableTargets::SCREEN;
+        for (choice, flag) in [
+            (CaptureTarget::Area, AvailableTargets::AREA),
+            (CaptureTarget::Window, AvailableTargets::WINDOW),
+            (CaptureTarget::Screen, AvailableTargets::SCREEN),
+        ] {
+            assert!(explicit_target(2, all, choice).is_err());
+            assert!(explicit_target(3, all & !flag, choice).is_err());
+            assert_eq!(explicit_target(3, all, choice).unwrap(), flag);
+        }
+    }
+
+    #[test]
+    fn only_accept_local_file() {
         for uri in [
             "file:relative",
             "https://example.org/a.png",

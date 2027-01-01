@@ -73,7 +73,7 @@ Open **Settings → Windows integration** from the card or tray. Both features a
 
 - The last five groups are available for up to ten minutes after the last shot in each group. Closing the card leaves the app running. Quitting clears the list.
 - Masking creates a new PNG. The original remains available until removed or expired. Review the result before sharing. Some sites upload immediately on drop.
-- Temporary PNGs are unencrypted. Dropped files can remain for at least 15 minutes for delayed reads. Copies in other apps, saved files and clipboard history are independent. [Storage and privacy](docs/GUIDE.md#storage-and-privacy)
+- Temporary PNGs are unencrypted. Dropped files can remain for at least 15 minutes for delayed reads. Copies in other apps, saved files and clipboard history are independent. [Privacy policy](docs/PRIVACY.md#english)
 
 ## Preview status
 

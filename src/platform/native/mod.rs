@@ -23,6 +23,13 @@ mod macos;
 
 #[cfg(unix)]
 pub(crate) use host::select;
+#[cfg(unix)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CaptureTarget {
+    Area,
+    Window,
+    Screen,
+}
 #[cfg(windows)]
 pub(crate) use integration::launch_request;
 #[cfg(target_os = "linux")]

@@ -81,6 +81,8 @@ messages! {
     full, "5장 가득 참", "5 of 5";
     capture, "새 캡처", "New capture";
     select_screen, "캡처할 화면을 선택하세요.", "Choose what to capture.";
+    area, "영역", "Area";
+    window, "창", "Window";
     check_keys, "사용할 수 없는 단축키가 있습니다. 설정에서 확인하세요.", "Shortcut unavailable. Check Settings.";
     settings, "설정", "Settings";
     forget, "기록 삭제", "Remove";
@@ -109,6 +111,7 @@ messages! {
 #[cfg(target_os = "macos")]
 messages! {
     mac_permission_labels;
+    main_screen, "주 모니터 전체 캡처", "Capture entire main display";
     denied, "시스템 설정에서 화면 기록을 허용한 뒤 다시 시도하세요.", "Allow Screen Recording in System Settings and retry.";
     unavailable, "시스템 캡처 도구를 열 수 없습니다.", "Could not open the system capture tool.";
 }
@@ -123,7 +126,9 @@ messages! {
 #[cfg(target_os = "linux")]
 messages! {
     wayland_labels;
-    portal_area, "데스크톱 포털에서 영역 캡처를 지원하지 않습니다.", "The desktop portal cannot capture a region.";
+    portal_area, "포털에서 이 캡처 방식을 지원하지 않습니다.", "The portal does not support this capture mode.";
+    desktop_screen, "전체 화면 캡처 (모든 모니터)", "Capture entire desktop (all displays)";
+    choose_monitor, "전체 화면 · 모니터 클릭", "Full screen · Click a monitor";
     portal_copy, "복사 실패. wl-clipboard 설치를 확인하세요.", "Copy failed. Check that wl-clipboard is installed.";
 }
 
@@ -181,8 +186,6 @@ messages! {
     startup_path, "설정 → 앱 → 시작 프로그램", "Settings → Apps → Startup";
     use_tray, "트레이", "Tray";
     use_card, "카드", "Card";
-    area, "영역", "Area";
-    window, "창", "Window";
     screen, "전체 화면", "Screen";
     area_hint, "캡처할 영역을 드래그하세요.", "Drag to select an area.";
     window_hint, "창을 클릭하세요. 가려진 부분도 함께 캡처됩니다.", "Click a window. Covered parts are included.";

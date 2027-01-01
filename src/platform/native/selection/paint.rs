@@ -333,6 +333,43 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "Measure synthetic two-display selection updates with GDI"]
+    fn profile_dual_screen_drag() {
+        for (w, h) in [(2560, 1440), (3840, 2160)] {
+            let mut frames = vec![std::time::Duration::ZERO; 256];
+            for x in [-w, 0] {
+                let screen = Bounds { x, y: 0, width: w as u32, height: h as u32 };
+                let origin = RECT { left: x, top: 0, right: x + w, bottom: h };
+                let client = RECT { left: 0, top: 0, right: w, bottom: h };
+                let selection = |n: i32| Some(BoxPx::between(
+                    Pt { x: -w / 2, y: 100 }, Pt { x: (n - 128) * 6, y: 200 + n * 4 }
+                ));
+                // SAFETY: each memory DC is owned by with_bitmap for this call only.
+                with_bitmap(w, h, |dc, bits| unsafe {
+                    shade(dc, client, origin, selection(0));
+                    assert_ne!(GdiFlush(), 0);
+                    for (i, elapsed) in frames.iter_mut().enumerate() {
+                        let n = i as i32;
+                        let start = std::time::Instant::now();
+                        shade_changes(screen, selection(n), selection(n + 1), |r| {
+                            shade(dc, r, origin, selection(n + 1));
+                        });
+                        assert_ne!(GdiFlush(), 0);
+                        *elapsed += start.elapsed();
+                    }
+                    let pixels = || std::slice::from_raw_parts(bits, (w * h * 4) as usize);
+                    let partial = pixels().to_vec();
+                    shade(dc, client, origin, selection(frames.len() as i32));
+                    assert_ne!(GdiFlush(), 0);
+                    assert!(partial == pixels());
+                });
+            }
+            frames.sort_unstable();
+            eprintln!("2 x {w}x{h}, GDI only, median {:?}, p95 {:?}", frames[128], frames[243]);
+        }
+    }
+
+    #[test]
     fn render_each_mode_on_a_memory_bitmap() {
         let w = WIDTH * 2;
         let h = HEIGHT * 2;

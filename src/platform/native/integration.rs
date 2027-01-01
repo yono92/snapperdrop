@@ -188,6 +188,20 @@ fn field(buf: &[u16]) -> OsString {
     OsString::from_wide(&buf[..buf.iter().position(|n| *n == 0).unwrap_or(buf.len())])
 }
 
+// ShellLink expands 8.3 directory names (notably the runner's TEMP path).
+// Expand only the trusted executable path. Do not follow a shortcut's target.
+fn executable_path(exe: &Path) -> OsString {
+    use windows_sys::Win32::Storage::FileSystem::GetLongPathNameW;
+    let mut expanded = vec![0u16; 32768];
+    let path = wide(exe.as_os_str());
+    // SAFETY: input is terminated, and the output capacity is expressed in UTF-16 units.
+    let count = unsafe { GetLongPathNameW(path.as_ptr(), expanded.as_mut_ptr(), expanded.len() as u32) };
+    if count == 0 || count as usize >= expanded.len() {
+        return exe.as_os_str().to_owned();
+    }
+    OsString::from_wide(&expanded[..count as usize])
+}
+
 fn link_matches(path: &Path, exe: &Path) -> windows::core::Result<bool> {
     let mut buf = vec![0u16; 32768];
     // SAFETY: STA shell link with owned, terminated input and bounded UTF-16 output.
@@ -205,7 +219,8 @@ fn link_matches(path: &Path, exe: &Path) -> windows::core::Result<bool> {
             return Ok(false);
         }
         link.GetPath(&mut buf, std::ptr::null_mut(), SLGP_RAWPATH.0 as u32)?;
-        Ok(field(&buf) == exe.as_os_str())
+        let target = field(&buf);
+        Ok(target == exe.as_os_str() || target == executable_path(exe))
     }
 }
 
@@ -214,7 +229,7 @@ fn write_link(path: &Path, exe: &Path, args: &str, marker: &str) -> windows::cor
     // concatenated with the executable path and never run through a shell.
     unsafe {
         let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
-        link.SetPath(PCWSTR(wide(exe.as_os_str()).as_ptr()))?;
+        link.SetPath(PCWSTR(wide(&executable_path(exe)).as_ptr()))?;
         link.SetArguments(PCWSTR(wide(OsStr::new(args)).as_ptr()))?;
         link.SetDescription(PCWSTR(wide(OsStr::new(marker)).as_ptr()))?;
         let file: IPersistFile = link.cast()?;
@@ -283,6 +298,23 @@ fn portable(path: &Path, exe: &Path, change: Option<bool>) -> io::Result<Login> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn startup_accepts_the_shell_expansion_of_a_short_path() {
+        use windows_sys::Win32::Storage::FileSystem::GetShortPathNameW;
+        let _com = Apartment::enter(true).unwrap();
+        let dir = tempfile::Builder::new().prefix("SnapperDrop long path ").tempdir().unwrap();
+        let path = dir.path().join("login.lnk");
+        let exe = dir.path().join("SnapperDrop.exe");
+        fs::write(&exe, b"fixture").unwrap();
+        let mut short = vec![0u16; 32768];
+        let long = wide(exe.as_os_str());
+        // SAFETY: both buffers are live and the output capacity is in UTF-16 units.
+        let count = unsafe { GetShortPathNameW(long.as_ptr(), short.as_mut_ptr(), short.len() as u32) };
+        assert!(count > 0 && (count as usize) < short.len());
+        let alias = PathBuf::from(field(&short));
+        assert_eq!(portable(&path, &alias, Some(true)).unwrap(), Login::Registered);
+        assert_eq!(portable(&path, &exe, Some(false)).unwrap(), Login::Off);
+    }
     #[test]
     fn startup_link_never_replaces_or_removes_another_target() {
         let _com = Apartment::enter(true).unwrap();

@@ -28,6 +28,17 @@ fn save(id: u64, job: impl FnOnce() -> ResultData + Send + 'static) -> Task<Mess
 
 impl Trial {
     pub(super) fn capture(&mut self, append: bool) -> Task<Message> {
+        #[cfg(unix)]
+        return self.start_capture(append, native::CaptureTarget::Area);
+        #[cfg(windows)]
+        self.start_capture(append)
+    }
+
+    pub(super) fn start_capture(
+        &mut self,
+        append: bool,
+        #[cfg(unix)] target: native::CaptureTarget,
+    ) -> Task<Message> {
         if self.fixtures || self.work.is_some() || self.card.active.is_some() {
             return Task::none();
         }
@@ -42,6 +53,10 @@ impl Trial {
             return Task::none();
         };
         self.work = Some((id, Kind::Capture));
+        #[cfg(unix)]
+        {
+            self.capture_target = target;
+        }
         #[cfg(windows)]
         {
             self.windows.recover_at = None;
@@ -67,7 +82,18 @@ impl Trial {
             return Task::none();
         }
         let lang = self.lang;
-        background(move || native::select(lang).map(Arc::new), move |r| Message::Selected(id, r))
+        #[cfg(unix)]
+        let target = self.capture_target;
+        background(
+            move || {
+                #[cfg(windows)]
+                let image = native::select(lang);
+                #[cfg(unix)]
+                let image = native::select(lang, target);
+                image.map(Arc::new)
+            },
+            move |r| Message::Selected(id, r),
+        )
     }
 
     pub(super) fn selected(

@@ -26,7 +26,9 @@ fn isolated_wayland_clipboard_and_missing_portal() {
         std::thread::sleep(Duration::from_millis(50));
     };
     assert_eq!(image::load_from_memory(&bytes).unwrap().into_rgba8(), pixels);
-    assert!(matches!(portal::capture(), Err(Code::AreaUnavailable)));
+    for target in [CaptureTarget::Area, CaptureTarget::Window, CaptureTarget::Screen] {
+        assert!(matches!(portal::capture(target), Err(Code::AreaUnavailable)));
+    }
 }
 
 #[test]
@@ -58,7 +60,7 @@ fn isolated_x11_capture_clipboard_and_copy_drop() {
         conn.xtest_fake_input(kind, detail, CURRENT_TIME, root, x, y, 0).unwrap().check().unwrap();
     };
     let (tx, rx) = std::sync::mpsc::channel();
-    std::thread::spawn(move || tx.send(selection::area()).unwrap());
+    std::thread::spawn(move || tx.send(selection::capture(CaptureTarget::Area)).unwrap());
     std::thread::sleep(Duration::from_millis(200));
     input(MOTION_NOTIFY_EVENT, 0, 152, 80);
     input(BUTTON_PRESS_EVENT, 1, 0, 0);
@@ -68,6 +70,23 @@ fn isolated_x11_capture_clipboard_and_copy_drop() {
     let pixels = rx.recv_timeout(Duration::from_secs(3)).unwrap().unwrap();
     assert_eq!(pixels.dimensions(), (120, 60));
     assert!(pixels.pixels().all(|px| px.0 == [20, 131, 238, 255]));
+    let click = |target, x, y| {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || tx.send(selection::capture(target)).unwrap());
+        std::thread::sleep(Duration::from_millis(200));
+        input(MOTION_NOTIFY_EVENT, 0, x, y);
+        input(BUTTON_PRESS_EVENT, 1, 0, 0);
+        input(BUTTON_RELEASE_EVENT, 1, 0, 0);
+        rx.recv_timeout(Duration::from_secs(5)).unwrap()
+    };
+    let window = click(CaptureTarget::Window, 50, 50).unwrap();
+    assert_eq!(window.dimensions(), (320, 200));
+    assert!(window.pixels().all(|px| px.0 == [20, 131, 238, 255]));
+    assert!(matches!(click(CaptureTarget::Window, 400, 250), Err(Code::WindowFailed)));
+    let desktop = click(CaptureTarget::Screen, 50, 50).unwrap();
+    let display = &conn.setup().roots[screen];
+    assert_eq!(desktop.dimensions(), (display.width_in_pixels.into(), display.height_in_pixels.into()));
+    assert_eq!(desktop.get_pixel(42, 30), window.get_pixel(42, 30));
     let root = tempfile::tempdir().unwrap();
     let store = crate::storage::Store::captured(root.path(), None, pixels).unwrap();
     super::super::copy_image(&store, 0).unwrap();

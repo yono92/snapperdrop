@@ -116,6 +116,8 @@ impl CardWindow {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Page {
     Main,
+    #[cfg(unix)]
+    Pick(bool),
     History,
     Settings,
     #[cfg(windows)]
@@ -131,6 +133,8 @@ enum Page {
 enum Control {
     Menu(bool),
     Capture(bool),
+    #[cfg(unix)]
+    Pick(native::CaptureTarget),
     Edit(editor::Command),
     ConfirmReveal,
     Select(String),
@@ -176,6 +180,8 @@ struct Trial {
     last_input: Instant,
     deferred: Option<Action>,
     capture_after_close: Option<u64>,
+    #[cfg(unix)]
+    capture_target: native::CaptureTarget,
     work: Option<(u64, work::Kind)>,
     tray: bool,
     popup: Option<tray::Popup>,
@@ -217,6 +223,8 @@ enum Message {
     #[cfg(windows)]
     Windows(integration::Event),
     Tick,
+    #[cfg(debug_assertions)]
+    FixtureFrame(bool),
     #[cfg(target_os = "linux")]
     DragTick,
 }
@@ -304,6 +312,8 @@ impl Trial {
             deferred: None,
             work: None,
             capture_after_close: None,
+            #[cfg(unix)]
+            capture_target: native::CaptureTarget::Area,
             tray,
             popup: None,
             pending_tray: None,
@@ -574,7 +584,18 @@ impl Trial {
                 self.status = self.lang.cleared();
                 return self.show(Page::Main);
             }
-            Control::Capture(append) if self.page == Page::Main => return self.capture(append),
+            Control::Capture(append) if self.page == Page::Main => {
+                #[cfg(windows)]
+                return self.capture(append);
+                #[cfg(unix)]
+                return self.show(Page::Pick(append));
+            }
+            #[cfg(unix)]
+            Control::Pick(target) => {
+                if let Page::Pick(append) = self.page {
+                    return self.start_capture(append, target);
+                }
+            }
             Control::Edit(command) => return self.edit(command),
             Control::ConfirmReveal if self.page == Page::Reveal => {
                 if let Some(job) = &self.job {
@@ -902,6 +923,25 @@ impl Trial {
             }
             Message::Selected(id, response) => return self.selected(id, response),
             Message::Completed(id, response) => return self.complete_work(id, response),
+            // Ready precedes the first paint on some compositors. Only inspect the
+            // synthetic card, allowing a slow renderer several ticks to warm up.
+            #[cfg(debug_assertions)]
+            Message::Tick if self.fixtures && self.card.phase == Phase::Ready
+                && std::env::var("SNAPPERDROP_FIXTURE_SMOKE").as_deref() == Ok("1") =>
+            {
+                assert_eq!(Some(self.thumbnails.len()), crate::fixture_count());
+                return window::screenshot(current).map(|frame| {
+                    Message::FixtureFrame(frame.size.width > 0 && frame.size.height > 0
+                        && frame.rgba.chunks_exact(4).any(|pixel| pixel != &frame.rgba[..4]))
+                });
+            }
+            #[cfg(debug_assertions)]
+            Message::FixtureFrame(painted) if self.fixtures => {
+                if painted {
+                    return self.close();
+                }
+                assert!(now.duration_since(self.last_input) < Duration::from_secs(10), "Blank card");
+            }
             Message::Tick => return self.tick(now),
             _ => {}
         }

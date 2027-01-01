@@ -10,7 +10,7 @@ mod xdnd;
 
 use super::{
     unix::{self, Events},
-    Action, Signal,
+    Action, CaptureTarget, Signal,
 };
 use crate::{
     app::core::Transfer,
@@ -52,11 +52,11 @@ pub(crate) fn cancel_drag() {
     }
 }
 
-pub(crate) fn select(_: Language) -> Result<image::RgbaImage, Code> {
+pub(crate) fn select(_: Language, target: CaptureTarget) -> Result<image::RgbaImage, Code> {
     if wayland() {
-        portal::capture()
+        portal::capture(target)
     } else {
-        selection::area()
+        selection::capture(target)
     }
 }
 

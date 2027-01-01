@@ -14,6 +14,8 @@ pub(super) struct Identity {
     publisher: String,
     publisher_display_name: String,
     version: String,
+    #[serde(default)]
+    include_startup_task: bool,
 }
 
 impl Identity {
@@ -71,7 +73,9 @@ fn manifest(id: Option<&Identity>) -> Result<String> {
     {
         return Err(invalid());
     }
-    xml.replace_range(extension.range(), "");
+    if !id.include_startup_task {
+        xml.replace_range(extension.range(), "");
+    }
     xml.replace_range(
         range("PublisherDisplayName")?,
         &format!("<PublisherDisplayName>{}</PublisherDisplayName>", escape(&id.publisher_display_name)),
@@ -103,6 +107,7 @@ fn verify(xml: &str, expected: Option<&Identity>) -> Result<()> {
         publisher: "CN=SnapperDrop Local Test".into(),
         version: "1.0.0.0".into(),
         publisher_display_name: "Local packaging test".into(),
+        include_startup_task: true,
     };
     let id = expected.unwrap_or(&local);
     let node = one("Identity")?;
@@ -115,11 +120,17 @@ fn verify(xml: &str, expected: Option<&Identity>) -> Result<()> {
     {
         return Err(io::Error::other("Unexpected MSIX identity or executable"));
     }
-    if expected.is_none() {
+    if id.include_startup_task {
         let task = one("StartupTask")?;
+        let extension = one("Extension")?;
         if task.attribute("TaskId") != Some("SnapperDrop.Startup")
             || task.attribute("Enabled") != Some("false")
-            || task.parent_element().and_then(|n| n.attribute("Category")) != Some("windows.startupTask")
+            || task.parent_element() != Some(extension)
+            || extension.attribute("Category") != Some("windows.startupTask")
+            || extension.attribute("Executable") != Some(EXE)
+            || extension.attribute("EntryPoint") != Some("Windows.FullTrustApplication")
+            || extension.parent_element() != Some(one("Extensions")?)
+            || one("Extensions")?.parent_element() != Some(one("Application")?)
         {
             return Err(invalid());
         }
@@ -127,7 +138,7 @@ fn verify(xml: &str, expected: Option<&Identity>) -> Result<()> {
         .descendants()
         .any(|n| n.has_tag_name("StartupTask") || n.attribute("Category") == Some("windows.startupTask"))
     {
-        return Err(io::Error::other("Startup tasks must remain disabled in Store builds"));
+        return Err(io::Error::other("Unexpected startup task in this Store package"));
     }
     Ok(())
 }
@@ -173,11 +184,12 @@ mod tests {
             publisher: "CN=Test & \"Example\"".into(),
             publisher_display_name: "검증 <Example> & Co".into(),
             version: "1.2.3.0".into(),
+            include_startup_task: false,
         }
     }
 
     #[test]
-    fn local_test_has_exactly_one_disabled_startup_task_and_store_has_none() {
+    fn local_test_has_one_disabled_task_and_store_requires_an_explicit_opt_in() {
         verify(MANIFEST, None).unwrap();
         assert!(verify(&MANIFEST.replace("Enabled=\"false\"", "Enabled=\"true\""), None).is_err());
         let id = sample();
@@ -185,6 +197,18 @@ mod tests {
         verify(&xml, Some(&id)).unwrap();
         assert!(!xml.contains("StartupTask"));
         assert!(verify(&xml.replace("1.2.3.0", "1.2.4.0"), Some(&id)).is_err());
+        let opted_in = Identity { include_startup_task: true, ..sample() };
+        let with_task = manifest(Some(&opted_in)).unwrap();
+        verify(&with_task, Some(&opted_in)).unwrap();
+        assert!(verify(&with_task, Some(&id)).is_err());
+        assert!(verify(&xml, Some(&opted_in)).is_err());
+        for (key, bad) in [
+            ("Enabled=\"false\"", "Enabled=\"true\""),
+            ("SnapperDrop.Startup", "Other.Startup"),
+            ("Windows.FullTrustApplication", "Other.Application"),
+        ] {
+            assert!(verify(&with_task.replace(key, bad), Some(&opted_in)).is_err());
+        }
     }
 
     #[test]

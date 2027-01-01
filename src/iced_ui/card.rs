@@ -114,6 +114,8 @@ pub(super) fn layout(state: &Trial) -> window::Settings {
             Page::Settings if state.updater.portable => 460.,
             Page::Settings => 384.,
             Page::History => 158. + 43. * state.jobs.len().max(1) as f32,
+            #[cfg(unix)]
+            Page::Pick(_) => 244.,
             Page::Folded => 56.,
             Page::Editor => 432.,
             Page::Reveal | Page::Forget | Page::Clear => 215.,
@@ -666,6 +668,25 @@ fn content(state: &Trial) -> Column<'_, Message> {
             );
             #[cfg(not(windows))]
             return body.push(quit);
+        }
+        #[cfg(unix)]
+        Page::Pick(append) => {
+            use crate::platform::native::CaptureTarget;
+            let lang = state.lang;
+            let title = if append { lang.add_capture() } else { lang.capture() };
+            #[cfg(target_os = "linux")]
+            let screen = if crate::platform::native::wayland() {
+                lang.desktop_screen()
+            } else {
+                lang.choose_monitor()
+            };
+            #[cfg(target_os = "macos")]
+            let screen = lang.main_screen();
+            return body
+                .push(text(title).size(14).font(BOLD))
+                .push(action(state, lang.area(), Control::Pick(CaptureTarget::Area), true).width(Fill))
+                .push(action(state, lang.window(), Control::Pick(CaptureTarget::Window), false).width(Fill))
+                .push(action(state, screen, Control::Pick(CaptureTarget::Screen), false).width(Fill));
         }
         Page::History => {
             body = body.push(text(state.lang.recent_title()).size(13).style(subtle));

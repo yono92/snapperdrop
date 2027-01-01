@@ -110,6 +110,11 @@ impl Trial {
             || (self.card.phase == Phase::Dormant
                 && matches!(self.work, Some((_, super::work::Kind::Capture))))
         {
+            // A repeated Recent launch during card creation must not consume
+            // the subsequent tray click. An explicit new capture still wins.
+            if self.deferred == Some(Action::Recent) {
+                self.deferred = None;
+            }
             self.pending_tray = Some((x, y));
             return Task::none();
         }

@@ -297,6 +297,45 @@ pub(super) fn test_unpack(release: &Release, bytes: &[u8]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Opt-in. Use two real public distributions with their original signatures.
+    // Never launch over the user's single-instance app or modify its installation.
+    #[test]
+    fn swap_signed_windows_releases_and_roll_back_if_requested() {
+        let Some(previous) = env::var_os("SNAPPER_VERIFY_PREVIOUS") else { return };
+        let current = env::var_os("SNAPPER_VERIFY_PACKAGE").expect("supply both package directories");
+        let root = tempfile::tempdir().unwrap();
+        let load = |dir: &Path| {
+            let release: Release = serde_json::from_slice(&read(&dir.join("windows-x64.json"), 4096).unwrap()).unwrap();
+            let zip = read(&dir.join("SnapperDrop-Windows-x64.zip"), MAX_ZIP).unwrap();
+            let files = unpack(&release, &zip, root.path()).unwrap();
+            (release, files)
+        };
+        let (old, installed) = load(Path::new(&previous));
+        let (new, reference) = load(Path::new(&current));
+        assert!(super::super::version(&new.version).unwrap() > super::super::version(&old.version).unwrap());
+        let files = |dir: &Path| {
+            DOCS.map(|d| d.0).into_iter().chain([EXE])
+                .map(|name| fs::read(dir.join(name)).unwrap()).collect::<Vec<_>>()
+        };
+        let original = files(installed.path());
+        let updated = files(reference.path());
+        assert_ne!(old.exe_sha256, new.exe_sha256);
+        fs::write(installed.path().join("user.txt"), b"preserve").unwrap();
+        for fail in [true, false] {
+            let stage = tempfile::tempdir_in(installed.path()).unwrap();
+            let (_, fresh) = load(Path::new(&current));
+            let status = replace(installed.path(), fresh.path(), stage.path(), || {
+                assert!(files(installed.path()) == updated);
+                if fail { Err(io::ErrorKind::TimedOut.into()) } else { Ok(()) }
+            });
+            assert_eq!(status.is_err(), fail);
+            let expected = if fail { &original } else { &updated };
+            assert!(&files(installed.path()) == expected);
+            assert_eq!(fs::read(installed.path().join("user.txt")).unwrap(), b"preserve");
+        }
+    }
+
     #[test]
     fn restart_failure_or_partial_swap_restores_previous_distribution() {
         for fail in [0, 1, 2] {

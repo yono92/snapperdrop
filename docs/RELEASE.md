@@ -36,7 +36,7 @@ Use the Windows SDK tools on PATH and the [reviewed notices](#windows-preview-ch
 
 ### Microsoft Store MSIX
 
-The local test manifest includes the disabled SnapperDrop.Startup task. The Rust packager excludes it from production while sign-in activation, policy and uninstall checks remain open. See [012 results](../specs/012-windows-integration/results.md).
+The local test manifest includes the disabled `SnapperDrop.Startup` task. A Store identity omits the task by default. To test a packaged build with the task, add the JSON boolean `"IncludeStartupTask": true` to a private copy of the identity. The task still starts disabled. Only an explicit choice in Windows integration requests activation. Verify actual sign-in, external disablement, policy, upgrade and uninstall before submitting a build with this option. See [012 results](../specs/012-windows-integration/results.md).
 
 Run `snapper-release msix windows-x64 --candidate` for an unsigned packaging check. The local test identity is a placeholder. Do not install or submit this test artifact.
 

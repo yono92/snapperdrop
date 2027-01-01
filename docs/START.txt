@@ -1,4 +1,4 @@
-SnapperDrop | Windows 11 x64 | Preview 5
+SnapperDrop | Windows 11 x64 | Preview 6
 
 Extract all files and run SnapperDrop.exe. If an older
 version is running, save your images and quit from the tray before switching.

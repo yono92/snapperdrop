@@ -41,6 +41,31 @@ mod tests {
     use std::fs;
 
     #[test]
+    #[ignore = "Measure separately in a fresh process with five synthetic 4K images"]
+    fn profile_five_4k_captures() {
+        let root = tempfile::tempdir().unwrap();
+        let mut album = None;
+        let start = Instant::now();
+        for index in 0..LIMIT {
+            let image = RgbaImage::from_fn(3840, 2160, |x, y| {
+                image::Rgba([x as u8, y as u8, (index + 1) as u8, 255])
+            });
+            let next = Store::captured(root.path(), album.as_ref(), image).unwrap();
+            if let Some(old) = album {
+                old.release(&[], Instant::now());
+            }
+            album = Some(next);
+        }
+        let album = album.unwrap();
+        for index in 0..LIMIT {
+            let image = album.original(index).unwrap();
+            assert_eq!(image.dimensions(), (3840, 2160));
+            assert_eq!(image.get_pixel(3839, 2159)[2], (index + 1) as u8);
+        }
+        eprintln!("Round trip of {LIMIT} 4K captures in {:?}", start.elapsed());
+    }
+
+    #[test]
     fn publish_does_not_overwrite_and_cleans_unfinished_files() {
         let root = tempfile::tempdir().unwrap();
         let session = cleanup::Session::create(root.path()).unwrap();

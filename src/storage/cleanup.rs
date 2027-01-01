@@ -334,6 +334,31 @@ mod tests {
     }
 
     #[test]
+    fn restart_after_worker_exits_without_running_destructors() {
+        const KEY: &str = "SNAPPERDROP_TEST_CRASH_ROOT";
+        if let Some(path) = std::env::var_os(KEY) {
+            let session = Session::create(Path::new(&path)).unwrap();
+            write(&session, 0, b"complete");
+            let mut pending = stage(&session.path(1)).unwrap();
+            pending.write_all(b"incomplete").unwrap();
+            // A real process exit releases OS locks without sealing or dropping either file.
+            std::process::exit(37);
+        }
+        let root = tempfile::tempdir().unwrap();
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "storage::cleanup::tests::restart_after_worker_exits_without_running_destructors"])
+            .env(KEY, root.path())
+            .status().unwrap();
+        assert_eq!(status.code(), Some(37));
+        let dir = fs::read_dir(root.path()).unwrap().next().unwrap().unwrap().path();
+        recover(dir.clone(), 50);
+        recover(dir.clone(), 50 + GRACE.as_secs() - 1);
+        assert!(dir.exists());
+        recover(dir.clone(), 50 + GRACE.as_secs());
+        assert!(!dir.exists());
+    }
+
+    #[test]
     fn restart_after_crash_discards_only_recognized_writes_and_waits_once() {
         let root = tempfile::tempdir().unwrap();
         let session = Session::create(root.path()).unwrap();

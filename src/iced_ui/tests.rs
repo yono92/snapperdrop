@@ -152,6 +152,8 @@ fn tray_click_after_capture_waits_for_the_new_card_and_runs_once() {
         let _ = app.update(Message::Completed(ticket, Ok(Some(Arc::new(files)))));
         assert_eq!(app.card.phase, Phase::Opening);
         if !during_save {
+            let _ = app.update(Message::Signal(Signal::Invoke(Action::Recent)));
+            assert_eq!(app.deferred, Some(Action::Recent));
             let _ = app.update(click);
         }
         let _ = app.update(Message::Ready(old));
@@ -425,6 +427,27 @@ fn mixed_capture_failures_preserve_the_previous_bundle_and_allow_retry() {
     );
     let mode = append(&app);
     assert_eq!(app.book.begin_capture(mode, time), Err(Code::BundleFull));
+}
+
+#[test]
+#[cfg(unix)]
+fn mode_is_one_shot_and_preserves_the_append_job_on_cancel() {
+    use native::CaptureTarget;
+    let (_root, mut app) = desktop();
+    capture_example(&mut app, Instant::now(), Capture::New {}, 50, 30);
+    let original = app.job.as_ref().unwrap().id.clone();
+    let _ = app.control(Control::Capture(true));
+    assert_eq!(app.page, Page::Pick(true));
+    assert!(app.work.is_none());
+    let _ = app.control(Control::Pick(CaptureTarget::Window));
+    let id = app.capture_after_close.take().unwrap();
+    assert_eq!(app.capture_target, CaptureTarget::Window);
+    app.card.phase = Phase::Dormant;
+    let _ = app.selected(id, Err(Code::Cancelled));
+    assert_eq!(app.job.as_ref().unwrap().id, original);
+    let _ = app.update(Message::Ready(app.card.key.id));
+    let _ = app.invoke(Action::Capture);
+    assert_eq!(app.capture_target, CaptureTarget::Area);
 }
 
 #[test]

@@ -18,7 +18,7 @@
 <p align="center">
   <a href="https://github.com/yono92/snapperdrop/releases/tag/v0.1.0-preview.5">미리보기 5 · SHA-256</a> &nbsp;·&nbsp;
   <a href="https://github.com/yono92/snapperdrop/releases">모든 버전</a> &nbsp;·&nbsp;
-  <a href="docs/PRIVACY.md">개인정보</a> &nbsp;·&nbsp;
+  <a href="docs/PRIVACY.md#한국어">개인정보 처리방침</a> &nbsp;·&nbsp;
   <a href="https://github.com/yono92/snapperdrop/issues/new/choose">문제 신고</a>
 </p>
 
@@ -79,7 +79,7 @@
 
 최근 작업은 최대 5개까지 각 묶음의 마지막 촬영부터 10분간 보관됩니다. ×는 카드만 닫습니다. 앱을 종료하면 목록이 비워집니다.
 
-가리기를 적용해도 원본은 보관 기간 동안 남습니다. PNG는 암호화하지 않은 임시 파일입니다. 전달한 파일은 수신 앱이 뒤늦게 열 수 있어 드롭 후 최소 15분간 보관합니다. 일부 사이트는 드롭 즉시 업로드하므로 결과를 먼저 확인하세요. [사진과 임시 파일 관리](docs/PRIVACY.md)
+가리기를 적용해도 원본은 보관 기간 동안 남습니다. PNG는 암호화하지 않은 임시 파일입니다. 전달한 파일은 수신 앱이 뒤늦게 열 수 있어 드롭 후 최소 15분간 보관합니다. 일부 사이트는 드롭 즉시 업로드하므로 결과를 먼저 확인하세요. [사진과 임시 파일 관리](docs/PRIVACY.md#한국어)
 
 ## 배포 상태
 

@@ -2,7 +2,7 @@
 mod keys;
 use super::{
     unix::{self, Events},
-    Signal,
+    CaptureTarget, Signal,
 };
 use crate::{
     app::core::Transfer,
@@ -52,7 +52,22 @@ fn layout() -> Result<Vec<Display>, Code> {
         .collect()
 }
 
-pub(crate) fn select(_: Language) -> Result<image::RgbaImage, Code> {
+fn capture_flags(target: CaptureTarget) -> &'static [&'static str] {
+    match target {
+        CaptureTarget::Area => &["-i", "-s"],
+        CaptureTarget::Window => &["-i", "-w", "-o"],
+        CaptureTarget::Screen => &["-m"],
+    }
+}
+
+#[test]
+fn system_picker_never_upgrades_a_selection_to_full_screen() {
+    assert_eq!(capture_flags(CaptureTarget::Area), ["-i", "-s"]);
+    assert_eq!(capture_flags(CaptureTarget::Window), ["-i", "-w", "-o"]);
+    assert_eq!(capture_flags(CaptureTarget::Screen), ["-m"]);
+}
+
+pub(crate) fn select(_: Language, target: CaptureTarget) -> Result<image::RgbaImage, Code> {
     let access = core_graphics::access::ScreenCaptureAccess;
     if !access.preflight() && !access.request() {
         return Err(Code::PermissionDenied);
@@ -63,7 +78,8 @@ pub(crate) fn select(_: Language) -> Result<image::RgbaImage, Code> {
     let dir = tempfile::tempdir_in(unix::base()?).map_err(|_| Code::StorageFailed)?;
     let output = dir.path().join("selection.png");
     let status = Command::new("/usr/sbin/screencapture")
-        .args(["-i", "-s", "-x", "-t", "png"])
+        .args(capture_flags(target))
+        .args(["-x", "-t", "png"])
         .arg(&output)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -71,7 +87,7 @@ pub(crate) fn select(_: Language) -> Result<image::RgbaImage, Code> {
         .status()
         .map_err(|_| Code::AreaUnavailable)?;
     if !output.try_exists().map_err(|_| Code::CaptureFailed)? {
-        return Err(Code::Cancelled);
+        return Err(if target == CaptureTarget::Screen { Code::CaptureFailed } else { Code::Cancelled });
     }
     if !status.success() {
         return Err(Code::CaptureFailed);

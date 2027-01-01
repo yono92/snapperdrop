@@ -1,12 +1,32 @@
 # SnapperDrop user guide
 
-[English README](../README.md) · [한국어 사용법](../README.ko.md) · [한국어 개인정보 안내](PRIVACY.md)
+[English README](../README.md) · [한국어 사용법](../README.ko.md) · [Privacy policy](PRIVACY.md#english) · [한국어 개인정보 처리방침](PRIVACY.md#한국어)
 
-## Choosing a capture
+## Choosing a capture on Windows
 
 Use the tray’s **New capture** command or your capture shortcut. Press 1 and drag within one display, press 2 and click a window, or press 3 and click the monitor to capture. **Tab** toggles the toolbar. **Esc** cancels. A window capture can include content hidden behind another window. A monitor capture can include notifications.
 
 Choose **+ Add capture** to take another screenshot in the same group. **New capture** starts a separate group. Drag one thumbnail for one PNG or drag the group handle for all images in order. File acceptance depends on the destination. If a site rejects the drop, try a folder first, then select the saved file from the site's file chooser.
+
+## macOS and Linux test builds
+
+Choose **New capture** on an empty card or in the **…** menu. Use **Add capture** to keep the current group. Pick a mode each time. The capture shortcut and system menu still start an area selection. Back or Esc leaves the mode chooser without taking a screenshot.
+
+| System | Window | Full screen |
+| --- | --- | --- |
+| macOS | Allow Screen Recording, then use the system window picker. | **Capture entire main display** captures the main display immediately. |
+| Linux X11 | Click a visible top-level window. Keep it unobstructed. | Click the monitor you want to capture. |
+| Linux Wayland | Select a window in the desktop portal. | **Capture entire desktop** can include every display. Close sensitive content first. |
+
+Wayland needs a Screenshot portal that advertises the selected mode. A missing mode or a declined request leaves the existing group intact. If the system menu is missing, launch the app again to reopen the card. Test ZIPs have update checks disabled.
+
+### macOS·Linux 시험판에서 캡처하기
+
+빈 카드나 **… → 새 캡처**에서 촬영 방식을 고르세요. **캡처 추가**로 찍으면 같은 묶음에 들어갑니다. 단축키와 시스템 메뉴는 영역 선택으로 시작합니다.
+
+- macOS에서 **창**은 시스템 선택기를 엽니다. **주 모니터 전체 캡처**는 버튼을 누르는 즉시 주 모니터를 찍습니다.
+- X11에서는 가리지 않은 창 또는 모니터 한 대를 클릭하세요. Wayland의 전체 화면에는 모든 모니터가 포함될 수 있습니다.
+- Wayland 포털이 선택한 방식을 지원하지 않거나 요청을 취소하면 기존 사진이 유지됩니다. 트레이가 보이지 않으면 앱을 다시 실행하세요.
 
 ## Editing
 

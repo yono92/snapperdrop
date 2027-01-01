@@ -1,5 +1,5 @@
 //! Use a shaped outline instead of reading the desktop while the pointer moves.
-use super::Code;
+use super::{CaptureTarget, Code};
 use image::{Rgba, RgbaImage};
 use x11rb::{
     connection::Connection,
@@ -38,7 +38,7 @@ fn unavailable<T>(_: T) -> Code {
     Code::AreaUnavailable
 }
 
-pub(super) fn area() -> Result<RgbaImage, Code> {
+pub(super) fn capture(target: CaptureTarget) -> Result<RgbaImage, Code> {
     let (conn, index) = x11rb::connect(None).map_err(unavailable)?;
     let screen = &conn.setup().roots[index];
     let root = screen.root;
@@ -50,20 +50,53 @@ pub(super) fn area() -> Result<RgbaImage, Code> {
             .map_err(unavailable)
     };
     let before = layout()?;
-    let bounds = pick(&conn, screen)?;
+    let (source, bounds) = pick(&conn, screen, target)?;
     conn.ungrab_keyboard(CURRENT_TIME).map_err(unavailable)?;
     conn.ungrab_pointer(CURRENT_TIME).map_err(unavailable)?;
     if layout()? != before {
         return Err(Code::DisplayChanged);
     }
-    let pixels = read(&conn, screen, bounds)?;
+    let pixels = read(&conn, screen, source, bounds)?;
     if layout()? != before {
         return Err(Code::DisplayChanged);
     }
     Ok(pixels)
 }
 
-fn pick(conn: &RustConnection, screen: &Screen) -> Result<Rectangle, Code> {
+fn clicked(
+    conn: &RustConnection,
+    root: Window,
+    target: CaptureTarget,
+    event: ButtonReleaseEvent,
+) -> Result<(Window, Rectangle), Code> {
+    match target {
+        CaptureTarget::Window => {
+            // Read the selected top-level drawable, never the desktop behind a lost window.
+            let window = event.child;
+            if window == x11rb::NONE || window == root {
+                return Err(Code::WindowFailed);
+            }
+            let fail = |_| Code::WindowFailed;
+            let attrs = conn.get_window_attributes(window).map_err(unavailable)?.reply().map_err(fail)?;
+            if attrs.map_state != MapState::VIEWABLE || attrs.class != WindowClass::INPUT_OUTPUT {
+                return Err(Code::WindowFailed);
+            }
+            let geo = conn.get_geometry(window).map_err(unavailable)?.reply().map_err(fail)?;
+            Ok((window, Rectangle { x: 0, y: 0, width: geo.width, height: geo.height }))
+        }
+        CaptureTarget::Screen => {
+            let reply = conn.randr_get_monitors(root, true).map_err(unavailable)?.reply().map_err(unavailable)?;
+            let within = |p: i16, start: i16, size: u16| p >= start && p.abs_diff(start) < size;
+            let m = reply.monitors.iter().find(|m| {
+                within(event.root_x, m.x, m.width) && within(event.root_y, m.y, m.height)
+            }).ok_or(Code::DisplayChanged)?;
+            Ok((root, Rectangle { x: m.x, y: m.y, width: m.width, height: m.height }))
+        }
+        CaptureTarget::Area => Err(Code::InvalidSelection),
+    }
+}
+
+fn pick(conn: &RustConnection, screen: &Screen, target: CaptureTarget) -> Result<(Window, Rectangle), Code> {
     let root = screen.root;
     let overlay = conn.generate_id().map_err(unavailable)?;
     let cursor = conn.generate_id().map_err(unavailable)?;
@@ -123,7 +156,7 @@ fn pick(conn: &RustConnection, screen: &Screen) -> Result<Rectangle, Code> {
         match conn.wait_for_event().map_err(unavailable)? {
             Event::ButtonPress(e) if e.detail == 1 => start = Some((e.root_x, e.root_y)),
             Event::ButtonPress(_) | Event::KeyPress(_) => return Err(Code::Cancelled),
-            Event::MotionNotify(e) => {
+            Event::MotionNotify(e) if target == CaptureTarget::Area => {
                 let Some(origin) = start else { continue };
                 let edge = rect(origin, (e.root_x, e.root_y)).map(outline);
                 conn.shape_rectangles(
@@ -143,7 +176,11 @@ fn pick(conn: &RustConnection, screen: &Screen) -> Result<Rectangle, Code> {
             }
             Event::ButtonRelease(e) if e.detail == 1 && start.is_some() => {
                 conn.destroy_window(overlay).map_err(unavailable)?.check().map_err(unavailable)?;
-                return rect(start.unwrap(), (e.root_x, e.root_y)).ok_or(Code::InvalidSelection);
+                if target != CaptureTarget::Area {
+                    return clicked(conn, root, target, e);
+                }
+                let bounds = rect(start.unwrap(), (e.root_x, e.root_y)).ok_or(Code::InvalidSelection)?;
+                return Ok((root, bounds));
             }
             Event::Error(_) => return Err(Code::CaptureFailed),
             _ => {}
@@ -151,12 +188,12 @@ fn pick(conn: &RustConnection, screen: &Screen) -> Result<Rectangle, Code> {
     }
 }
 
-fn read(conn: &RustConnection, screen: &Screen, r: Rectangle) -> Result<RgbaImage, Code> {
+fn read(conn: &RustConnection, screen: &Screen, source: Window, r: Rectangle) -> Result<RgbaImage, Code> {
     if u64::from(r.width) * u64::from(r.height) > 128 * 1024 * 1024 {
         return Err(Code::InvalidSelection);
     }
     let (raw, visual) =
-        Image::get(conn, screen.root, r.x, r.y, r.width, r.height).map_err(|_| Code::CaptureFailed)?;
+        Image::get(conn, source, r.x, r.y, r.width, r.height).map_err(|_| Code::CaptureFailed)?;
     let info = screen
         .allowed_depths
         .iter()

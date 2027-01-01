@@ -115,6 +115,11 @@ impl Session {
     fn snapshot(&self) -> Clock {
         *self.clock.lock().unwrap()
     }
+    #[cfg(target_os = "linux")]
+    pub(crate) fn live_epoch(&self) -> Option<u64> {
+        let state = self.snapshot();
+        (state.stage == Stage::Live).then_some(state.epoch)
+    }
     pub fn stage(&self) -> Stage {
         self.snapshot().stage
     }

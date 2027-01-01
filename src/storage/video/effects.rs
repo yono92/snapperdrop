@@ -126,6 +126,37 @@ pub(crate) struct Overlay {
     badge: Option<(u64, Gesture, u64)>,
 }
 impl Overlay {
+    // The caller checks the recording boundaries before passing a pointer.
+    pub(crate) fn sample_buttons(&mut self, pointer: Option<Pointer>, time: Duration) {
+        let now = time.as_millis() as u64;
+        if let Some(p) = pointer {
+            if let Some((l, r)) = self.buttons {
+                let left = p.left && !l;
+                let right = p.right && !r;
+                if left || right {
+                    let double = self.pulse.is_some_and(|old| {
+                        !old.double
+                            && old.right == right
+                            && now.saturating_sub(old.at) <= 450
+                            && old.x.abs_diff(p.x) <= 6
+                            && old.y.abs_diff(p.y) <= 6
+                    });
+                    self.pulse = Some(Pulse {
+                        x: p.x,
+                        y: p.y,
+                        at: now,
+                        right,
+                        double,
+                    });
+                }
+            }
+            self.buttons = Some((p.left, p.right));
+        } else {
+            // A drag into the area must never manufacture a click.
+            self.buttons = None;
+        }
+    }
+
     pub(crate) fn draw(
         &mut self,
         frame: &mut RgbaImage,
@@ -140,32 +171,7 @@ impl Overlay {
         let pointer = pointer
             .filter(|p| p.x >= 0 && p.y >= 0 && p.x < frame.width() as i32 && p.y < frame.height() as i32);
         if options.clicks {
-            if let Some(p) = pointer {
-                if let Some((l, r)) = self.buttons {
-                    let left = p.left && !l;
-                    let right = p.right && !r;
-                    if left || right {
-                        let double = self.pulse.is_some_and(|old| {
-                            !old.double
-                                && old.right == right
-                                && now.saturating_sub(old.at) <= 450
-                                && old.x.abs_diff(p.x) <= 6
-                                && old.y.abs_diff(p.y) <= 6
-                        });
-                        self.pulse = Some(Pulse {
-                            x: p.x,
-                            y: p.y,
-                            at: now,
-                            right,
-                            double,
-                        });
-                    }
-                }
-                self.buttons = Some((p.left, p.right));
-            } else {
-                // A drag into the area must never manufacture a click.
-                self.buttons = None;
-            }
+            self.sample_buttons(pointer, time);
             if let Some(p) = self.pulse {
                 let age = now.saturating_sub(p.at);
                 let life = style.lifetime() * 2 / 3;

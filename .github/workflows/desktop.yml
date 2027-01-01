@@ -46,7 +46,12 @@ jobs:
           echo 'C:\msys64\mingw64\bin' >> "$GITHUB_PATH"
       - name: Check ScreenCaptureKit adapter against the host SDK
         if: runner.os == 'macOS'
-        run: xcrun clang -fobjc-arc -fblocks -fsyntax-only src/platform/native/macos/recording.m
+        run: |
+          xcrun clang -fobjc-arc -fblocks -mmacosx-version-min=13.0 tests/macos-recording.m \
+            -framework AppKit -framework ApplicationServices -framework Carbon -framework CoreVideo \
+            -framework CoreMedia -framework CoreGraphics -framework ScreenCaptureKit \
+            -o "$RUNNER_TEMP/recording-check"
+          "$RUNNER_TEMP/recording-check"
       - name: Add Apple target
         if: runner.os == 'macOS'
         run: rustup target add ${{ env.APPLE_TARGET }}

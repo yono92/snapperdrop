@@ -368,6 +368,26 @@ fn effects_are_scoped_to_edges_focus_lifetime_and_target() {
     );
 }
 
+// The final flush only pads a bounded interval. A 4.1 s review must still
+// succeed when the source was a single static frame over 4.75 s of sound.
+fn check_static_audio(mut enc: media::Encoder, audio: media::Audio) {
+    enc.fill(143).unwrap();
+    let movie = enc.finish(143, false, false, audio).unwrap();
+    assert!(movie.sound);
+    assert!(share(&movie, 0, 4100, true, true).unwrap().sound);
+}
+
+#[test]
+#[ignore = "Local FFmpeg, synthetic image and PCM only"]
+fn static_audio_review_includes_the_last_second() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut enc = media::Encoder::start(dir.path(), (320, 180), &Options::default()).unwrap();
+    enc.push(0, RgbaImage::from_pixel(320, 180, Rgba([12, 100, 80, 255])))
+        .unwrap();
+    check_static_audio(enc, media::Audio::synthetic_pair(dir.path()));
+    dir.close().unwrap();
+}
+
 #[test]
 #[ignore = "Device enumeration only. Never starts a capture stream."]
 #[cfg(windows)]
@@ -420,14 +440,7 @@ fn windows_local_audio_smoke() {
         audio.pause().unwrap();
         let (bytes, has_signal) = audio.signal_stats().unwrap();
         eprintln!("system={system}, PCM bytes {bytes}, nonzero input {has_signal}");
-        // Static fixture. Feed the full timeline before the encoder's bounded final flush.
-        enc.fill(143).unwrap();
-        let movie = enc.finish(143, false, false, audio).unwrap();
-        assert!(movie.sound);
-        let review = share(&movie, 0, 4100, true, true).unwrap();
-        assert!(review.sound);
-        drop(review);
-        drop(movie);
+        check_static_audio(enc, audio);
         dir.close().unwrap();
         eprintln!("system={system}, PCM bytes {bytes}, nonzero signal {has_signal}, AAC encoded, temp files removed");
     }

@@ -227,6 +227,8 @@ fn pick(conn: &RustConnection, screen: &Screen, target: CaptureTarget) -> Result
     }
 }
 
+mod pointer;
+
 pub(crate) fn video(lang:crate::i18n::Language,target:CaptureTarget,session:&crate::storage::video::Session,dir:&std::path::Path)->Result<std::sync::Arc<crate::storage::video::Movie>,Code>{
     use x11rb::protocol::composite::ConnectionExt as _;
     if super::wayland(){return super::portal::video(lang,target,session,dir);}
@@ -253,32 +255,25 @@ pub(crate) fn video(lang:crate::i18n::Language,target:CaptureTarget,session:&cra
         conn.change_window_attributes(source,&ChangeWindowAttributesAux::new().event_mask(EventMask::STRUCTURE_NOTIFY)).map_err(unavailable)?.check().map_err(unavailable)?;
         (pixmap,Some(attrs.visual))
     }else{(source,None)};
-    use crate::storage::video::effects::{Overlay,Pointer};
-    let mut overlay=Overlay::default();
-    session.capture(dir,|live|{
-        if before!=layout()?{return Err(Code::DisplayChanged);}
-        while let Some(event)=conn.poll_for_event().map_err(unavailable)?{
-            match event{
-                Event::DestroyNotify(_)|Event::UnmapNotify(_)|Event::ReparentNotify(_)=>return Err(Code::WindowFailed),
-                Event::ConfigureNotify(ev) if (ev.width,ev.height)!=(bounds.width,bounds.height)=>return Err(Code::WindowFailed),
-                _=>{}
+    std::thread::scope(|scope| {
+        let pointer = pointer::Sampler::start(scope, session, root, source, bounds)?;
+        session.capture(dir,|live|{
+            if before!=layout()?{return Err(Code::DisplayChanged);}
+            while let Some(event)=conn.poll_for_event().map_err(unavailable)?{
+                match event{
+                    Event::DestroyNotify(_)|Event::UnmapNotify(_)|Event::ReparentNotify(_)=>return Err(Code::WindowFailed),
+                    Event::ConfigureNotify(ev) if (ev.width,ev.height)!=(bounds.width,bounds.height)=>return Err(Code::WindowFailed),
+                    _=>{}
+                }
             }
-        }
-        if !live{overlay=Overlay::default();return Ok(None);}
-        let mut frame=read_visual(&conn,screen,drawable,bounds,visual)?;
-        if before!=layout()?{return Err(Code::DisplayChanged);}
-        if session.options.clicks || session.options.cursor {
-            let p=conn.query_pointer(source).map_err(unavailable)?.reply().map_err(unavailable)?;
-            let inside=p.same_screen && (source==root || conn.query_pointer(root).map_err(unavailable)?.reply().map_err(unavailable)?.child==source);
-            let pointer=inside.then_some(Pointer{
-                x:i32::from(p.win_x)-i32::from(bounds.x),
-                y:i32::from(p.win_y)-i32::from(bounds.y),
-                left:p.mask.contains(KeyButMask::BUTTON1),
-                right:p.mask.contains(KeyButMask::BUTTON3),
-            });
-            overlay.draw(&mut frame,&session.options,session.elapsed(),pointer,None);
-        }
-        Ok(Some(frame))
+            if !live{return Ok(None);}
+            let mut frame=read_visual(&conn,screen,drawable,bounds,visual)?;
+            if before!=layout()?{return Err(Code::DisplayChanged);}
+            if let Some(pointer) = &pointer {
+                pointer.draw(session, &mut frame);
+            }
+            Ok(Some(frame))
+        })
     })
 }
 

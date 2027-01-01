@@ -144,6 +144,17 @@ fn isolated_x11_video_pointer_and_pause() {
             .iter()
             .any(|&ms| sample(ms).pixels().any(orange)));
         assert!(!last.pixels().any(orange));
+        // A paused click at (350, 90) must not reappear over the resumed image.
+        let resumed = sample(1950);
+        let x = 350 - if id == 0 { 32 } else { 0 };
+        let y = 90 - if id == 0 { 30 } else { 0 };
+        let scale = [640.0 / 400.0, 640.0 / 480.0, 360.0 / 768.0][id];
+        let cx = (f64::from(x) * scale) as u32;
+        let cy = (f64::from(y) * scale) as u32;
+        let radius = (48.0 * scale) as u32;
+        assert!(!resumed
+            .enumerate_pixels()
+            .any(|(x, y, pixel)| { x.abs_diff(cx) <= radius && y.abs_diff(cy) <= radius && green(pixel) }));
     }
 }
 

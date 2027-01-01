@@ -5,7 +5,8 @@ if [[ ${1:-} != inside ]]; then
   export CARGO_HOME=${CARGO_HOME:-$HOME/.cargo} RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}
   export PATH="$CARGO_HOME/bin:$PATH"
   unset WAYLAND_DISPLAY WAYLAND_SOCKET DISPLAY DBUS_SESSION_BUS_ADDRESS
-  exec xvfb-run --auto-servernum --server-num=170 -s '-screen 0 1024x768x24 -nolisten tcp' \
+  # Keep the same X server when the last client exits between Firefox and Thunar.
+  exec xvfb-run --auto-servernum --server-num=170 -s '-screen 0 1024x768x24 -noreset -nolisten tcp' \
     dbus-run-session -- bash "$0" inside
 fi
 [[ $DISPLAY =~ ^:[1-9][0-9]{2,3}$ && -f $XAUTHORITY ]]

@@ -225,7 +225,13 @@ impl Session {
                         break;
                     }
                 }
-                if let Err(err) = audio.resume(dir, &self.options, state.elapsed) {
+                if let Err(err) = audio.resume(
+                    dir,
+                    &self.options,
+                    state.elapsed,
+                    #[cfg(target_os = "linux")]
+                    state.since,
+                ) {
                     if encoder.is_none() {
                         return Err(err);
                     }

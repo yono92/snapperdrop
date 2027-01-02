@@ -50,7 +50,13 @@ impl Audio {
         }
         audio
     }
-    pub(crate) fn resume(&mut self, dir: &Path, opt: &Options, elapsed: Duration) -> Result<(), Code> {
+    pub(crate) fn resume(
+        &mut self,
+        dir: &Path,
+        opt: &Options,
+        elapsed: Duration,
+        #[cfg(target_os = "linux")] since: std::time::Instant,
+    ) -> Result<(), Code> {
         if !opt.microphone && !opt.system {
             return Ok(());
         }
@@ -81,7 +87,12 @@ impl Audio {
                     .ok_or(Code::VideoAudio)?,
             )?;
             #[cfg(unix)]
-            let input = device::Input::open(system, track)?;
+            let input = device::Input::open(
+                system,
+                track,
+                #[cfg(target_os = "linux")]
+                since,
+            )?;
             self.inputs.push(input);
         }
         Ok(())
@@ -325,9 +336,54 @@ mod device {
 #[cfg(unix)]
 mod device {
     use super::*;
+    // Pulse uses wall time for its first timestamp. Keep the delay between
+    // entering Live and the first packet, then rely only on sample counts.
+    // Bound the pad even if the system clock jumps while opening the device.
+    #[cfg(target_os = "linux")]
+    fn pulse_timing(start: Duration) -> String {
+        format!(
+            "asetpts='N/SR/TB+clip(STARTPTS-{}.{:06}/TB,0,3/TB)',aresample=48000:first_pts=0",
+            start.as_secs(),
+            start.subsec_micros()
+        )
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    #[ignore = "Synthetic timestamped PCM, requires FFmpeg with lavfi"]
+    fn pulse_startup_offset_preserves_samples_and_bounds_clock_jumps() {
+        let timing = pulse_timing(Duration::from_millis(1_800_000_000_125));
+        for (first, padding) in [
+            ("1800000000.345", 10_560usize), // 220 ms after Live
+            ("1800000000.000", 0),           // clock moved backwards
+            ("1800003600.125", 144_000),     // forward jump capped at 3 s
+        ] {
+            let pcm = command()
+                .unwrap()
+                .args([
+                    "-f", "lavfi", "-i", "aevalsrc=0.25:s=48000:d=0.02",
+                    "-af", &format!("asetpts=PTS+{first}/TB,{timing}"),
+                    "-ac", "1", "-f", "s16le", "-",
+                ])
+                .stdout(Stdio::piped())
+                .output()
+                .unwrap();
+            assert!(pcm.status.success());
+            let mut samples = pcm.stdout.chunks_exact(2);
+            let onset = samples.position(|s| s != [0, 0]).unwrap();
+            assert!(onset.abs_diff(padding) <= 1, "{first}: {onset}");
+            assert_eq!(samples.len(), 959);
+            assert!(samples.all(|s| s != [0, 0]));
+        }
+    }
+
     pub(super) struct Input(Process);
     impl Input {
-        pub fn open(system: bool, track: &mut std::fs::File) -> Result<Self, Code> {
+        pub fn open(
+            system: bool,
+            track: &mut std::fs::File,
+            #[cfg(target_os = "linux")] since: std::time::Instant,
+        ) -> Result<Self, Code> {
             let mut cmd = command()?;
             #[cfg(target_os = "macos")]
             {
@@ -337,22 +393,33 @@ mod device {
                 cmd.args(["-f", "avfoundation", "-i", ":default"]);
             }
             #[cfg(target_os = "linux")]
-            cmd.env("PULSE_LATENCY_MSEC", "20").args([
-                "-f",
-                "pulse",
-                "-fragment_size",
-                "3840",
-                "-probesize",
-                "32",
-                "-analyzeduration",
-                "0",
-                "-i",
-                if system {
-                    "@DEFAULT_MONITOR@"
-                } else {
-                    "@DEFAULT_SOURCE@"
-                },
-            ]);
+            {
+                let start = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_err(|_| Code::VideoAudio)?
+                    .saturating_sub(since.elapsed());
+                cmd.env("PULSE_LATENCY_MSEC", "20").args([
+                    "-copyts",
+                    "-wallclock",
+                    "1",
+                    "-f",
+                    "pulse",
+                    "-fragment_size",
+                    "3840",
+                    "-probesize",
+                    "32",
+                    "-analyzeduration",
+                    "0",
+                    "-i",
+                    if system {
+                        "@DEFAULT_MONITOR@"
+                    } else {
+                        "@DEFAULT_SOURCE@"
+                    },
+                    "-af",
+                    &pulse_timing(start),
+                ]);
+            }
             let file = track.try_clone().map_err(|_| Code::StorageFailed)?;
             cmd.args([
                 "-ac",

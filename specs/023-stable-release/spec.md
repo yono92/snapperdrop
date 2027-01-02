@@ -6,6 +6,7 @@ The release branch starts at [the Preview 9 technical baseline](../022-release-v
 
 - Wake the capture thread on start, resume, stop and cancellation. Continue periodically revalidating the selected source when paused. A change that happens during revalidation must wake the next wait even if the state cycles back. The media clock excludes paused time.
 - Use a 1920 × 1080 numbered source for 10 seconds, pause for 5 seconds and resume for 10 seconds. Compare decoded sequence numbers around the transition. Keep the nominal duration tolerance of 250 ms and the tighter one-frame tolerance against actual live time. Report repeated frames and missed counters separately. Retain the three-second overload guard and keep a single previous frame for static sources.
+- On Linux, retain the initial PulseAudio timestamp relative to each live segment. Pad the opening gap with silence and use sample counts afterwards. Limit clock jumps to three seconds of padding. Check the first sample at a 220 ms delay and with simulated clock jumps. Verify the 100 ms sync threshold in the four ten-minute virtual-device clips with `node scripts/verify-recording-sync.mjs <directory>`.
 - Test microphone and playback separately only with authorization. Count nonzero PCM before encoding, remove raw files and distinguish a padded track from a measured signal. A synthetic endurance run cannot prove device sync.
 
 ## Distribution

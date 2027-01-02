@@ -102,6 +102,7 @@ jobs:
         run: |
           cargo test --locked --lib webm_ -- --ignored --test-threads=1
           cargo test --locked --lib encoder_auto_probe_and_record -- --ignored
+          cargo test --locked --lib pulse_startup_offset_preserves_samples_and_bounds_clock_jumps -- --ignored
           bash scripts/test-pipewire.sh
           bash scripts/test-recording-linux.sh
           SNAPPERDROP_WEBM_TEST=1 bash scripts/test-recording-linux.sh

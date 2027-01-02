@@ -587,6 +587,56 @@ fn remove_in_progress_blocks_transfer_and_closed_card_discards_preview() {
 }
 
 #[test]
+fn editor_keyboard_exposes_localized_tools_layouts_and_safe_cancel() {
+    use crate::domain::composition::{Layout, Tool};
+    use keyboard::{key::Named, Key, Modifiers};
+    for lang in [Language::English, Language::Korean] {
+        let (_root, mut app) = desktop();
+        app.lang = lang;
+        let now = Instant::now();
+        capture_example(&mut app, now, Capture::New {}, 80, 40);
+        assert!(app.help_choices().iter().any(|(name, _)| *name == lang.edit()));
+        let mode = append(&app);
+        capture_example(&mut app, now, mode, 30, 72);
+        let choose = |app: &mut Trial, label| {
+            let index = app.help_choices().iter().position(|(name, _)| *name == label).unwrap();
+            app.help.focus = Some(index);
+            assert!(app.focus_label().unwrap().contains(label));
+            let _ = app.support_key(&Key::Named(Named::Enter), Modifiers::empty()).unwrap();
+        };
+        choose(&mut app, lang.combine());
+        assert_eq!(app.page, Page::Editor);
+        assert_eq!(app.help_choices().len(), 11);
+        #[cfg(target_os = "linux")]
+        accessibility::assert_editor_tree(&app);
+        choose(&mut app, lang.horizontal());
+        assert_eq!(app.editor.as_ref().unwrap().layout(), Layout::Horizontal);
+        choose(&mut app, lang.arrow());
+        assert_eq!(app.editor.as_ref().unwrap().tool, Tool::Arrow);
+        let entries = app.help_choices();
+        for (name, control) in &entries {
+            if *name == lang.horizontal() || *name == lang.arrow() {
+                assert_eq!(app.choice_state(control), Some(true));
+            }
+        }
+        assert!(entries.iter().any(|(name, _)| *name == lang.join_h()));
+        choose(&mut app, lang.edit_point());
+        let _ = app.support_key(&Key::Named(Named::Tab), Modifiers::empty());
+        for key in [Named::ArrowRight, Named::ArrowDown, Named::Enter] {
+            let _ = app.update(Message::Key(app.card.key.id, Key::Named(key), Modifiers::SHIFT));
+        }
+        assert_eq!(app.editor.as_ref().unwrap().count(), 1);
+        choose(&mut app, lang.undo());
+        assert_eq!(app.editor.as_ref().unwrap().count(), 0);
+        choose(&mut app, lang.redo());
+        assert_eq!(app.editor.as_ref().unwrap().count(), 1);
+        choose(&mut app, lang.cancel_edit());
+        assert_eq!(app.page, Page::Main);
+        assert!(app.job.as_ref().unwrap().result.is_none());
+    }
+}
+
+#[test]
 fn editor_two_points_keyboard_undo_and_target_changes_do_not_modify_sources() {
     use crate::domain::composition::{Layout as Direction, Tool as Pen};
     use editor::Command::*;

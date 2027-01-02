@@ -18,7 +18,10 @@ struct Handler(mpsc::Sender<Request>);
 impl ActionHandler for Handler {
     fn do_action(&mut self, request: ActionRequest) {
         if request.target_tree == TreeId::ROOT
-            && matches!(request.action, Command::Click | Command::Focus)
+            && matches!(
+                request.action,
+                Command::Click | Command::Focus | Command::Increment | Command::Decrement
+            )
         {
             let _ = self
                 .0
@@ -43,6 +46,7 @@ impl DeactivationHandler for Deactivate {
 struct Item {
     name: &'static str,
     checked: Option<bool>,
+    range: Option<(u32, u32, u32)>,
     choice: bool,
     clickable: bool,
 }
@@ -69,6 +73,7 @@ impl Screen {
             Page::Support(Hub) => lang.help_title(),
             Page::Support(Disk) => lang.disk_title(),
             Page::Support(Diagnostics) => lang.diag_title(),
+            Page::Editor => lang.edit_image(),
             Page::Settings => lang.settings(),
             Page::Video => lang.video(),
             Page::History => lang.recent(),
@@ -85,6 +90,12 @@ impl Screen {
                     lang.guide_keys()
                 )
             }
+            Page::Editor => app.editor.as_ref().map(|e| {
+                format!("{} {} {} {}", lang.edit_keys(), lang.layout_warning(),
+                    e.hint(lang), lang.marks(e.size.0, e.size.1, e.count()))
+            }).unwrap_or_default(),
+            Page::Video if !app.video.setup && app.video.movie.is_some()
+                && app.video.session.is_none() => lang.trim_keys().into(),
             Page::Support(Diagnostics) => lang.diag_help().into(),
             Page::Support(Notes) => lang.release_summary().into(),
             Page::Support(Disk) => lang.disk_intro().into(),
@@ -96,6 +107,7 @@ impl Screen {
             .map(|(name, control)| Item {
                 name,
                 checked: app.choice_state(&control),
+                range: app.time_range(&control),
                 choice: !matches!(
                     control,
                     Control::Video(video::Intent::Mic | video::Intent::System)
@@ -139,6 +151,7 @@ impl Screen {
             let id = NodeId(base + index as u64);
             root.push_child(id);
             let mut node = Node::new(match (item.checked, item.choice) {
+                _ if item.range.is_some() => Kind::Slider,
                 (None, _) => Kind::Button,
                 (Some(_), true) => Kind::RadioButton,
                 (Some(_), false) => Kind::CheckBox,
@@ -148,7 +161,14 @@ impl Screen {
                 node.set_toggled(if on { Toggled::True } else { Toggled::False });
             }
             node.add_action(Command::Focus);
-            if item.clickable {
+            if let Some((value, min, max)) = item.range {
+                node.set_numeric_value(f64::from(value) / 1000.);
+                node.set_min_numeric_value(f64::from(min) / 1000.);
+                node.set_max_numeric_value(f64::from(max) / 1000.);
+                node.set_numeric_value_step(0.1);
+                node.add_action(Command::Increment);
+                node.add_action(Command::Decrement);
+            } else if item.clickable {
                 node.add_action(Command::Click);
             }
             if self.focus == Some(index) {
@@ -201,7 +221,7 @@ impl Bridge {
             return;
         }
         if !self.screen.same_targets(&next) {
-            self.base = Self::reserve(&self.screen);
+            self.base = Self::reserve(&next);
         }
         self.screen = next;
         let tree = self.screen.tree(self.base);
@@ -251,11 +271,39 @@ impl Trial {
         };
         if action == Command::Focus {
             self.help.focus = Some(index);
-        } else if action == Command::Click && item.clickable {
+        } else if item.range.is_some() && matches!(action, Command::Increment | Command::Decrement) {
+            if let Some((_, control)) = self.help_choices().into_iter().nth(index) {
+                let step = if action == Command::Increment { 100 } else { -100 };
+                self.help.focus = Some(index);
+                return self.adjust_time(&control, step).unwrap_or_else(Task::none);
+            }
+        } else if action == Command::Click && item.clickable && item.range.is_none() {
             if let Some((_, control)) = self.help_choices().into_iter().nth(index) {
                 return self.update_card(Message::Control(self.card.key, self.seq, control));
             }
         }
         Task::none()
+    }
+}
+
+#[cfg(test)]
+pub(super) fn assert_editor_tree(app: &Trial) {
+    let screen = Screen::read(app);
+    let base = Bridge::reserve(&screen);
+    let tree = screen.tree(base);
+    let count = |role| tree.nodes.iter().filter(|(_, n)| n.role() == role).count();
+    assert_eq!(tree.nodes.len(), screen.items.len() + 1);
+    match app.page {
+        Page::Editor => {
+            assert_eq!(count(Kind::RadioButton), 6);
+            assert_eq!(count(Kind::Button), 5);
+            assert_eq!(screen.items.iter().filter(|x| x.checked == Some(true)).count(), 2);
+        }
+        Page::Video => {
+            assert_eq!(count(Kind::Slider), 3);
+            let ranges: Vec<_> = screen.items.iter().filter_map(|item| item.range).collect();
+            assert_eq!(ranges, [(1000, 0, 2999), (100, 0, 1999), (2000, 101, 3000)]);
+        }
+        _ => panic!("Unexpected editor page"),
     }
 }

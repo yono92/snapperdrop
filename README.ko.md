@@ -83,7 +83,11 @@
 
 원본 자동 보관은 기본으로 꺼져 있습니다. 켜면 편집 전 PNG가 저장됩니다. GIF는 항상 저장됩니다. 최근 기록을 지워도 두 파일은 남으므로 보관 폴더에서 직접 삭제하세요.
 
-### 미리보기 9 시험판
+### 1.0.0 출시 후보
+
+[출시 전 확인 사항](specs/023-stable-release/spec.md) · 상단 다운로드는 기존 미리보기 7입니다.
+
+사진 편집에서 **Tab**과 **Shift + Tab**으로 도구를 찾아 **Enter**로 선택하세요. 방향키로 이동하고 **Enter**로 시작점과 끝점을 정할 수 있습니다. 영상 편집기에서 **탐색**, **시작**, **끝**을 선택한 뒤 좌우 방향키로 0.1초씩 조절하세요. **Shift**를 누르면 1초씩 이동합니다. **Enter**를 누르면 탐색 위치의 미리보기를 새로 고칩니다.
 
 [녹화 사용법](docs/RECORDING.md#한국어) · [도움말과 문제 해결](docs/SUPPORT.md#한국어) · [운영체제별 검증](specs/020-production-readiness/results.md) · [출시 전 검사](specs/022-release-verification/results.md) · [FFmpeg 제공 방식](docs/FFMPEG.md#한국어)
 

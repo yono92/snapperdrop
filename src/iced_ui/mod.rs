@@ -1027,6 +1027,7 @@ impl Trial {
                 }
                 if self.page == Page::Editor {
                     if let Some(command) = editor::shortcut(&key, modifiers) {
+                        self.help.focus = None;
                         return self.edit(command);
                     }
                 } else if !self.fixtures && !modifiers.command() && !modifiers.alt() {

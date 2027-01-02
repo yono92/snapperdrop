@@ -77,6 +77,20 @@ pub(super) struct State {
     pub request: u64,
     pub preparing: bool,
 }
+impl State {
+    // Milliseconds, including the last legal position. Trim intervals must stay non-empty.
+    pub(super) fn time_range(&self, intent: Intent, length: u32) -> Option<(u32, u32, u32)> {
+        if length == 0 || self.start >= self.end || self.end > length {
+            return None;
+        }
+        match intent {
+            Intent::Seek(_) => Some((self.seek.min(length - 1), 0, length - 1)),
+            Intent::From(_) => Some((self.start, 0, self.end - 1)),
+            Intent::To(_) => Some((self.end, self.start + 1, length)),
+            _ => None,
+        }
+    }
+}
 pub(super) fn still(png: &[u8]) -> Result<iced::widget::image::Handle, Code> {
     let image = image::load_from_memory_with_format(png, image::ImageFormat::Png)
         .map_err(|_| Code::VideoEncoder)?

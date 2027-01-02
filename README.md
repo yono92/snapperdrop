@@ -77,7 +77,11 @@ Choose **… → Capture tools** to pin the last image, join overlapping capture
 
 **Keep future originals** starts off. When enabled, it saves unedited PNGs. GIFs are always saved. Clearing Recent leaves these files in the captures folder until you delete them.
 
-### Preview 9 test builds
+### 1.0.0 release candidate
+
+[Release checklist](specs/023-stable-release/spec.md) · The current downloads above still point to Preview 7.
+
+Use **Tab** and **Shift + Tab** to reach the edit tools. Press **Enter** to choose a tool. Use the arrow keys to position the cursor and **Enter** to mark each endpoint. In the video editor, focus **Seek**, **From** or **To**. Use **Left** and **Right** to adjust by 0.1 seconds or hold **Shift** for one second. Press **Enter** to refresh the preview at the seek position.
 
 [Recording guide](docs/RECORDING.md) · [Help and troubleshooting](docs/SUPPORT.md) · [Verification by platform](specs/020-production-readiness/results.md) · [Release checks](specs/022-release-verification/results.md) · [FFmpeg packages](docs/FFMPEG.md)
 

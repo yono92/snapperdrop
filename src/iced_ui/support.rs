@@ -414,13 +414,52 @@ impl Trial {
             }
             Page::Support(_) => vec![],
             Page::Main => {
-                return vec![
+                let mut items = vec![
                     (l.capture(), Control::Capture(false)),
                     (l.video(), Control::Video(video::Intent::Open)),
                     (l.recent(), Control::Page(Page::History)),
                     (l.settings(), Control::Page(Page::Settings)),
                     (l.help_title(), h(Hub)),
-                ]
+                ];
+                if let Some(job) = self.job.as_ref().filter(|j| !j.photos.is_empty() && j.result.is_none()) {
+                    let label = if job.photos.len() == 1 { l.edit() } else { l.combine() };
+                    items.push((label, Control::Edit(editor::Command::Open)));
+                }
+                return items;
+            }
+            Page::Editor => {
+                use crate::domain::composition::{Layout, Tool};
+                use editor::Command as E;
+                let Some(ed) = &self.editor else { return vec![] };
+                let edit = Control::Edit;
+                let mut items = Vec::new();
+                let count = self.thumbnails.len();
+                if count > 1 {
+                    let names = match self.lang {
+                        Language::English => ["Image 1", "Image 2", "Image 3", "Image 4", "Image 5"],
+                        Language::Korean => ["이미지 1", "이미지 2", "이미지 3", "이미지 4", "이미지 5"],
+                    };
+                    for (i, name) in names.into_iter().take(count).enumerate() {
+                        items.push((name, edit(E::Single(i))));
+                    }
+                    items.push((l.horizontal(), edit(E::Layout(Layout::Horizontal))));
+                    items.push((l.vertical(), edit(E::Layout(Layout::Vertical))));
+                }
+                let apply = match ed.layout() {
+                    Layout::Single => l.apply(),
+                    Layout::Horizontal => l.join_h(),
+                    Layout::Vertical => l.join_v(),
+                };
+                items.extend([
+                    (l.mask(), edit(E::Tool(Tool::Mask))),
+                    (l.arrow(), edit(E::Tool(Tool::Arrow))),
+                    (l.edit_point(), edit(E::SetPoint)),
+                    (l.undo(), edit(E::Undo)),
+                    (l.redo(), edit(E::Redo)),
+                    (apply, edit(E::Apply)),
+                    (l.cancel_edit(), self.back_action()),
+                ]);
+                return items;
             }
             Page::Settings => {
                 let mut items = vec![
@@ -539,10 +578,18 @@ impl Trial {
                     ];
                     if self.video.movie.as_ref().is_some_and(|m| m.format != Format::Gif) {
                         items.extend([
+                            (l.video_seek(), v(V::Seek(self.video.seek))),
+                            (l.video_from(), v(V::From(self.video.start))),
+                            (l.video_to(), v(V::To(self.video.end))),
                             (l.v_mp4(), v(V::Trim(Format::Mp4))),
                             (l.v_webm(), v(V::Trim(Format::WebM))),
                             ("GIF", v(V::Trim(Format::Gif))),
                         ]);
+                    }
+                    if let (Some(original), Some(movie)) = (&self.video.original, &self.video.movie) {
+                        if original.path != movie.path {
+                            items.push((l.video_original(), v(V::Original)));
+                        }
                     }
                     items
                 }
@@ -569,6 +616,11 @@ impl Trial {
     pub(super) fn choice_state(&self, control: &Control) -> Option<bool> {
         use video::Intent as V;
         match control {
+            Control::Edit(editor::Command::Single(i)) => self.editor.as_ref().map(|e| {
+                e.layout() == crate::domain::composition::Layout::Single && e.index == *i
+            }),
+            Control::Edit(editor::Command::Layout(layout)) => self.editor.as_ref().map(|e| e.layout() == *layout),
+            Control::Edit(editor::Command::Tool(tool)) => self.editor.as_ref().map(|e| e.tool == *tool),
             Control::Video(V::Mic) => Some(self.video.mic),
             Control::Video(V::System) => Some(self.video.system),
             Control::Video(V::Output(f)) => Some(*f == self.prefs.video_format),
@@ -582,10 +634,33 @@ impl Trial {
         }
     }
 
+    pub(super) fn time_range(&self, control: &Control) -> Option<(u32, u32, u32)> {
+        let Control::Video(intent) = control else { return None };
+        let length = video::millis(self.video.movie.as_ref()?.duration);
+        self.video.time_range(*intent, length)
+    }
+
+    pub(super) fn adjust_time(&mut self, control: &Control, delta: i32) -> Option<Task<Message>> {
+        use video::Intent::*;
+        let (value, min, max) = self.time_range(control)?;
+        let next = value.saturating_add_signed(delta).clamp(min, max);
+        let Control::Video(intent) = control else { return None };
+        let adjustment = match intent {
+            From(_) => From(next),
+            To(_) => To(next),
+            Seek(_) => Seek(next),
+            _ => return None,
+        };
+        Some(self.video_intent(adjustment))
+    }
+
     pub(super) fn focus_label(&self) -> Option<String> {
         let index = self.help.focus?;
         let entries = self.help_choices();
         let (label, control) = entries.get(index)?;
+        if let Some((value, _, _)) = self.time_range(control) {
+            return Some(format!("{label}  {:.3} s   ← →   0.1 s   Shift   1 s", value as f64 / 1000.));
+        }
         let selected = self.choice_state(control);
         let role = match selected {
             Some(true) => self.lang.support_on(),
@@ -634,6 +709,21 @@ impl Trial {
             };
             self.help.focus = Some(focus);
             return Some(Task::none());
+        }
+        if self.page == Page::Video {
+            use keyboard::key::Named::{ArrowLeft, ArrowRight};
+            if matches!(key, Named(ArrowLeft | ArrowRight | Enter | Space)) {
+                let index = self.help.focus?;
+                let (_, control) = self.help_choices().into_iter().nth(index)?;
+                if self.time_range(&control).is_some() {
+                    let step = if mods.shift() { 1000 } else { 100 };
+                    return match key {
+                        Named(ArrowLeft) => self.adjust_time(&control, -step),
+                        Named(ArrowRight) => self.adjust_time(&control, step),
+                        _ => Some(self.video_intent(video::Intent::Refresh)),
+                    };
+                }
+            }
         }
         if matches!(key, Named(Enter | Space)) {
             let index = self.help.focus.take()?;

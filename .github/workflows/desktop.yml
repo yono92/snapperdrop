@@ -164,6 +164,15 @@ jobs:
         timeout-minutes: 5
         run: |
           cargo test --locked --all-features --lib storage::video::tests -- --include-ignored --test-threads=1 --skip continuous_half_hour --skip rate_quality_matrix
+      - name: Check keyboard editing with synthetic media
+        if: github.event_name != 'pull_request'
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            export SNAPPERDROP_FFMPEG="$(cygpath -w "$(command -v ffmpeg)")"
+          elif [[ "$RUNNER_OS" == Linux ]]; then
+            export SNAPPERDROP_FFMPEG=/usr/bin/ffmpeg
+          fi
+          cargo test --locked --all-features --lib iced_ui::tests::recording::video_timeline_keyboard_and_reader_ranges_follow_selected_clip -- --exact --ignored
       - name: Package local test build
         if: github.event_name != 'pull_request' && (!inputs.mac_tests_only || inputs.mac_candidates)
         run: cargo run --locked --features release-tools --bin snapper-release -- pack ${{ env.CHANNEL }} --candidate

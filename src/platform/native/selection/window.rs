@@ -212,7 +212,17 @@ mod tests {
             let _runtime = super::super::Runtime::start().unwrap();
             let previous = SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
             assert!(!previous.is_null());
-            let x = 24;
+            // Restrict the fixture to a known physical display. Only the two
+            // HWNDs owned by this test are passed to the capture backend.
+            let screens = crate::platform::capture::screens().unwrap();
+            let index = std::env::var("SNAPPERDROP_TEST_DISPLAY")
+                .map(|s| s.parse::<usize>().expect("expected a display index"))
+                .unwrap_or(0);
+            let screen = &screens[index];
+            let bounds = screen.bounds;
+            assert!(bounds.width >= 344 && bounds.height >= 184);
+            let (x, y) = (bounds.x + 24, bounds.y + 24);
+            eprintln!("fixture display {index}, scale {:.2}", screen.scale);
             let module = GetModuleHandleW(null());
             let create = |offset, class, color| {
                 let spec = WNDCLASSW {
@@ -229,7 +239,7 @@ mod tests {
                     w!("SnapperDrop 008"),
                     WS_POPUP,
                     x + offset,
-                    24,
+                    y,
                     240,
                     160,
                     null_mut(),
@@ -251,7 +261,10 @@ mod tests {
                     panic!("합성 창을 만들 수 없습니다.")
                 };
                 assert_eq!(target.process, std::process::id());
+                assert_eq!(target.rect.left, if hwnd == white { x } else { x + 80 });
+                assert_eq!(target.rect.top, y);
                 assert_eq!(target.rect.right - target.rect.left, 240);
+                assert_eq!(target.rect.bottom - target.rect.top, 160);
                 let record = captured.is_empty()
                     && std::env::var("SNAPPERDROP_WGC_MOVIE").as_deref() == Ok("run");
                 let worker = std::thread::spawn(move || {

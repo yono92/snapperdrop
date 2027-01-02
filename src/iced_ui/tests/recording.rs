@@ -2,6 +2,58 @@ use super::super::video::{Event, Intent};
 use super::*;
 use crate::storage::video::{Options, Rate, Session, Stage};
 
+#[cfg(feature = "card-preview")]
+#[test]
+#[ignore = "Synthetic timeline only. Requires a compatible local FFmpeg."]
+fn video_timeline_keyboard_and_reader_ranges_follow_selected_clip() {
+    use crate::storage::video as media;
+    for lang in [Language::English, Language::Korean] {
+        let (root, mut app) = desktop();
+        app.lang = lang;
+        let _ = app.show(Page::Video);
+        let session = Session::new(23, Options::default());
+        app.video.session = Some(session.clone());
+        assert!(session.change(Stage::Ready));
+        assert!(session.change(Stage::Live));
+        session.stop();
+        let movie = media::example(root.path());
+        let _ = app.update(Message::Video(Event::Done(23, Ok(movie))));
+        assert_eq!(app.video.end, 3000);
+        for (name, key, modifiers) in [
+            (lang.video_from(), keyboard::key::Named::ArrowRight, keyboard::Modifiers::empty()),
+            (lang.video_to(), keyboard::key::Named::ArrowLeft, keyboard::Modifiers::SHIFT),
+            (lang.video_seek(), keyboard::key::Named::ArrowRight, keyboard::Modifiers::SHIFT),
+        ] {
+            app.help.focus = Some(app.help_choices().iter().position(|(label, _)| *label == name).unwrap());
+            let _ = app.support_key(&keyboard::Key::Named(key), modifiers).unwrap();
+            assert!(app.focus_label().unwrap().contains(name));
+        }
+        assert_eq!((app.video.start, app.video.end, app.video.seek), (100, 2000, 1000));
+        #[cfg(target_os = "linux")]
+        accessibility::assert_editor_tree(&app);
+        let _ = app.adjust_time(&Control::Video(Intent::From(100)), 5_000).unwrap();
+        assert_eq!(app.video.start, 1999);
+        let _ = app.adjust_time(&Control::Video(Intent::To(2000)), -5_000).unwrap();
+        assert_eq!(app.video.end, 2000);
+    }
+}
+
+#[test]
+fn keyboard_trim_limits_do_not_allow_an_empty_or_inverted_clip() {
+    use Intent::*;
+    let mut state = super::super::video::State::default();
+    state.start = 100;
+    state.end = 400;
+    state.seek = 1000;
+    assert_eq!(state.time_range(From(0), 1000), Some((100, 0, 399)));
+    assert_eq!(state.time_range(To(0), 1000), Some((400, 101, 1000)));
+    assert_eq!(state.time_range(Seek(0), 1000), Some((999, 0, 999)));
+    assert_eq!(state.time_range(Play, 1000), None);
+    assert_eq!(state.time_range(To(0), 0), None);
+    state.start = state.end;
+    assert_eq!(state.time_range(From(0), 1000), None);
+}
+
 #[test]
 fn video_shortcuts_start_disabled_and_cannot_conflict_with_photos() {
     let p = Preferences::default();

@@ -23,6 +23,13 @@ macro_rules! messages {
     };
 }
 
+#[cfg(target_os = "linux")]
+messages! {
+    reader_hints_are_complete;
+    edit_keys, "방향키로 이동하고 Enter로 두 점을 지정합니다. Shift를 누르면 10칸씩 이동합니다.", "Move with the arrow keys and press Enter at each point. Hold Shift to move ten steps.";
+    trim_keys, "좌우로 0.1초씩 조절합니다. Shift를 누르면 1초씩 조절합니다.", "Left and right adjust by 0.1 seconds. Hold Shift for one second.";
+}
+
 messages! {
     both_catalogs_are_complete;
     ai_title, "AI 연동 (MCP)", "AI integration (MCP)";
@@ -142,6 +149,7 @@ messages! {
     recent_hint, "최근 캡처 · R", "Recent captures · R";
     more, "더보기", "More";
     cancel_edit, "편집 취소", "Cancel edit";
+    edit_point, "위치 지정", "Set point";
     back, "뒤로", "Back";
     copy, "복사", "Copy";
     remove, "빼기", "Remove";

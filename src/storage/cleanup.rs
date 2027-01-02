@@ -91,6 +91,15 @@ pub(super) struct Session {
     lock: File,
 }
 
+#[cfg(unix)]
+impl Drop for Session {
+    fn drop(&mut self) {
+        // A descriptor inherited during fork can outlive the last Session
+        // reference. Release our lock now instead of waiting for exec/close.
+        let _ = self.lock.unlock();
+    }
+}
+
 impl Session {
     pub(super) fn create(root: &Path) -> io::Result<Self> {
         if !root.is_absolute() { return Err(io::ErrorKind::PermissionDenied.into()); }
@@ -363,6 +372,28 @@ mod tests {
         assert!(dir.exists());
         recover(dir.clone(), 50 + GRACE.as_secs());
         assert!(!dir.exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn inactive_session_releases_lock_even_with_duplicate_descriptor() {
+        let root = tempfile::tempdir().unwrap();
+        let session = Session::create(root.path()).unwrap();
+        write(&session, 0, b"complete");
+        session.write_holds([100; LIMIT]).unwrap();
+        let dir = session.dir.clone();
+        let file = session.path(0);
+        // A concurrent fork can retain this descriptor until exec closes it.
+        let inherited = session.lock.try_clone().unwrap();
+        recover(dir.clone(), 100);
+        assert!(file.exists(), "the live owner must keep the lock");
+        drop(session);
+        recover(dir.clone(), 99);
+        assert!(file.exists(), "honor the deadline even after the owner exits");
+        recover(dir.clone(), 100);
+        assert!(!file.exists(), "the stale descriptor must not extend the lock");
+        assert!(!dir.exists());
+        drop(inherited);
     }
 
     #[test]

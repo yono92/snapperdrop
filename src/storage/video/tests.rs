@@ -1,6 +1,43 @@
 use super::*;
 use image::Rgba;
 #[test]
+fn a_resume_during_source_validation_does_not_wait_for_the_idle_timeout() {
+    let session = Session::new(1, Options::default());
+    assert!(session.change(Stage::Ready));
+    assert!(session.change(Stage::Live));
+    assert!(session.change(Stage::Paused));
+    let paused = session.snapshot();
+    // The revalidation callback may outlive more than one transition.
+    assert!(session.change(Stage::Live));
+    assert!(session.change(Stage::Paused));
+    let start = Instant::now();
+    session.wait_idle(paused, Duration::from_secs(5));
+    assert!(start.elapsed() < Duration::from_secs(2));
+}
+
+#[test]
+fn an_idle_recorder_wakes_on_start_resume_and_stop() {
+    let session = Session::new(2, Options::default());
+    assert!(session.change(Stage::Ready));
+    for next in [Stage::Live, Stage::Live, Stage::Saving] {
+        let state = session.snapshot();
+        let other = session.clone();
+        let worker = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(15));
+            assert!(other.change(next));
+        });
+        let start = Instant::now();
+        session.wait_idle(state, Duration::from_secs(5));
+        assert!(start.elapsed() < Duration::from_secs(2));
+        worker.join().unwrap();
+        assert_eq!(session.stage(), next);
+        if next == Stage::Live {
+            assert!(session.change(Stage::Paused));
+        }
+    }
+}
+
+#[test]
 fn paused_time_does_not_change_the_file_timeline() {
     let t = Instant::now();
     let mut clock = Clock {

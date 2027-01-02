@@ -10,7 +10,8 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 input=$(realpath "$1")
 runtime=$(realpath "$2")
 out=$(realpath -m "$3")
-version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -1)
+# WSL may read a Windows checkout with CRLF line endings.
+version=$(sed -n 's/^version = "\([^"]*\)"[[:space:]]*$/\1/p' "$root/Cargo.toml" | head -1)
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-preview\.[0-9]+)?$ ]]
 debversion=${version/-preview./~preview.}
 # AppImage/type2-runtime, GitHub release asset 657374641

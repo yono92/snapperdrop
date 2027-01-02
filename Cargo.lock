@@ -4134,7 +4134,7 @@ dependencies = [
 
 [[package]]
 name = "snapperdrop"
-version = "0.1.0-preview.9"
+version = "1.0.0"
 dependencies = [
  "accesskit",
  "accesskit_unix",

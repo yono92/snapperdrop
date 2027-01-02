@@ -7,3 +7,4 @@ updates/*.json -text
 scripts/*.sh text eol=lf
 scripts/*.py text eol=lf
 scripts/ffmpeg/* text eol=lf
+packaging/linux/*.desktop text eol=lf

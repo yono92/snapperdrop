@@ -35,15 +35,21 @@ async function inspect(file) {
   assert.equal(pixels.length,frames * bits)
   let previous = 0, distinct = 0, longest = 0, repeated = 0
   let firstRepeatFrame = null, skippedCounters = 0
+  // Inspect the transition separately from scheduling delays at startup.
+  const resume = name === 'pause-1080p.mp4'
+    ? {frame: 10 * fps, duplicates: 0, skippedCounters: 0} : null
   for(let i=0;i<pixels.length;i+=bits){
     let n=0
     for(let j=0;j<bits;j++) n |= Number(pixels[i+j]>127)<<j
     assert(n>0 && n>=previous, `${name} invalid counter at frame ${i/bits}`)
+    const atResume = resume && Math.abs(i / bits - resume.frame) <= 1
     if (n !== previous) {
       if (previous) skippedCounters += n - previous - 1
+      if (atResume) resume.skippedCounters += n - previous - 1
       distinct++
       repeated = 0
     } else {
+      if (atResume) resume.duplicates++
       firstRepeatFrame ??= i / bits
       repeated++
     }
@@ -52,7 +58,7 @@ async function inspect(file) {
   }
   const effective=distinct / +stream.duration
   console.log(JSON.stringify({name,seconds:+stream.duration,frames,distinct,duplicates:frames-distinct,
-    longestRepeat:longest,firstRepeatFrame,skippedCounters,effectiveFPS:+effective.toFixed(3),bytes:statSync(file).size}))
+    longestRepeat:longest,firstRepeatFrame,skippedCounters,resume,effectiveFPS:+effective.toFixed(3),bytes:statSync(file).size}))
   if (Math.abs(effective - fps) > .05*fps) process.exitCode=1
 }
 

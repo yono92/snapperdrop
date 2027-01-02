@@ -10,7 +10,7 @@ pub(crate) use media::{available, edit, free_bytes, play, preview, share, Movie,
 use serde::{Deserialize, Serialize};
 use std::{
     path::Path,
-    sync::{Arc, Mutex},
+    sync::{Arc, Condvar, Mutex},
     thread,
     time::{Duration, Instant},
 };
@@ -104,12 +104,14 @@ pub(crate) struct Session {
     pub id: u64,
     pub options: Options,
     clock: Mutex<Clock>,
+    changed: Condvar,
 }
 impl Session {
     pub fn new(id: u64, options: Options) -> Arc<Self> {
         Arc::new(Self {
             id,
             options,
+            changed: Condvar::new(),
             clock: Mutex::new(Clock {
                 stage: Stage::Selecting,
                 elapsed: Duration::ZERO,
@@ -137,7 +139,22 @@ impl Session {
         self.snapshot().elapsed(Instant::now())
     }
     pub fn change(&self, next: Stage) -> bool {
-        self.clock.lock().unwrap().change(next, Instant::now())
+        let changed = self.clock.lock().unwrap().change(next, Instant::now());
+        if changed {
+            self.changed.notify_all();
+        }
+        changed
+    }
+    // Keep the idle polling interval for validation, but don't sleep through
+    // the first frame after start/resume. Recheck under the same lock so a
+    // transition during source(false) cannot be lost, including pause/resume.
+    fn wait_idle(&self, state: Clock, timeout: Duration) {
+        let clock = self.clock.lock().unwrap();
+        drop(
+            self.changed
+                .wait_timeout_while(clock, timeout, |current| current.epoch == state.epoch)
+                .unwrap(),
+        );
     }
     pub fn stop(&self) {
         if !self.change(Stage::Saving) {
@@ -180,7 +197,7 @@ impl Session {
                     if now.duration_since(state.since) > Duration::from_secs(180) {
                         return Err(Code::Cancelled);
                     }
-                    thread::sleep(Duration::from_millis(30));
+                    self.wait_idle(state, Duration::from_millis(30));
                     continue;
                 }
                 Stage::Paused => {
@@ -192,7 +209,7 @@ impl Session {
                         interrupted = true;
                         break;
                     }
-                    thread::sleep(Duration::from_millis(50));
+                    self.wait_idle(state, Duration::from_millis(50));
                     continue;
                 }
                 Stage::Live => {}

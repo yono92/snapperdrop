@@ -217,6 +217,8 @@ mod tests {
 
     #[test]
     fn versions_are_numeric_and_cannot_be_paths() {
+        assert!(version("1.0.0").unwrap() > version("0.1.0-preview.9").unwrap());
+        assert!(version("1.0.0").unwrap() > version("1.0.0-preview.99").unwrap());
         assert!(version("0.1.0-preview.10").unwrap() > version("0.1.0-preview.9").unwrap());
         assert!(version("0.1.0").unwrap() > version("0.1.0-preview.99").unwrap());
         assert!(version("0.1.1-preview.1").unwrap() > version("0.1.0").unwrap());
